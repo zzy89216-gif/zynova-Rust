@@ -36,11 +36,11 @@ jobs:
       - name: 安装 Gradle 缓存
         uses: gradle/actions/setup-gradle@v4
 
-      - name: 安装 Android NDK r27c
+      - name: 安装 Android NDK r25c（25.2.9519653，与上游引擎一致）
         uses: nttld/setup-ndk@v1
         id: ndk
         with:
-          ndk-version: r27c
+          ndk-version: r25c
           add-to-path: false
 
       - name: 配置 Rust 交叉编译环境
