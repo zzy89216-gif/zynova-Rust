@@ -10,6 +10,7 @@ description = "ZyNova Rust 平台桥接：Android JNI（路径/SAF/通知/打开
 zynova-core = { workspace = true }
 tracing = { workspace = true }
 parking_lot = { workspace = true }
+dirs = { workspace = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"

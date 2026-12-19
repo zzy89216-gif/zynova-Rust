@@ -367,7 +367,7 @@ impl DownloadEngine {
             match entry {
                 Some(e) => {
                     let engine = self.clone();
-                    let _ = tokio::spawn(engine.worker(e.spec, permit));
+                    let _task = tokio::spawn(engine.worker(e.spec, permit));
                 }
                 None => {
                     drop(permit);
@@ -407,10 +407,7 @@ impl DownloadEngine {
         let mut attempt: u32 = 0;
         let outcome: FinalOutcome;
         loop {
-            match self
-                .download_once(&spec, &token, &pause_requested, &progress_cell)
-                .await
-            {
+            match self.download_once(&spec, &token, &progress_cell).await {
                 Ok(()) => match self.verify_and_commit(&spec).await {
                     Ok(size) => {
                         outcome = FinalOutcome::Completed(size);
@@ -577,7 +574,6 @@ impl DownloadEngine {
         &self,
         spec: &TaskSpec,
         token: &CancellationToken,
-        pause_requested: &Arc<AtomicBool>,
         progress_cell: &Arc<Mutex<Progress>>,
     ) -> CoreResult<()> {
         let dest = &spec.dest;
@@ -618,6 +614,7 @@ impl DownloadEngine {
             let f = tokio::fs::OpenOptions::new()
                 .create(true)
                 .write(true)
+                .truncate(false)
                 .open(&part)
                 .await?;
             if let Some(t) = total {

@@ -1,0 +1,27 @@
+[package]
+name = "zynova-game"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ZyNova Rust 游戏管理：版本清单、版本 JSON、库与资产解析、实例管理与启动命令构建"
+
+[dependencies]
+zynova-core = { workspace = true }
+zynova-download = { workspace = true }
+zynova-storage = { workspace = true }
+tokio = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+chrono = { workspace = true }
+sha2 = { workspace = true }
+uuid = { workspace = true }
+zip = { workspace = true }
+# 新增普通依赖（报告说明）：JRE 的 tar.gz 归档需要 gzip 解流 + tar 解包
+flate2 = "1"
+tar = "0.4"
+
+[lints]
+workspace = true

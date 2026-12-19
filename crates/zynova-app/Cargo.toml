@@ -1,0 +1,34 @@
+[package]
+name = "zynova-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ZyNova Rust 应用入口：服务装配与 UI 接线（桌面 bin + Android cdylib 复用）"
+
+[dependencies]
+zynova-core = { workspace = true }
+zynova-config = { workspace = true }
+zynova-network = { workspace = true }
+zynova-storage = { workspace = true }
+zynova-download = { workspace = true }
+zynova-update = { workspace = true }
+zynova-ui = { workspace = true }
+zynova-platform = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+slint = { workspace = true }
+uuid = { workspace = true }
+parking_lot = { workspace = true }
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "zynova-app"
+path = "src/main.rs"
+
+[lints]
+workspace = true

@@ -7,9 +7,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use jni::objects::{GlobalRef, JValue};
-use jni::vm::JavaVM;
+use jni::objects::{GlobalRef, JObject, JString, JValue};
 use jni::JNIEnv;
+use jni::JavaVM;
 use zynova_core::{CoreError, CoreResult};
 
 use crate::Platform;
@@ -54,8 +54,8 @@ impl AndroidPlatform {
         self.with_env(|env| {
             let obj = env.call_method(self.activity(), method, sig, &[])?.l()?;
             let s = env.call_method(&obj, "getAbsolutePath", "()Ljava/lang/String;", &[])?;
-            let jstr = s.l()?;
-            Ok(env.get_string(jstr.into())?.to_string_lossy().into_owned())
+            let jstr: JString = s.l()?.into();
+            Ok(env.get_string(&jstr)?.to_string_lossy().into_owned())
         })
     }
 }

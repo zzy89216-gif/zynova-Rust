@@ -71,6 +71,9 @@ export component AppWindow inherits Window {
     in property <[LogLine]> log-lines;
     in property <string> logs-title;
     in-out property <string> ai-input;
+    in property <[string]> task-ids;
+    in-out property <string> ai-base-url;
+    in-out property <string> ai-api-key;
 
     // ===== 动作（由 zynova-app 实现）=====
     callback launch-instance(string);
@@ -215,6 +218,8 @@ export component AppWindow inherits Window {
                 rows: root.settings-rows;
                 about-links: root.about-links;
                 app-version: root.app-version;
+                ai-base-url <=> root.ai-base-url;
+                ai-api-key <=> root.ai-api-key;
                 value-changed(key, value) => { root.setting-changed(key, value); }
                 open-url(url) => { root.open-url(url); }
                 open-page(i) => { root.navigate(i); }
