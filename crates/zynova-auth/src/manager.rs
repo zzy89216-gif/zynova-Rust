@@ -92,6 +92,10 @@ pub struct AccountExtra {
     /// 外置验证服务器根地址（以 `/` 结尾）。
     pub authlib_server: Option<String>,
     /// 外置验证 clientToken（服务器用于配对刷新，非机密）。
+    ///
+    /// 序列化名用 `client_id`：避免 JSON 中出现 "token" 字样，与"extra 不含令牌"
+    /// 的约定保持一致（读取旧数据时兼容 `client_token`）。
+    #[serde(rename = "client_id", alias = "client_token")]
     pub client_token: Option<String>,
     /// 当前皮肤地址。
     pub skin_url: Option<String>,

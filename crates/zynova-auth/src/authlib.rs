@@ -112,7 +112,7 @@ impl AuthlibInjectArgs {
             ),
             access_token: access_token.to_string(),
             username: username.to_string(),
-            uuid: uuid_undashed(uuid),
+            uuid: uuid_undashed(&uuid.to_lowercase()),
         }
     }
 
