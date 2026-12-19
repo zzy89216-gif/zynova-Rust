@@ -56,6 +56,9 @@ pub struct AppContext {
 
 mod wire;
 
+/// 设置修改项（键, 值）。
+pub type SettingUpdate = (String, String);
+
 static GLOBAL_CTX: parking_lot::Mutex<Option<Arc<AppContext>>> = parking_lot::Mutex::new(None);
 
 fn global_ctx() -> Option<Arc<AppContext>> {
