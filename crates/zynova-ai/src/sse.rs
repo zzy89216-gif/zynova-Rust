@@ -66,7 +66,7 @@ pub fn parse_chat_delta(data: &str) -> CoreResult<Option<ChatMessage>> {
         #[serde(default)]
         delta: Delta,
     }
-    #[derive(Deserialize)]
+    #[derive(Deserialize, Default)]
     struct Delta {
         #[serde(default)]
         content: Option<String>,

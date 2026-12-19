@@ -64,8 +64,8 @@ impl SecretsStore {
         }
         let mut root = toml::Table::new();
         root.insert("secrets".into(), toml::Value::Table(table));
-        let text = toml::to_string_pretty(&root)
-            .map_err(|e| std::io::Error::new(std::io::ErrorKind::Other, e.to_string()))?;
+        let text =
+            toml::to_string_pretty(&root).map_err(|e| std::io::Error::other(e.to_string()))?;
         #[cfg(unix)]
         atomic_write(&self.path, text.as_bytes(), Some(0o600))?;
         #[cfg(not(unix))]

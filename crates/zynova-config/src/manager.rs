@@ -39,7 +39,7 @@ impl ConfigManager {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 info!("配置不存在，创建默认配置: {}", path.display());
                 let cfg = AppConfig::default();
-                Self::save_to(&path, &cfg)?;
+                Self::save_to(path, &cfg)?;
                 Ok(cfg)
             }
             Err(e) => Err(e.into()),

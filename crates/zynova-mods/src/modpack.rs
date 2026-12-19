@@ -237,7 +237,7 @@ pub fn plan_from_mrpack(zip_path: &Path, minecraft_dir: &Path) -> CoreResult<Ins
 /// 列出包内 `overrides/` 目录下的文件（相对 `.minecraft` 的路径，按名称排序）。
 pub fn list_overrides(zip_path: &Path) -> CoreResult<Vec<String>> {
     let file = File::open(zip_path)?;
-    let mut archive = zip::ZipArchive::new(file).map_err(|e| {
+    let archive = zip::ZipArchive::new(file).map_err(|e| {
         CoreError::game(format!("无法读取整合包 zip `{}`: {e}", zip_path.display()))
     })?;
     let mut out = Vec::new();

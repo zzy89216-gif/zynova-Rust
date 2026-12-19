@@ -359,7 +359,7 @@ impl ModrinthClient {
     /// 获取项目版本列表（带缓存）。
     pub async fn get_versions_cached(
         &self,
-        db: &Database,
+        db: Option<&Database>,
         project_id: &str,
         loaders: &[String],
         game_versions: &[String],
@@ -374,8 +374,7 @@ impl ModrinthClient {
             pairs.push(("game_versions".to_string(), json));
         }
         let path = format!("/project/{project_id}/version");
-        self.fetch_cached(Some(db), &path, pairs, parse_versions)
-            .await
+        self.fetch_cached(db, &path, pairs, parse_versions).await
     }
 
     /// 统一的「缓存 → 限速 → 请求 → 解析 → 写缓存」流程。
