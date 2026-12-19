@@ -1,5 +1,35 @@
 # zynova-Rust 架构说明
 
+## Android 打包与启动链
+
+```
+┌──────────────── APK（Gradle :ZalithLauncher:assembleRelease）────────────────┐
+│  zynova-android (Rust cdylib, Slint android 后端)  ← NativeActivity 入口     │
+│  ZynovaBridge.kt (Kotlin，桥接类，被 Rust 通过 JNI 调用)                     │
+│  上游 ZyNova/ZalithLauncher2 (submodule，只读)：启动引擎 / VMActivity / JRE  │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+- 构建脚本 `scripts/patch_upstream.py` 在 CI 工作区给 submodule 打补丁（不改上游仓库）：
+  包名改为 `com.zzy89216.zynovarust`；启动入口从上游 `SplashActivity` 换成 Rust 的
+  `NativeActivity`；拷贝 `android/bridge/ZynovaBridge.kt` 与 `libzynova_android.so`；
+  只保留 arm64 ABI。
+- 路径：Rust 侧游戏根目录在 Android 上为公共目录 `/storage/emulated/0/zynova-Rust`
+  （无「所有文件访问」权限时回退私有 `base/games`）；`ZynovaBridge.launchGame` 把上游
+  `GamePathManager` 切到同一目录，因此 `versions/libraries/assets` 两边共用同一套文件。
+- 启动：Rust `do_launch`（Android）→ `Platform::launch_game`（JNI）→
+  `ZynovaBridge.launchGame`：解包 components/JRE/JNA（与上游启动页相同的任务）→ 刷新版本 →
+  离线账号 → `runGame` 启动 `VMActivity`。
+- Rust 动态库用 NDK r25c 编译，与上游内置 `libc++_shared.so` 保持同一 ABI。
+
+## 下载与刷新（性能设计）
+
+- 下载事件在 `zynova-app` 合并：最多每 300ms 刷一次 UI（空闲 0 次），下载行模型原地更新，
+  最多渲染 150 行（运行中优先），其余只计数。
+- 版本清单用 `Arc` 缓存 + 磁盘缓存（启动即显示再后台刷新），已安装集合同样缓存；
+  搜索输入防抖 120ms。详见 [PERFORMANCE.md](PERFORMANCE.md)。
+- 设置改动走 channel 后台合并（350ms）再写盘；AI 流式输出最多每 80ms 刷一次 UI。
+
 ## 分层
 
 ```
@@ -43,6 +73,11 @@
 - 凭据独立存储（0600 权限），不写入普通配置，不进日志，Debug 输出自动脱敏。
 - 远程数据（版本 JSON、API 响应）一律视为不可信输入，用强类型反序列化解析。
 
-## 诚实状态
+## 诚实状态（v0.1.1）
 
-本文件随开发进度更新。未实现的能力一律标注"未实现"，不用占位代码冒充完成。
+已完成：Rust/Slint 界面与全部回调接线；原版版本安装/实例/启动；资源搜索安装；离线与
+authlib 账号；AI 对话；更新检查；Android 整包构建（Rust 界面 + 上游启动引擎）并发布。
+
+未完成：加载器安装（Fabric/Quilt/Forge/NeoForge）；实例目录与上游版本目录对齐；
+AI 工具集；微软登录 UI；正式签名 keystore；真机启动验收（v0.1.1 待实测）。
+本文件随开发进度更新；未实现的能力一律标注"未实现"，不用占位代码冒充完成。

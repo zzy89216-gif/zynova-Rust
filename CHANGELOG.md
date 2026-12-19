@@ -12,8 +12,14 @@
 - **首启无存储权限崩溃/无法启动**：无「所有文件访问」时游戏目录回退私有 `base/games`；授权页用 Kotlin 桥在主线程打开（带备用入口）；安装/启动前检查权限并明确提示。
 - **健壮性**：Android 入口与 `run()` 去掉会跨 FFI panic 的 `expect`，改为记录并安全退出；Kotlin 桥逐个运行时解包失败隔离；新增 Rust panic 钩子写入 logcat；Download 引擎 HEAD 探测大小 bug（此前导致空文件“完成”）；平台全局测试串行化。
 - **游戏目录不再与上游共用**：公共游戏目录改为本项目独立的 `/storage/emulated/0/zynova-Rust`，由桥接切上游引擎的 GamePath 到该目录。
+- **启动引擎缺少运行组件**：首次启动前同时解包上游 components（LWJGL 3.3.3/3.4.1、authlib-injector、Java agent 等），否则 JVM 缺 agent 无法启动。
+- **启动调用用错 Context**：`runGame` 改用 Activity context，避免 `startActivity` 报错。
+- **下载详情页作用错任务**：任务详情改为按同一快照索引定位，暂停/恢复/取消作用于所选任务；失败/取消/暂停也刷新下载历史。
+- **设置页假按钮**：镜像开关、减弱动效、同时下载数、重试次数改为真实生效（并刷新显示）。
+- **输入框被键盘遮挡**：NativeActivity 增加 `windowSoftInputMode="adjustResize"`。
+- **文档**：新增 `docs/TEST_REPORT.md`；README / 架构 / 交接文档按 v0.1.1 现状重写。
 
-## [Unreleased] — 后续开发
+## [0.1.0] — 2026-12-19
 
 ### 新增（Added）
 
@@ -51,6 +57,11 @@
 - AI 工具集：注册表已就绪，具体工具（装版本/读日志等）待接线。
 - 签名：当前 CI 出 debug 签名包，正式签名 keystore 走 Actions Secret（待配置）。
 
-## 版本号约定
+## 版本说明
 
-- 内部 crate 版本统一走 workspace（0.1.0），发版打 tag `vX.Y.Z` 触发 release.yml。
+- **v0.1.0**（2026-12-19）：首个 Release（`ZyNova.Rust-0.1.0.apk`）。APK 一启动因
+  `libc++_shared` 符号缺失崩溃（NDK 版本不一致），请勿使用。
+- **v0.1.1**（2026-12-19）：修复上述崩溃（NDK r25c 对齐）、补组件解包与启动 context、
+  独立游戏目录、健壮性与界面修复。推荐使用（`ZyNova.Rust-0.1.1.apk`）。
+- 内部 crate 版本统一走 workspace，发版打 tag `vX.Y.Z` 触发 release.yml。
+- 已知限制见各版本「已知限制」章节与 [docs/TEST_REPORT.md](docs/TEST_REPORT.md)。
