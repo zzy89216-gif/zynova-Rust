@@ -326,13 +326,17 @@ impl CurseForgeClient {
 
     /// 是否已配置非空 Key。
     pub fn has_api_key(&self) -> bool {
-        self.api_key.as_deref().is_some_and(|k| !k.is_empty())
+        self.api_key
+            .as_deref()
+            .map(str::trim)
+            .is_some_and(|k| !k.is_empty())
     }
 
     /// 取 Key；未配置时返回带操作指引的错误。
     fn require_key(&self) -> CoreResult<&str> {
         self.api_key
             .as_deref()
+            .map(str::trim)
             .filter(|k| !k.is_empty())
             .ok_or_else(|| {
                 CoreError::game(

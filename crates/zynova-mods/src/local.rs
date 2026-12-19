@@ -420,12 +420,16 @@ displayName="Example Mod"
 
         let mods = list_mods(&dir).unwrap();
         assert_eq!(mods.len(), 3);
-        assert_eq!(mods[0].file_name, "a.jar"); // 最新修改在前
-        assert_eq!(mods[2].file_name, "c.jar.disabled");
-        assert!(mods[2].disabled);
-        assert!(mods[2].meta.is_none());
-        assert!(mods[0].meta.is_some());
-        assert_eq!(mods[0].meta.as_ref().unwrap().id, "sodium");
+        // 按修改时间从新到旧：c 最后写入、b 最早
+        assert_eq!(mods[0].file_name, "c.jar.disabled");
+        assert_eq!(mods[1].file_name, "a.jar");
+        assert_eq!(mods[2].file_name, "b.jar");
+        let disabled_mod = &mods[0];
+        assert!(disabled_mod.disabled);
+        assert!(disabled_mod.meta.is_none());
+        let enabled = mods.iter().find(|m| m.file_name == "a.jar").unwrap();
+        assert!(enabled.meta.is_some());
+        assert_eq!(enabled.meta.as_ref().unwrap().id, "sodium");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

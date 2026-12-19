@@ -29,7 +29,7 @@ impl RetryPolicy {
             .saturating_mul(2u64.saturating_pow(attempt.min(16)));
         let capped = exp.min(self.max_delay_ms);
         let jitter = pseudo_random(u64::from(attempt) ^ 0x9E37_79B9_7F4A_7C15) % 41; // 0..=40
-        let jittered = capped * (100 - 20 + jitter * 2) / 100; // 80% ~ 120%
+        let jittered = capped * (100 - 20 + jitter) / 100; // 80% ~ 120%
         Duration::from_millis(jittered.max(1))
     }
 }

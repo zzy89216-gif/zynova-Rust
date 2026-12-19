@@ -108,7 +108,6 @@ impl SearchRequest {
 
 /// 搜索结果条目。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct SearchHit {
     /// 项目 slug（如 `sodium`）。
     pub slug: String,
@@ -141,7 +140,6 @@ pub struct SearchResponse {
 ///
 /// 有意不包含 `body`（项目主页富文本可能非常大，启动器用不到）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct Project {
     /// 项目 slug。
     pub slug: String,
@@ -172,7 +170,6 @@ pub struct FileHashes {
 
 /// 版本的可下载文件。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct VersionFile {
     /// 下载地址。
     pub url: String,
@@ -206,7 +203,6 @@ pub enum DependencyType {
 
 /// 版本依赖声明。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct Dependency {
     /// 依赖的项目 ID（少数依赖只有 `version_id`，此字段缺失）。
     #[serde(default)]
@@ -221,7 +217,6 @@ pub struct Dependency {
 
 /// 项目版本（`GET /project/{id}/version` 的元素）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct Version {
     /// 版本 ID（base62）。
     pub id: String,
