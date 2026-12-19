@@ -238,49 +238,53 @@ fn apply_task_rows(ui: &AppWindow, data: TaskRows) {
     // 原地更新：复用同一个 VecModel，只改变化的行，避免 300ms 一次的整模型重建。
     TASK_MODEL.with(|cell| {
         let mut slot = cell.borrow_mut();
-        match slot.as_ref() {
-            Some(model) if model.row_count() == rows.len() => {
-                for (i, row) in rows.into_iter().enumerate() {
-                    let changed = match model.row_data(i) {
-                        Some(old) => {
-                            old.name != row.name
-                                || old.state != row.state
-                                || old.progress != row.progress
-                                || old.downloaded != row.downloaded
-                                || old.total != row.total
-                                || old.speed != row.speed
-                        }
-                        None => true,
-                    };
-                    if changed {
-                        model.set_row_data(i, row);
+        let same_len = slot
+            .as_ref()
+            .map(|m| m.row_count() == rows.len())
+            .unwrap_or(false);
+        if same_len {
+            let model = slot.as_ref().expect("刚刚检查过存在");
+            for (i, row) in rows.into_iter().enumerate() {
+                let changed = match model.row_data(i) {
+                    Some(old) => {
+                        old.name != row.name
+                            || old.state != row.state
+                            || old.progress != row.progress
+                            || old.downloaded != row.downloaded
+                            || old.total != row.total
+                            || old.speed != row.speed
                     }
+                    None => true,
+                };
+                if changed {
+                    model.set_row_data(i, row);
                 }
             }
-            _ => {
-                let model = Rc::new(VecModel::from(rows));
-                *slot = Some(model.clone());
-                ui.set_download_tasks(ModelRc::from(model));
-            }
+        } else {
+            let model = Rc::new(VecModel::from(rows));
+            *slot = Some(model.clone());
+            ui.set_download_tasks(ModelRc::from(model));
         }
     });
     TASK_IDS.with(|cell| {
         let mut slot = cell.borrow_mut();
         let new_ids: Vec<slint::SharedString> =
             ids.into_iter().map(slint::SharedString::from).collect();
-        match slot.as_ref() {
-            Some(model) if model.row_count() == new_ids.len() => {
-                for (i, id) in new_ids.into_iter().enumerate() {
-                    if model.row_data(i).as_ref() != Some(&id) {
-                        model.set_row_data(i, id);
-                    }
+        let same_len = slot
+            .as_ref()
+            .map(|m| m.row_count() == new_ids.len())
+            .unwrap_or(false);
+        if same_len {
+            let model = slot.as_ref().expect("刚刚检查过存在");
+            for (i, id) in new_ids.into_iter().enumerate() {
+                if model.row_data(i).as_ref() != Some(&id) {
+                    model.set_row_data(i, id);
                 }
             }
-            _ => {
-                let model = Rc::new(VecModel::from(new_ids));
-                *slot = Some(model.clone());
-                ui.set_task_ids(ModelRc::from(model));
-            }
+        } else {
+            let model = Rc::new(VecModel::from(new_ids));
+            *slot = Some(model.clone());
+            ui.set_task_ids(ModelRc::from(model));
         }
     });
     ui.set_active_download_summary(running_summary.into());
