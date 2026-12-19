@@ -298,23 +298,66 @@ async fn fetch_text(ctx: &AppContext, url: &str) -> CoreResult<String> {
         .map_err(|e| CoreError::network(format!("读取响应失败: {e}")))
 }
 
-async fn ensure_manifest(ctx: &AppContext) -> CoreResult<Arc<zynova_game::VersionManifest>> {
-    if let Some(m) = ctx.manifest.lock().clone() {
-        return Ok(m);
-    }
+fn manifest_cache_path(ctx: &AppContext) -> PathBuf {
+    ctx.paths.cache_dir().join("version_manifest.json")
+}
+
+/// 读磁盘上的版本清单缓存（上次成功拉取的结果），用于启动时立即展示。
+fn load_cached_manifest(ctx: &AppContext) -> Option<Arc<zynova_game::VersionManifest>> {
+    let text = std::fs::read_to_string(manifest_cache_path(ctx)).ok()?;
+    let manifest = zynova_game::manifest::parse_manifest(&text).ok()?;
+    Some(Arc::new(manifest))
+}
+
+/// 在线拉取清单并写缓存（失败只记录，不影响已缓存的清单）。
+async fn fetch_and_store_manifest(
+    ctx: &AppContext,
+) -> CoreResult<Arc<zynova_game::VersionManifest>> {
     let use_mirror = ctx.config.get().network.use_bmclapi_mirror;
     let manifest = Arc::new(zynova_game::manifest::fetch_manifest(use_mirror).await?);
+    if let Ok(text) = serde_json::to_string(&*manifest) {
+        let path = manifest_cache_path(ctx);
+        if let Some(parent) = path.parent() {
+            let _ = tokio::fs::create_dir_all(parent).await;
+        }
+        let _ = tokio::fs::write(&path, text).await;
+    }
     *ctx.manifest.lock() = Some(manifest.clone());
     Ok(manifest)
 }
 
+async fn ensure_manifest(ctx: &AppContext) -> CoreResult<Arc<zynova_game::VersionManifest>> {
+    if let Some(m) = ctx.manifest.lock().clone() {
+        return Ok(m);
+    }
+    if let Some(m) = load_cached_manifest(ctx) {
+        *ctx.manifest.lock() = Some(m.clone());
+        return Ok(m);
+    }
+    fetch_and_store_manifest(ctx).await
+}
+
+/// 启动加载：先用磁盘缓存立刻刷新 UI，再后台联网更新（成功才替换）。
 pub async fn load_manifest(ctx: Arc<AppContext>, ui: slint::Weak<AppWindow>) {
-    match ensure_manifest(&ctx).await {
+    let cached = ctx
+        .manifest
+        .lock()
+        .clone()
+        .or_else(|| load_cached_manifest(&ctx));
+    let had_cache = cached.is_some();
+    if let Some(m) = cached {
+        *ctx.manifest.lock() = Some(m);
+        let ctx_ui = ctx.clone();
+        ui_call(&ui, move |ui| refresh_versions(ui, &ctx_ui));
+    }
+    match fetch_and_store_manifest(&ctx).await {
         Ok(_) => ui_call(&ui, move |ui| refresh_versions(ui, &ctx)),
         Err(e) => {
-            tracing::warn!("版本清单获取失败: {e}");
-            let msg = format!("版本列表获取失败: {e}");
-            let _ = zynova_platform::current().notify("版本列表", &msg);
+            tracing::warn!("版本清单联网更新失败: {e}");
+            if !had_cache {
+                let msg = format!("版本列表获取失败: {e}");
+                let _ = zynova_platform::current().notify("版本列表", &msg);
+            }
         }
     }
 }

@@ -27,6 +27,7 @@ slint = { workspace = true }
 uuid = { workspace = true }
 parking_lot = { workspace = true }
 chrono = { workspace = true }
+serde_json = { workspace = true }
 
 [lib]
 path = "src/lib.rs"
