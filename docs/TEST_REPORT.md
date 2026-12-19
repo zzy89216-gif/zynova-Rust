@@ -1,0 +1,66 @@
+# 测试报告（v0.1.1）
+
+## 环境与方法
+
+- 主 CI：GitHub Actions `ci.yml`（ubuntu-latest，Linux x86_64）
+  - `cargo fmt --all -- --check`
+  - `cargo clippy --workspace --all-targets -- -D warnings`
+  - `cargo test --workspace`
+  - `cargo check --workspace`
+  - 性能基准：`cargo test -p zynova-app --lib perf -- --nocapture`
+  - Android arm64 编译检查：`cargo check --workspace --target aarch64-linux-android`
+- Android 打包：`android-build.yml` / `release.yml`
+  - Rust 动态库用 NDK r25c 交叉编译（与上游引擎同一 NDK）
+  - 上游 ZyNova 引擎作为只读 submodule，CI 内打补丁（包名 / NativeActivity 入口 / Kotlin 桥 / .so）
+  - Gradle `:ZalithLauncher:assembleRelease` 产出 APK 并发布到 GitHub Release
+- 本地验证：开发机（aarch64 Linux）`cargo test --workspace` 与 CI 同样全绿；本地无 clippy。
+
+## 单元/集成测试结果
+
+| crate | 测试数 | 说明 |
+| --- | --- | --- |
+| zynova-ai | 16 | SSE 解析、Agent 循环、工具注册、会话 |
+| zynova-app | 4 | 错误展示等；性能基准另计 |
+| zynova-auth | 32 | 离线 UUID、微软设备码流程、authlib、令牌脱敏 |
+| zynova-config | 12 | v1→v2 迁移、损坏自愈、备份、原子写 |
+| zynova-core | 16 | 错误/事件/路径/安全路径/工具函数 |
+| zynova-download | 6 + 7 | 引擎单测 + 本地假 HTTP 服务器集成测试（分段/续传/暂停恢复/取消/优先级/校验失败/恢复） |
+| zynova-game | 55 | 清单/版本 JSON 宽容解析/规则/库与 natives/资产/实例/Java 发现/启动命令 golden |
+| zynova-mods | 45 | Modrinth/CurseForge 解析、mrpack、本地模组、资源包、依赖解析、缓存 |
+| zynova-network | 9 | 限速、重试抖动的边界、镜像排序、健康度 |
+| zynova-platform | 2 | 平台单例切换（串行化，避免测试竞争） |
+| zynova-storage | 6 | 迁移、下载历史、实例、账号、会话、缓存 TTL |
+| zynova-ui | 0 | 仅 Slint 编译，无逻辑单测 |
+| zynova-update | 5 | 版本比较、节流缓存 |
+| **合计** | **约 215** | 全部通过 |
+
+Android arm64 `cargo check`：通过（含 zynova-platform 的 JNI 实现）。
+
+## 性能基准（CI 实测，ubuntu-latest）
+
+```
+PERF installed_check x700: fs_stat=1.780157ms cached_set=330.571µs
+PERF filter_versions x700 -> 111 rows: 518.787µs
+PERF build_task_rows x1000: 3.209049ms (per refresh)
+```
+
+详见 [PERFORMANCE.md](PERFORMANCE.md)。
+
+## 真机验证（未完成）
+
+- 已发布 `v0.1.0`（APK 启动即崩溃，`libc++_shared` 符号缺失，已定位）。
+- `v0.1.1`：NDK 对齐 + 独立游戏目录 + 健壮性修复后重新发布，**待真机安装验证**：
+  1. 打开应用 → 按提示授予「所有文件访问」权限；
+  2. 账号管理 → 离线登录；
+  3. 版本管理 → 安装 1.20.1（会入队版本 JSON / 客户端 / 库 / 资产）；
+  4. 实例页 → 启动（首次会解包内置 JRE，需等待）。
+- 验收目标：进入世界。
+
+## 已知问题 / 未完善
+
+- 加载器安装（Fabric/Quilt/Forge/NeoForge）未实现；目前仅原版。Modrinth 模组可下载但原版实例无法加载。
+- 我们 UI 的实例目录（`games/instances/<名称>`）与上游启动引擎使用的版本目录（`<游戏目录>/versions/<版本>`）尚未对齐；存档/模组目录以上游为准。
+- AI 工具集未接线（仅对话）。
+- 微软登录 UI 未接（产品决策 v1 暂缓）。
+- Android 首次启动需手动授予「所有文件访问」，未做引导页。
+- 正式签名 keystore 尚未配置（当前 Release 使用 CI 生成的调试签名）。
