@@ -52,7 +52,7 @@ pub fn default_http_client() -> zynova_core::CoreResult<reqwest::Client> {
 /// （内部宏）为包含敏感字段的类型生成脱敏 `Debug` 实现：
 /// `hide` 列表中的字段一律显示为 `[已隐藏]`，防止令牌被打印到日志。
 macro_rules! impl_redacted_debug {
-    ($ty:ident { show: [$($show:ident),* $(,)?], hide: [$($hide:ident),* $(,)?] }) => {
+    ($ty:ident { show: [$($show:ident),* $(,)?], hide: [$($hide:ident),* $(,)?] $(,)? }) => {
         impl std::fmt::Debug for $ty {
             fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
                 f.debug_struct(stringify!($ty))

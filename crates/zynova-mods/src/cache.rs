@@ -63,6 +63,7 @@ pub(crate) fn truncate_for_error(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde::Deserialize;
 
     #[derive(Debug, PartialEq, Serialize, Deserialize)]
     struct Payload {
