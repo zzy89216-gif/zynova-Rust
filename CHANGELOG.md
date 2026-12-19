@@ -20,10 +20,13 @@
 - **zynova-ai**：OpenAI 兼容协议、自研增量 SSE 解析器、工具注册表（权限模式 + 校验 + 截断）、Agent 循环（轮数上限 + 取消）、会话持久化；Mock Provider 全链路测试。
 - **zynova-ui**：Slint 设计系统（深色玻璃质感、蓝色强调、reduce-motion）+ 15 页面骨架 + 底部导航 + 抽屉。
 - **zynova-platform**：平台桥接（桌面实现 + Android JNI：路径/SAF/通知/打开链接/Toast）。
-- **zynova-app**：应用入口——服务装配、下载中心真实可用（事件泵 + 1s 刷新 + 暂停/继续/取消/详情）、设置真实读写（含 AI Key）、关于页链接注入。
+- **zynova-app**：应用入口——服务装配、Tokio 多线程运行时、下载中心（事件合并刷新 + 暂停/继续/取消/详情）、设置读写、业务回调全面接线（见"新增"与"性能优化"）。
 - **zynova-android**：Android 入口（NativeActivity + Slint 安卓后端 + 平台桥注册，包名 `com.zzy89216.zynovarust`，公共目录名 `zynova-Rust`）。
 - **CI/CD**：`ci.yml`（fmt/clippy/test/check + Android arm64 编译检查）、`android-build.yml`（ARM64 APK 构建产物）、`release.yml`（tag 触发 Release + APK）。
-- **文档**：README、架构说明（docs/ARCHITECTURE.md）、致谢清单（docs/CREDITS.md）、本更新日志、交接文档（docs/HANDOVER.md）。
+- **文档**：README、架构说明（docs/ARCHITECTURE.md）、致谢清单（docs/CREDITS.md）、性能记录（docs/PERFORMANCE.md）、本更新日志、交接文档（docs/HANDOVER.md）。
+- **app 全面接线（真实能力）**：版本列表（含磁盘清单缓存）、一键安装版本（版本 JSON/客户端/库/资产任务、自动建实例）、实例列表与启动、Modrinth/CurseForge 搜索与安装、本地模组启停、资源包/光影、文件管理（浏览/删除）、离线账号与第三方 authlib 登录（含昵称/服务器/账号/密码输入框）、AI 对话（流式 + 停止 + 会话持久化）、检查更新（下载 APK）、CurseForge Key 设置。
+- **性能优化（见 docs/PERFORMANCE.md）**：事件合并刷新（空闲 0 次/秒，原 1 次/秒）、下载行模型原地更新 + 仅渲染 150 行（运行中优先）、版本清单 Arc 化 + 已安装缓存（去掉每次按键 700 次盘查）+ 输入防抖 120ms + 150 行上限 + 磁盘缓存（启动即显示）、设置写入去抖 350ms 并移出 UI 线程、AI 流式刷新节流 80ms、安装版本上千任务单事务批量入队、natives 解包复用已存在文件、去掉第三方登录多余 RTT、CI 增加性能基准输出。
+- **Android 启动桥接（能玩的关键）**：上游 ZyNova/ZalithLauncher2 以只读 submodule 引入，CI 用 Gradle 构建整包 APK——包名 `com.zzy89216.zynovarust`，启动入口换成 Rust/Slint 的 NativeActivity，新增 Kotlin `ZynovaBridge.launchGame`（选择游戏目录 → 解包内置 JRE/JNA → 构建离线账号 → 调上游 `runGame` 启动游戏）；Rust 侧平台层新增 `launch_game`、`public_games_dir`、`ensure_external_storage`（引导「所有文件访问」权限）；游戏目录与上游共享 `/storage/emulated/0/ZyNova/.Minecraft`（无权限时回退私有目录 `.Minecraft`）。
 
 ### 变更（Changed）
 
@@ -33,7 +36,7 @@
 ### 已知限制（Unfinished）
 
 - Microsoft 登录：代码完整，UI 未接入（产品决策：v1 暂缓）。
-- 游戏启动链：桌面可真实启动；**Android 端需 ZL2 引擎桥接（下一阶段核心工作）**。
+- 游戏启动链：桌面真实启动；Android 端已接入上游启动引擎（首发 APK 验证中，首次启动需授予「所有文件访问」权限并解包内置 JRE）。
 - Forge / NeoForge 安装：实验性未完成；整合包 CurseForge 格式解析为实验性声明。
 - AI 工具集：注册表已就绪，具体工具（装版本/读日志等）待接线。
 - 签名：当前 CI 出 debug 签名包，正式签名 keystore 走 Actions Secret（待配置）。

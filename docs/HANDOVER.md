@@ -21,14 +21,18 @@ Minecraft 运行时通过最小 JNI 桥复用 ZalithLauncher2 引擎（GPL-3.0 �
 | ai | ✅ 可用 | OpenAI 兼容 + SSE + 工具注册表 + Agent 循环 |
 | ui | ✅ 骨架 | 15 页面 + 导航 + 设计系统；数据接线进行中 |
 | platform | ✅ 可用 | 桌面实现 + Android JNI（路径/SAF/通知/Toast） |
-| app | 🚧 | 下载中心/设置/关于已接线；其余回调为"未接线"诚实提示 |
-| android | 🚧 | 入口 crate + 打包工作流就绪，待首次云端构建验证 |
-| 启动链桥接（能玩的关键） | ⬜ | 见 §6 |
+| app | ✅ 可用 | 全部回调已接线（安装/启动/资源/账号/AI/文件/更新/设置） |
+| android | ✅ 可用 | Rust 界面 + 上游启动引擎 Gradle 整包构建；CI 产出 APK |
+| 启动链桥接（能玩的关键） | ✅ 已接入 | Kotlin 桥 `ZynovaBridge.launchGame` + JNI；首次启动需「所有文件访问」权限，自动解包内置 JRE/JNA |
 
 ## 3. 开发循环（重要：云端编译）
 
-本项目的编译与测试**全部在 GitHub Actions 云端**完成（开发设备为 Android 手机 proot，
-本机只保留 rustfmt，不本地编译）。循环如下：
+编译与测试主要在 GitHub Actions 云端完成；开发设备为 Android 手机 proot，但**本地其实有
+Rust 工具链**（`export PATH="$HOME/.cargo/bin:$PATH"` 后 `cargo test --workspace` 可跑，
+需先 `apt install pkg-config libfontconfig1-dev`），本地无 clippy，clippy 仍靠 CI。
+Android 打包走 `.github/workflows/android-build.yml`：先 cargo 编 Rust .so，再给
+`upstream/zynova`（submodule，只读）打补丁（scripts/patch_upstream.py），最后 Gradle
+`:ZalithLauncher:assembleRelease`。循环如下：
 
 ```bash
 # 本机（项目根目录）
@@ -77,21 +81,16 @@ git push --porcelain origin main                # 推送后核对远端 sha（�
 
 ## 6. 下一步工作（按优先级）
 
-1. **app 全面接线**：版本安装 → 实例 → 资源 → 账号（离线）→ AI 对话 → 关于页"检查更新"。
-2. **android-build.yml 首跑**（workflow_dispatch 触发），修到出 APK。
-3. **启动链桥接（"能玩"的关键）**：
-   - 原版仓库 clone 为 submodule（只读）→ CI 里 Gradle 编 `modules/ZalithLauncher` 为 AAR；
-   - `android/` Gradle 工程：依赖该 AAR + cargo-ndk 打入 Rust cdylib；
-   - Rust 侧经 `zynova-platform` JNI 调 ZL2 的启动入口（`ZLBridge` 对应层），
-     Surface/输入/渲染器沿用 ZL2 既有实现；
-   - 验收标准：安装 APK → 下载 1.20.1 → 进世界。
+1. **验证 Android 真机启动**：安装 APK → 授予「所有文件访问」→ 添加离线账号 → 版本管理安装 1.20.1 → 启动（首次会解包 JRE）→ 进世界；若启动失败看 Toast/日志（上游 `ZyNova/logs`）。
+2. **启动桥接完善**：Fabric/Quilt/Forge 加载器安装（目前仅原版）、实例目录与上游版本目录映射（当前实例的游戏目录按上游版本隔离目录计算）、模组/资源包目录对齐。
+3. 安装 APK 后打 `v0.1.0` 标签发正式 Release（release.yml 自动构建）。
 4. Forge/NeoForge 安装器（实验性）；AI 工具集（先 8-10 个高价值工具）。
-5. 正式签名：生成 keystore → GitHub Actions Secret（`ANDROID_KEYSTORE_B64` 等）→ release.yml 接入。
-6. 统一 Bug 修复 + 测试报告 + 首个 GitHub Release。
+5. 统一 Bug 修复 + 测试报告 + 首个 GitHub Release（验收：安装 APK → 下载 1.20.1 → 进世界）。
 
 ## 7. 环境备忘（本机）
 
-- Rust 工具链：`$HOME/.cargo/bin`（stable + rustfmt，仅用于格式化，不做编译）。
+- Rust 工具链：`$HOME/.cargo/bin`（stable + rustc + cargo + rustfmt；可本地跑测试，无 clippy）。
+- 本地跑测试需要：`apt install pkg-config libfontconfig1-dev`（Slint 依赖）。
 - crates.io 被墙：如需本地 metadata，配置 rsproxy（`~/.cargo/config.toml`，本机未配，不影响云端）。
 - GitHub token 由仓库所有者在会话内提供（scope: repo, workflow），只用于推送与 API，不落仓库。
 - 手机产出物目录：`/sdcard/Download/DSH-Go/`。

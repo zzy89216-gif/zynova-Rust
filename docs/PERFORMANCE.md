@@ -105,7 +105,20 @@ PERF build_task_rows x1000: <耗时> (per refresh)
 PERF filter_versions x700 -> <行数> rows: <耗时>
 ```
 
-（首次运行后把实测值填到这里。）
+2026-12-19 CI（ubuntu-latest，release 版 runner CPU）实测：
+
+```
+PERF installed_check x700: fs_stat=1.780157ms cached_set=330.571µs
+PERF filter_versions x700 -> 111 rows: 518.787µs
+PERF build_task_rows x1000: 3.209049ms (per refresh)
+```
+
+解读：
+- 已安装判定：700 次磁盘 stat 1.78ms → 缓存 HashSet 查找 0.33ms（约 5.4×，
+  且搜索时不再触碰磁盘）；
+- 版本过滤 + 构建 111 行 UI 模型约 0.52ms；
+- 一次完整的 1000 任务行构建约 3.2ms（旧实现空闲时每秒做一次、每来一个
+  下载事件再各做一次；新实现合并 ≤3.3 次/秒且 UI 只渲染 150 行）。
 
 ## 为什么做不到“所有方面 100 倍”
 
