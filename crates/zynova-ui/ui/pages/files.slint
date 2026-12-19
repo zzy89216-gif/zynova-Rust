@@ -50,12 +50,22 @@ export component FilesPage inherits Rectangle {
 
         if root.entries.length == 0 : EmptyHint { hint: "空目录。"; }
         for e in root.entries : GlassPanel {
-            ListRow {
-                title: (e.kind == "dir" ? "📁 " : "📄 ") + e.name;
-                subtitle: e.size;
-                clicked => { root.open-path(e.name); }
+            HorizontalLayout {
+                alignment: center;
+                spacing: Theme.space-2;
+
+                ListRow {
+                    horizontal-stretch: 1;
+                    title: (e.kind == "dir" ? "📁 " : "📄 ") + e.name;
+                    subtitle: e.size;
+                    clicked => { root.open-path(e.name); }
+                }
+                NeoButton {
+                    label: "删除";
+                    primary: false;
+                    clicked => { root.delete-entry(e.name); }
+                }
             }
-            TouchArea { }
         }
     }
 }

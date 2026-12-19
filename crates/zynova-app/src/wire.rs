@@ -1,0 +1,1238 @@
+//! 业务接线：把各模块能力接到 Slint UI 回调（全部为真实实现）。
+
+use std::collections::HashSet;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use slint::{ComponentHandle, ModelRc, VecModel};
+use tokio_util::sync::CancellationToken;
+use zynova_core::{CoreError, CoreResult};
+use zynova_download::{Priority, TaskSpec};
+use zynova_game::instance::CreateRequest;
+use zynova_game::rules::{Features, OsContext};
+use zynova_game::version_json::parse_version_json;
+use zynova_storage::InstanceRow;
+use zynova_ui::AppWindow;
+
+use crate::{global_ctx, AppContext};
+
+/// CurseForge API Key 在凭据仓中的键名。
+pub const CURSEFORGE_KEY_ID: &str = "curseforge_api_key";
+
+fn toast(msg: &str) {
+    let _ = zynova_platform::current().toast(msg);
+}
+
+/// 从任意线程安全地回到 UI 线程改界面。
+fn ui_call(ui: &slint::Weak<AppWindow>, f: impl FnOnce(&AppWindow) + Send + 'static) {
+    let ui = ui.clone();
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(ui) = ui.upgrade() {
+            f(&ui);
+        }
+    });
+}
+
+fn fmt_millis(ms: i64) -> String {
+    use chrono::{Local, TimeZone};
+    Local
+        .timestamp_millis_opt(ms)
+        .single()
+        .map(|t| t.format("%Y-%m-%d %H:%M").to_string())
+        .unwrap_or_default()
+}
+
+/// 版本 JSON / 客户端 jar 目录。
+pub fn versions_dir(ctx: &AppContext) -> PathBuf {
+    ctx.paths.games_dir().join("versions")
+}
+
+/// 共享库目录。
+pub fn libraries_dir(ctx: &AppContext) -> PathBuf {
+    ctx.paths.games_dir().join("libraries")
+}
+
+/// 共享资产目录。
+pub fn assets_dir(ctx: &AppContext) -> PathBuf {
+    ctx.paths.games_dir().join("assets")
+}
+
+fn curseforge(ctx: &AppContext) -> Arc<zynova_mods::curseforge::CurseForgeClient> {
+    ctx.curseforge.lock().clone()
+}
+
+/// 当前目标实例（资源安装 / 搜索过滤用）。没有实例时返回 None。
+fn target_instance(ctx: &AppContext) -> Option<InstanceRow> {
+    let rows = ctx.instances.list().ok()?;
+    let mut guard = ctx.target_instance.lock();
+    if let Some(id) = guard.clone() {
+        if let Some(row) = rows.iter().find(|r| r.id == id) {
+            return Some(row.clone());
+        }
+    }
+    let first = rows.first().cloned();
+    *guard = first.as_ref().map(|r| r.id.clone());
+    first
+}
+
+fn unique_instance_name(ctx: &AppContext, base: &str) -> String {
+    let existing: HashSet<String> = ctx
+        .instances
+        .list()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| r.name)
+        .collect();
+    if !existing.contains(base) {
+        return base.to_string();
+    }
+    for i in 2..1000 {
+        let cand = format!("{base} ({i})");
+        if !existing.contains(&cand) {
+            return cand;
+        }
+    }
+    format!("{base} ({})", uuid::Uuid::new_v4().simple())
+}
+
+fn version_type_label(kind: zynova_game::VersionType) -> &'static str {
+    use zynova_game::VersionType::*;
+    match kind {
+        Release => "正式版",
+        Snapshot => "快照",
+        OldBeta => "旧测试版",
+        OldAlpha => "旧测试版",
+        Unknown => "未知",
+    }
+}
+
+// ===========================================================================
+// UI 刷新（必须在 UI 线程调用）
+// ===========================================================================
+
+pub fn refresh_instances(ui: &AppWindow, ctx: &AppContext) {
+    let rows = ctx.instances.list().unwrap_or_default();
+    {
+        let mut guard = ctx.target_instance.lock();
+        let valid = guard
+            .as_ref()
+            .map(|id| rows.iter().any(|r| &r.id == id))
+            .unwrap_or(false);
+        if !valid {
+            *guard = rows.first().map(|r| r.id.clone());
+        }
+    }
+    let items: Vec<zynova_ui::InstanceItem> = rows
+        .iter()
+        .map(|r| zynova_ui::InstanceItem {
+            name: r.name.clone().into(),
+            game_version: r.game_version.clone().into(),
+            loader: r.loader.clone().into(),
+            last_played: r.last_played.map(fmt_millis).unwrap_or_default().into(),
+        })
+        .collect();
+    ui.set_instances(ModelRc::from(Rc::new(VecModel::from(items))));
+
+    let recent: Vec<zynova_ui::HomeInstance> = rows
+        .iter()
+        .take(5)
+        .map(|r| zynova_ui::HomeInstance {
+            name: r.name.clone().into(),
+            version: r.game_version.clone().into(),
+            loader: r.loader.clone().into(),
+        })
+        .collect();
+    ui.set_recent_instances(ModelRc::from(Rc::new(VecModel::from(recent))));
+}
+
+pub fn refresh_accounts(ui: &AppWindow, ctx: &AppContext) {
+    let current = ctx.accounts.current_account().ok().flatten().map(|a| a.id);
+    let rows = ctx.accounts.list_accounts().unwrap_or_default();
+    let items: Vec<zynova_ui::AccountItem> = rows
+        .iter()
+        .map(|a| zynova_ui::AccountItem {
+            username: a.username.clone().into(),
+            kind: match a.kind.as_str() {
+                "offline" => "离线账号",
+                "microsoft" => "微软账号",
+                "authlib" => "外置账号",
+                _ => "账号",
+            }
+            .into(),
+            current: current.as_deref() == Some(a.id.as_str()),
+        })
+        .collect();
+    ui.set_accounts(ModelRc::from(Rc::new(VecModel::from(items))));
+}
+
+pub fn refresh_versions(ui: &AppWindow, ctx: &AppContext) {
+    let manifest = ctx.manifest.lock().clone();
+    let Some(manifest) = manifest else {
+        return;
+    };
+    let filter = ctx.version_filter.lock().to_lowercase();
+    let instances = ctx.instances.list().unwrap_or_default();
+    let installed: HashSet<String> = instances.iter().map(|i| i.game_version.clone()).collect();
+    let vdir = versions_dir(ctx);
+    let items: Vec<zynova_ui::VersionEntry> = manifest
+        .versions
+        .iter()
+        .filter(|v| filter.is_empty() || v.id.to_lowercase().contains(&filter))
+        .map(|v| zynova_ui::VersionEntry {
+            id: v.id.clone().into(),
+            r#type: version_type_label(v.kind).into(),
+            release_time: v.release_time.chars().take(10).collect::<String>().into(),
+            installed: installed.contains(&v.id)
+                || vdir.join(&v.id).join(format!("{}.json", v.id)).exists(),
+        })
+        .collect();
+    ui.set_versions(ModelRc::from(Rc::new(VecModel::from(items))));
+}
+
+pub fn refresh_history(ui: &AppWindow, ctx: &AppContext) {
+    let rows = ctx.db.download_history(100).unwrap_or_default();
+    let items: Vec<zynova_ui::DownloadHistoryItem> = rows
+        .iter()
+        .map(|r| zynova_ui::DownloadHistoryItem {
+            name: r.name.clone().into(),
+            state: match r.status.as_str() {
+                "completed" => "已完成",
+                "failed" => "失败",
+                "canceled" => "已取消",
+                "paused" => "已暂停",
+                "running" => "下载中",
+                _ => "记录",
+            }
+            .into(),
+            size: r
+                .size
+                .map(zynova_core::human_size)
+                .unwrap_or_default()
+                .into(),
+        })
+        .collect();
+    ui.set_download_history(ModelRc::from(Rc::new(VecModel::from(items))));
+}
+
+pub fn refresh_files(ui: &AppWindow, ctx: &AppContext) {
+    let path = ctx.files_path.lock().clone();
+    let mut entries: Vec<(bool, String, u64)> = Vec::new();
+    if let Ok(rd) = std::fs::read_dir(&path) {
+        for entry in rd.flatten() {
+            let name = entry.file_name().to_string_lossy().to_string();
+            let is_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
+            let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+            entries.push((is_dir, name, size));
+        }
+    }
+    entries.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+    let items: Vec<zynova_ui::FileEntry> = entries
+        .into_iter()
+        .map(|(is_dir, name, size)| zynova_ui::FileEntry {
+            name: name.into(),
+            kind: if is_dir { "dir" } else { "file" }.into(),
+            size: if is_dir {
+                String::new()
+            } else {
+                zynova_core::human_size(size)
+            }
+            .into(),
+        })
+        .collect();
+    ui.set_files_path(path.display().to_string().into());
+    ui.set_file_entries(ModelRc::from(Rc::new(VecModel::from(items))));
+}
+
+// ===========================================================================
+// 异步操作
+// ===========================================================================
+
+async fn fetch_text(ctx: &AppContext, url: &str) -> CoreResult<String> {
+    let resp = ctx
+        .http
+        .raw()
+        .get(url)
+        .send()
+        .await
+        .map_err(|e| CoreError::network(format!("请求失败: {e}")))?;
+    let status = resp.status();
+    if !status.is_success() {
+        return Err(CoreError::network(format!("HTTP {}", status.as_u16())));
+    }
+    resp.text()
+        .await
+        .map_err(|e| CoreError::network(format!("读取响应失败: {e}")))
+}
+
+async fn ensure_manifest(ctx: &AppContext) -> CoreResult<zynova_game::VersionManifest> {
+    if let Some(m) = ctx.manifest.lock().clone() {
+        return Ok(m);
+    }
+    let use_mirror = ctx.config.get().network.use_bmclapi_mirror;
+    let manifest = zynova_game::manifest::fetch_manifest(use_mirror).await?;
+    *ctx.manifest.lock() = Some(manifest.clone());
+    Ok(manifest)
+}
+
+pub async fn load_manifest(ctx: Arc<AppContext>, ui: slint::Weak<AppWindow>) {
+    match ensure_manifest(&ctx).await {
+        Ok(_) => ui_call(&ui, move |ui| refresh_versions(ui, &ctx)),
+        Err(e) => {
+            tracing::warn!("版本清单获取失败: {e}");
+            let msg = format!("版本列表获取失败: {e}");
+            let _ = zynova_platform::current().notify("版本列表", &msg);
+        }
+    }
+}
+
+async fn do_install_version(ctx: Arc<AppContext>, id: String) -> CoreResult<()> {
+    let cfg = ctx.config.get();
+    let use_mirror = cfg.network.use_bmclapi_mirror;
+    let manifest = ensure_manifest(&ctx).await?;
+    let entry = manifest
+        .find(&id)
+        .cloned()
+        .ok_or_else(|| CoreError::game(format!("版本不存在: {id}")))?;
+    let vjson_url = zynova_game::manifest::mirror_url(&entry.url, use_mirror);
+    let text = fetch_text(&ctx, &vjson_url).await?;
+    let version = parse_version_json(&text)?;
+    let vdir = versions_dir(&ctx).join(&id);
+    tokio::fs::create_dir_all(&vdir).await?;
+    tokio::fs::write(vdir.join(format!("{id}.json")), &text).await?;
+
+    // 客户端 jar
+    if let Some(client) = version
+        .downloads
+        .as_ref()
+        .and_then(|d| d.client.as_ref())
+        .filter(|c| !c.url.is_empty())
+    {
+        let mut spec = TaskSpec::new(
+            format!("client {id}"),
+            zynova_game::manifest::mirror_url(&client.url, use_mirror),
+            vdir.join(format!("{id}.jar")),
+        )
+        .with_priority(Priority::High)
+        .with_tag("mc-client");
+        if let Some(sha1) = &client.sha1 {
+            spec = spec.with_sha1(sha1.clone());
+        }
+        if let Some(size) = client.size {
+            if size > 0 {
+                spec = spec.with_size(size);
+            }
+        }
+        ctx.engine.enqueue(spec);
+    }
+
+    // 库与 natives
+    let os = OsContext::current();
+    let features = Features::new();
+    let resolved = zynova_game::libraries::resolve_libraries(&version, &os, &features)?;
+    let libdir = libraries_dir(&ctx);
+    for spec in zynova_game::libraries::library_tasks(&resolved, &libdir, use_mirror) {
+        ctx.engine.enqueue(spec);
+    }
+
+    // 资产索引 + 资产对象
+    if let Some(ai) = version
+        .asset_index
+        .as_ref()
+        .filter(|a| !a.id.is_empty() && !a.url.is_empty())
+    {
+        let idx_text = fetch_text(
+            &ctx,
+            &zynova_game::manifest::mirror_url(&ai.url, use_mirror),
+        )
+        .await?;
+        let idx_dir = assets_dir(&ctx).join("indexes");
+        tokio::fs::create_dir_all(&idx_dir).await?;
+        tokio::fs::write(idx_dir.join(format!("{}.json", ai.id)), &idx_text).await?;
+        let index = zynova_game::assets::parse_asset_index(&idx_text)?;
+        for spec in zynova_game::assets::asset_tasks(&index, &assets_dir(&ctx), use_mirror)? {
+            ctx.engine.enqueue(spec);
+        }
+    }
+
+    // 自动创建实例（同名已存在则跳过）
+    let exists = ctx
+        .instances
+        .list()?
+        .into_iter()
+        .any(|r| r.name == id && r.game_version == id);
+    if !exists {
+        let name = unique_instance_name(&ctx, &id);
+        ctx.instances
+            .create(CreateRequest {
+                name,
+                game_version: id.clone(),
+                loader: "vanilla".to_string(),
+                loader_version: None,
+                java_major: None,
+                notes: String::new(),
+            })
+            .await?;
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "android"))]
+async fn do_launch(ctx: Arc<AppContext>, name: String) -> CoreResult<()> {
+    let row = ctx
+        .instances
+        .list()?
+        .into_iter()
+        .find(|r| r.name == name)
+        .ok_or_else(|| CoreError::game(format!("实例不存在: {name}")))?;
+    let vjson_path = versions_dir(&ctx)
+        .join(&row.game_version)
+        .join(format!("{}.json", row.game_version));
+    let text = tokio::fs::read_to_string(&vjson_path).await.map_err(|_| {
+        CoreError::game(format!(
+            "未找到版本 {} 的 JSON，请先到版本管理安装该版本",
+            row.game_version
+        ))
+    })?;
+    let version = parse_version_json(&text)?;
+    let os = OsContext::current();
+    let features = Features::new();
+    let resolved = zynova_game::libraries::resolve_libraries(&version, &os, &features)?;
+    let libdir = libraries_dir(&ctx);
+    let config = ctx.instances.load_config(&row.id).await.unwrap_or_default();
+    let inst_dir = ctx.instances.instance_dir(&row.id)?;
+    let natives_dir = inst_dir.join("natives");
+    for task in zynova_game::libraries::native_extract_tasks(&resolved, &libdir, &natives_dir) {
+        if task.jar.exists() {
+            if let Err(e) = zynova_game::libraries::extract_natives(&task.jar, &task.dest_dir) {
+                tracing::warn!(jar = %task.jar.display(), "解包 natives 失败: {e}");
+            }
+        }
+    }
+    let mut cp = zynova_game::libraries::classpath_entries(&resolved, &libdir);
+    cp.push(
+        versions_dir(&ctx)
+            .join(&row.game_version)
+            .join(format!("{}.jar", row.game_version)),
+    );
+    let java_bin = match config.java_path.as_deref() {
+        Some(p) if std::path::Path::new(p).exists() => PathBuf::from(p),
+        _ => {
+            let jres = zynova_game::java::discover_all(&ctx.paths.jres_dir()).await;
+            jres.first()
+                .map(|j| j.path.clone())
+                .unwrap_or_else(|| PathBuf::from(zynova_game::java::java_executable_name()))
+        }
+    };
+    let account = ctx
+        .accounts
+        .current_account()?
+        .ok_or_else(|| CoreError::auth("请先在账号管理添加并选择一个账号"))?;
+    let profile = ctx.accounts.prepare_launch(&account.id).await?;
+    let lctx = zynova_game::LaunchContext {
+        username: profile.username.clone(),
+        uuid: profile.uuid_undashed(),
+        access_token: profile.access_token.clone(),
+        assets_dir: assets_dir(&ctx),
+        game_dir: inst_dir.clone(),
+        version: version.id.clone(),
+        user_type: profile.user_type.as_str().to_string(),
+        client_id: String::new(),
+        xuid: String::new(),
+    };
+    let mut opts = zynova_game::LaunchOptions::new(java_bin);
+    opts.memory_mb = config.memory_mb;
+    opts.natives_dir = natives_dir;
+    opts.libraries_dir = libdir;
+    opts.classpath = cp;
+    opts.extra_jvm_args = config.jvm_args.clone();
+    opts.os = os;
+    opts.features = features;
+    opts.resolution = config.resolution.map(|r| (r.width, r.height));
+    let cmd = zynova_game::launch::build_launch_command(&version, &lctx, &opts)?;
+    ctx.instances.touch_played(&row.id)?;
+    toast(&format!("正在启动 {}", row.name));
+    tokio::spawn(async move {
+        match zynova_game::launch::spawn(&cmd, &inst_dir).await {
+            Ok(status) => toast(&format!("游戏已退出（{status}）")),
+            Err(e) => toast(&format!("游戏进程异常退出: {e}")),
+        }
+    });
+    Ok(())
+}
+
+#[cfg(target_os = "android")]
+async fn do_launch(ctx: Arc<AppContext>, name: String) -> CoreResult<()> {
+    let _ = (ctx, name);
+    Err(CoreError::platform(
+        "Android 启动桥接尚未接入（下一步接入 ZalithLauncher 启动引擎）",
+    ))
+}
+
+async fn do_search(
+    ctx: &AppContext,
+    page: i32,
+    query: &str,
+) -> CoreResult<Vec<zynova_ui::ResourceItem>> {
+    match page {
+        4 | 7 | 8 => {
+            let ptype = match page {
+                4 => "mod",
+                7 => "resourcepack",
+                _ => "shader",
+            };
+            let mut facets: Vec<Vec<String>> = vec![vec![format!("project_type:{ptype}")]];
+            if let Some(row) = target_instance(ctx) {
+                facets.push(vec![format!("versions:{}", row.game_version)]);
+                if page == 4 && row.loader != "vanilla" {
+                    facets.push(vec![format!("categories:{}", row.loader)]);
+                }
+            }
+            let req = zynova_mods::modrinth::SearchRequest::new(query.to_string())
+                .with_facets(facets)
+                .with_limit(20);
+            let resp = ctx.modrinth.search_cached(&ctx.db, &req).await?;
+            Ok(resp
+                .hits
+                .iter()
+                .map(|h| zynova_ui::ResourceItem {
+                    id: h.project_id.clone().into(),
+                    title: h.title.clone().into(),
+                    subtitle: h.description.clone().into(),
+                    downloads: format!("{} 次下载", h.downloads).into(),
+                    icon_hint: String::new().into(),
+                })
+                .collect())
+        }
+        5 => {
+            let cf = curseforge(ctx);
+            if !cf.has_api_key() {
+                return Ok(Vec::new());
+            }
+            let resp = cf
+                .search_cached(
+                    &ctx.db,
+                    Some(6),
+                    query,
+                    zynova_mods::curseforge::CfSort::Popularity,
+                )
+                .await?;
+            Ok(resp
+                .data
+                .iter()
+                .map(|p| zynova_ui::ResourceItem {
+                    id: p.id.to_string().into(),
+                    title: p.name.clone().into(),
+                    subtitle: p.summary.clone().into(),
+                    downloads: format!("{} 次下载", p.download_count).into(),
+                    icon_hint: String::new().into(),
+                })
+                .collect())
+        }
+        6 => {
+            let Some(row) = target_instance(ctx) else {
+                return Err(CoreError::game("请先创建游戏实例"));
+            };
+            let dir = ctx.instances.instance_dir(&row.id)?;
+            let mods = zynova_mods::local::list_mods(&dir)?;
+            let q = query.to_lowercase();
+            Ok(mods
+                .into_iter()
+                .filter(|m| {
+                    q.is_empty()
+                        || m.file_name.to_lowercase().contains(&q)
+                        || m.meta
+                            .as_ref()
+                            .map(|meta| meta.name.to_lowercase().contains(&q))
+                            .unwrap_or(false)
+                })
+                .map(|m| {
+                    let title = m
+                        .meta
+                        .as_ref()
+                        .map(|meta| meta.name.clone())
+                        .unwrap_or_else(|| m.file_name.clone());
+                    let subtitle = match &m.meta {
+                        Some(meta) => format!(
+                            "{} {} · {}",
+                            meta.loader,
+                            meta.version,
+                            if m.disabled { "已禁用" } else { "已启用" }
+                        ),
+                        None => (if m.disabled { "已禁用" } else { "已启用" }).to_string(),
+                    };
+                    zynova_ui::ResourceItem {
+                        id: m.file_name.clone().into(),
+                        title: title.into(),
+                        subtitle: subtitle.into(),
+                        downloads: if m.disabled {
+                            "点击启用"
+                        } else {
+                            "点击禁用"
+                        }
+                        .into(),
+                        icon_hint: String::new().into(),
+                    }
+                })
+                .collect())
+        }
+        _ => Ok(Vec::new()),
+    }
+}
+
+async fn do_install_resource(ctx: &AppContext, page: i32, id: &str) -> CoreResult<String> {
+    let Some(row) = target_instance(ctx) else {
+        return Err(CoreError::game("请先创建游戏实例"));
+    };
+    let inst_dir = ctx.instances.instance_dir(&row.id)?;
+    match page {
+        4 | 7 | 8 => {
+            let dir_name = match page {
+                4 => "mods",
+                7 => "resourcepacks",
+                _ => "shaderpacks",
+            };
+            if page == 4 && row.loader == "vanilla" {
+                return Err(CoreError::game(
+                    "当前实例是原版，无法安装模组；请使用带加载器的实例",
+                ));
+            }
+            let loaders: Vec<String> = if page == 4 {
+                vec![row.loader.clone()]
+            } else {
+                Vec::new()
+            };
+            let gvs = vec![row.game_version.clone()];
+            let versions = ctx
+                .modrinth
+                .get_versions_cached(Some(&ctx.db), id, &loaders, &gvs)
+                .await?;
+            let v = versions
+                .first()
+                .ok_or_else(|| CoreError::game("没有适配当前游戏版本的可用文件"))?;
+            let file = v
+                .primary_file()
+                .ok_or_else(|| CoreError::game("该版本没有可下载文件"))?;
+            let dest = inst_dir.join(dir_name);
+            tokio::fs::create_dir_all(&dest).await?;
+            let task = file.download_task(&dest)?;
+            let name = task.name.clone();
+            ctx.engine.enqueue(task);
+            Ok(format!("{name} 已加入下载"))
+        }
+        5 => {
+            let mod_id: u64 = id
+                .parse()
+                .map_err(|_| CoreError::game("无效的 CurseForge 项目 ID"))?;
+            let loader = match row.loader.as_str() {
+                "fabric" => Some(zynova_mods::curseforge::CfModLoaderType::Fabric),
+                "quilt" => Some(zynova_mods::curseforge::CfModLoaderType::Quilt),
+                "forge" | "neoforge" => Some(zynova_mods::curseforge::CfModLoaderType::Forge),
+                _ => None,
+            };
+            let cf = curseforge(ctx);
+            let file = cf
+                .get_latest_file(mod_id, &row.game_version, loader)
+                .await?;
+            let dest = inst_dir.join("mods");
+            tokio::fs::create_dir_all(&dest).await?;
+            let task = file.download_task(mod_id, &dest)?;
+            let name = task.name.clone();
+            ctx.engine.enqueue(task);
+            Ok(format!("{name} 已加入下载"))
+        }
+        6 => {
+            let mods = zynova_mods::local::list_mods(&inst_dir)?;
+            let m = mods
+                .iter()
+                .find(|m| m.file_name == id)
+                .ok_or_else(|| CoreError::game("模组不存在"))?;
+            let enable = m.disabled;
+            zynova_mods::local::set_mod_enabled(&inst_dir, &m.file_name, enable)?;
+            Ok(if enable {
+                format!("已启用 {}", m.file_name.trim_end_matches(".disabled"))
+            } else {
+                format!("已禁用 {}", m.file_name)
+            })
+        }
+        _ => Ok(String::new()),
+    }
+}
+
+async fn do_add_authlib(
+    ctx: &AppContext,
+    address: &str,
+    username: &str,
+    password: &str,
+) -> CoreResult<String> {
+    let root = zynova_auth::authlib::normalize_server_root(address);
+    let _meta = zynova_auth::authlib::fetch_server_meta(ctx.http.raw(), &root).await?;
+    let client = zynova_auth::AuthlibClient::new(
+        ctx.http.raw().clone(),
+        &root,
+        ctx.accounts.client_token().to_string(),
+    );
+    let result = client.authenticate(username, password).await?;
+    let row = ctx.accounts.add_authlib(&root, &result)?;
+    if ctx.accounts.current_account()?.is_none() {
+        ctx.accounts.set_current(&row.id)?;
+    }
+    Ok(row.username)
+}
+
+fn ui_ai_messages(ctx: &AppContext, conv_id: &str) -> Vec<zynova_ui::AiMessage> {
+    ctx.conversations
+        .history_window(conv_id, 200)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|m| m.role != "system")
+        .map(|m| zynova_ui::AiMessage {
+            role: m.role.into(),
+            content: m.content.unwrap_or_default().into(),
+        })
+        .collect()
+}
+
+const AI_SYSTEM_PROMPT: &str = "你是 ZyNova Rust（Android 上运行的 Minecraft 启动器）的内置助手。\
+请用简洁的中文回答用户关于游戏安装、模组、资源包、账号、下载与启动器设置的问题。\
+你不具备直接操作设备或安装文件的能力；如果用户要求执行操作，请给出清晰的步骤说明，不要声称已经完成。";
+
+#[allow(clippy::too_many_arguments)]
+async fn do_ai_turn(
+    ctx: Arc<AppContext>,
+    ui: slint::Weak<AppWindow>,
+    conv_id: String,
+    base_url: String,
+    model: String,
+    temperature: f32,
+    max_iterations: u32,
+    history_limit: usize,
+    history_ui: Vec<zynova_ui::AiMessage>,
+    cancel: CancellationToken,
+) -> CoreResult<()> {
+    let key_id = ctx.config.get().ai.api_key_id;
+    let secrets = ctx.secrets.clone();
+    let key_provider: zynova_ai::KeyProvider =
+        Arc::new(move || secrets.get(&key_id).filter(|s| !s.is_empty()));
+    let provider =
+        zynova_ai::OpenAiCompatProvider::new(base_url, key_provider, ctx.http.raw().clone());
+    let mut messages: Vec<zynova_ai::ChatMessage> =
+        vec![zynova_ai::ChatMessage::system(AI_SYSTEM_PROMPT)];
+    messages.extend(ctx.conversations.history_window(&conv_id, history_limit)?);
+    let registry = zynova_ai::ToolRegistry::new();
+    let agent_cfg = zynova_ai::AgentConfig {
+        model,
+        max_iterations,
+        temperature: Some(temperature),
+    };
+    let mut assistant = String::new();
+    let ui_weak = ui.clone();
+    let base_ui = history_ui;
+    let result = zynova_ai::run_agent(
+        &provider,
+        &registry,
+        &mut messages,
+        &agent_cfg,
+        &zynova_ai::PermissionMode::Deny,
+        cancel,
+        |event| {
+            if let zynova_ai::AgentEvent::TextDelta(text) = event {
+                assistant.push_str(&text);
+                let mut rows = base_ui.clone();
+                rows.push(zynova_ui::AiMessage {
+                    role: "assistant".into(),
+                    content: assistant.clone().into(),
+                });
+                let weak = ui_weak.clone();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(ui) = weak.upgrade() {
+                        ui.set_ai_messages(ModelRc::from(Rc::new(VecModel::from(rows))));
+                    }
+                });
+            }
+        },
+    )
+    .await;
+    match result {
+        Ok(()) => {
+            if !assistant.is_empty() {
+                ctx.conversations
+                    .append(&conv_id, "assistant", &assistant, None)?;
+            }
+            Ok(())
+        }
+        Err(CoreError::Canceled) => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+// ===========================================================================
+// 回调注册
+// ===========================================================================
+
+/// 注册全部业务回调并触发启动加载。必须在 UI 线程调用。
+pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
+    let ui_weak = ui.as_weak();
+
+    // ---- 启动刷新 ----
+    refresh_instances(ui, ctx);
+    refresh_accounts(ui, ctx);
+    refresh_versions(ui, ctx);
+    refresh_files(ui, ctx);
+    refresh_history(ui, ctx);
+    ui.set_curseforge_api_key(
+        ctx.secrets
+            .get(CURSEFORGE_KEY_ID)
+            .unwrap_or_default()
+            .into(),
+    );
+    ui.set_curseforge_needs_key(!curseforge(ctx).has_api_key());
+
+    {
+        let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
+        tokio::spawn(async move {
+            load_manifest(ctx, ui_weak).await;
+        });
+    }
+
+    // ---- 版本 ----
+    {
+        let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
+        ui.on_version_search_changed(move |text| {
+            *ctx.version_filter.lock() = text.to_string();
+            if let Some(ui) = ui_weak.upgrade() {
+                refresh_versions(&ui, &ctx);
+            }
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
+        ui.on_install_version(move |id| {
+            let id = id.to_string();
+            {
+                let mut set = ctx.installing.lock();
+                if !set.insert(id.clone()) {
+                    toast("该版本正在安装中…");
+                    return;
+                }
+            }
+            toast(&format!("开始安装 {id}"));
+            let ctx = ctx.clone();
+            let ui_weak = ui_weak.clone();
+            tokio::spawn(async move {
+                let res = do_install_version(ctx.clone(), id.clone()).await;
+                ctx.installing.lock().remove(&id);
+                match res {
+                    Ok(()) => {
+                        toast(&format!("{id} 下载任务已创建，实例已建立"));
+                        ui_call(&ui_weak, move |ui| {
+                            refresh_instances(ui, &ctx);
+                            refresh_versions(ui, &ctx);
+                        });
+                    }
+                    Err(e) => toast(&format!("安装 {id} 失败: {e}")),
+                }
+            });
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
+        ui.on_launch_instance(move |name| {
+            let name = name.to_string();
+            let ctx = ctx.clone();
+            let ui_weak = ui_weak.clone();
+            tokio::spawn(async move {
+                match do_launch(ctx.clone(), name).await {
+                    Ok(()) => ui_call(&ui_weak, move |ui| refresh_instances(ui, &ctx)),
+                    Err(e) => toast(&format!("启动失败: {e}")),
+                }
+            });
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
+        ui.on_new_instance(move || {
+            // 用最新已安装版本的 JSON 创建一个默认实例
+            let vdir = versions_dir(&ctx);
+            let installed: Vec<String> = ctx
+                .instances
+                .list()
+                .unwrap_or_default()
+                .into_iter()
+                .map(|r| r.game_version)
+                .collect();
+            let mut versions: Vec<String> = std::fs::read_dir(&vdir)
+                .map(|rd| {
+                    rd.flatten()
+                        .filter(|e| e.path().is_dir())
+                        .filter_map(|e| e.file_name().to_str().map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default();
+            versions.sort();
+            let Some(version) = versions
+                .iter()
+                .find(|v| !installed.contains(v))
+                .cloned()
+                .or_else(|| versions.last().cloned())
+            else {
+                toast("还没有已安装的版本，请先到版本管理安装");
+                return;
+            };
+            let name = unique_instance_name(&ctx, &version);
+            let ctx = ctx.clone();
+            let ui_weak = ui_weak.clone();
+            tokio::spawn(async move {
+                match ctx
+                    .instances
+                    .create(CreateRequest {
+                        name,
+                        game_version: version,
+                        loader: "vanilla".to_string(),
+                        loader_version: None,
+                        java_major: None,
+                        notes: String::new(),
+                    })
+                    .await
+                {
+                    Ok(row) => {
+                        toast(&format!("已创建实例 {}", row.name));
+                        ui_call(&ui_weak, move |ui| refresh_instances(ui, &ctx));
+                    }
+                    Err(e) => toast(&format!("创建实例失败: {e}")),
+                }
+            });
+        });
+    }
+
+    // ---- 资源搜索 / 安装 ----
+    {
+        let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
+        ui.on_search_submitted(move |page, query| {
+            let query = query.trim().to_string();
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_resource_search(query.clone().into());
+                ui.set_curseforge_needs_key(false);
+            }
+            let ctx = ctx.clone();
+            let ui_weak = ui_weak.clone();
+            tokio::spawn(async move {
+                match do_search(&ctx, page, &query).await {
+                    Ok(items) => {
+                        let needs_key = page == 5 && !curseforge(&ctx).has_api_key();
+                        ui_call(&ui_weak, move |ui| {
+                            if needs_key {
+                                ui.set_curseforge_needs_key(true);
+                            }
+                            ui.set_resource_items(ModelRc::from(Rc::new(VecModel::from(items))));
+                        });
+                    }
+                    Err(e) => toast(&format!("搜索失败: {e}")),
+                }
+            });
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
+        ui.on_install_resource(move |page, id| {
+            let id = id.to_string();
+            let ctx = ctx.clone();
+            let ui_weak = ui_weak.clone();
+            tokio::spawn(async move {
+                match do_install_resource(&ctx, page, &id).await {
+                    Ok(msg) => {
+                        if !msg.is_empty() {
+                            toast(&msg);
+                        }
+                        if page == 6 {
+                            if let Ok(items) = do_search(&ctx, 6, "").await {
+                                ui_call(&ui_weak, move |ui| {
+                                    ui.set_resource_items(ModelRc::from(Rc::new(VecModel::from(
+                                        items,
+                                    ))));
+                                });
+                            }
+                        }
+                    }
+                    Err(e) => toast(&format!("操作失败: {e}")),
+                }
+            });
+        });
+    }
+
+    // ---- 文件管理 ----
+    {
+        let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
+        ui.on_files_open(move |name| {
+            let base = ctx.files_path.lock().clone();
+            match zynova_core::safe_path::ensure_within(&base, std::path::Path::new(&name)) {
+                Ok(p) => {
+                    if p.is_dir() {
+                        *ctx.files_path.lock() = p;
+                        if let Some(ui) = ui_weak.upgrade() {
+                            refresh_files(&ui, &ctx);
+                        }
+                    } else {
+                        toast("该文件暂不支持预览");
+                    }
+                }
+                Err(e) => toast(&format!("路径非法: {e}")),
+            }
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
+        ui.on_files_up(move || {
+            let base = ctx.files_path.lock().clone();
+            let root = ctx.paths.games_dir();
+            if base == root {
+                toast("已经到达游戏目录顶层");
+                return;
+            }
+            if let Some(parent) = base.parent() {
+                if parent.starts_with(&root) || parent == root {
+                    *ctx.files_path.lock() = parent.to_path_buf();
+                    if let Some(ui) = ui_weak.upgrade() {
+                        refresh_files(&ui, &ctx);
+                    }
+                }
+            }
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
+        ui.on_files_delete(move |name| {
+            let base = ctx.files_path.lock().clone();
+            match zynova_core::safe_path::ensure_within(&base, std::path::Path::new(&name)) {
+                Ok(p) => {
+                    let res = if p.is_dir() {
+                        std::fs::remove_dir_all(&p)
+                    } else {
+                        std::fs::remove_file(&p)
+                    };
+                    match res {
+                        Ok(()) => {
+                            toast("已删除");
+                            if let Some(ui) = ui_weak.upgrade() {
+                                refresh_files(&ui, &ctx);
+                            }
+                        }
+                        Err(e) => toast(&format!("删除失败: {e}")),
+                    }
+                }
+                Err(e) => toast(&format!("路径非法: {e}")),
+            }
+        });
+    }
+
+    // ---- 账号 ----
+    {
+        let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
+        ui.on_account_switch(move |name| {
+            let rows = ctx.accounts.list_accounts().unwrap_or_default();
+            match rows.iter().find(|a| a.username == name) {
+                Some(row) => match ctx.accounts.set_current(&row.id) {
+                    Ok(()) => {
+                        toast(&format!("已切换到 {}", row.username));
+                        if let Some(ui) = ui_weak.upgrade() {
+                            refresh_accounts(&ui, &ctx);
+                        }
+                    }
+                    Err(e) => toast(&format!("切换失败: {e}")),
+                },
+                None => toast("账号不存在"),
+            }
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
+        ui.on_account_add_offline(move |name| {
+            let name = name.trim().to_string();
+            if name.is_empty() {
+                toast("请输入离线昵称");
+                return;
+            }
+            match ctx.accounts.add_offline(&name) {
+                Ok(row) => {
+                    if ctx.accounts.current_account().ok().flatten().is_none() {
+                        let _ = ctx.accounts.set_current(&row.id);
+                    }
+                    toast(&format!("已添加离线账号 {}", row.username));
+                    if let Some(ui) = ui_weak.upgrade() {
+                        refresh_accounts(&ui, &ctx);
+                    }
+                }
+                Err(e) => toast(&format!("添加失败: {e}")),
+            }
+        });
+    }
+    {
+        ui.on_account_add_microsoft(move || {
+            toast("正版（微软）登录在 v0.1 暂未开放，登录逻辑已在模块中就绪");
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
+        ui.on_account_add_authlib(move |address| {
+            let address = address.trim().to_string();
+            let Some(ui) = ui_weak.upgrade() else {
+                return;
+            };
+            let username = ui.get_authlib_user().to_string();
+            let password = ui.get_authlib_pass().to_string();
+            if address.is_empty() || username.is_empty() || password.is_empty() {
+                toast("请填写服务器地址、账号和密码");
+                return;
+            }
+            let ctx = ctx.clone();
+            let ui_weak = ui_weak.clone();
+            tokio::spawn(async move {
+                match do_add_authlib(&ctx, &address, &username, &password).await {
+                    Ok(user) => {
+                        toast(&format!("已登录第三方账号 {user}"));
+                        ui_call(&ui_weak, move |ui| {
+                            refresh_accounts(ui, &ctx);
+                            ui.set_authlib_pass("".into());
+                        });
+                    }
+                    Err(e) => toast(&format!("第三方登录失败: {e}")),
+                }
+            });
+        });
+    }
+
+    // ---- AI ----
+    {
+        let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
+        ui.on_ai_send(move |text| {
+            let text = text.trim().to_string();
+            if text.is_empty() {
+                return;
+            }
+            let cfg = ctx.config.get();
+            if !cfg.ai.enabled {
+                toast("AI 助手已关闭");
+                return;
+            }
+            let conv_id = {
+                let mut guard = ctx.ai_conversation.lock();
+                if guard.is_none() {
+                    match ctx.conversations.create("默认会话") {
+                        Ok(id) => *guard = Some(id),
+                        Err(e) => {
+                            toast(&format!("创建会话失败: {e}"));
+                            return;
+                        }
+                    }
+                }
+                guard.clone().unwrap_or_default()
+            };
+            if let Err(e) = ctx.conversations.append(&conv_id, "user", &text, None) {
+                toast(&format!("保存消息失败: {e}"));
+                return;
+            }
+            let history = ui_ai_messages(&ctx, &conv_id);
+            if let Some(ui) = ui_weak.upgrade() {
+                ui.set_ai_messages(ModelRc::from(Rc::new(VecModel::from(history.clone()))));
+                ui.set_ai_busy(true);
+                ui.set_ai_input("".into());
+            }
+            let cancel = CancellationToken::new();
+            *ctx.ai_cancel.lock() = Some(cancel.clone());
+            let ctx = ctx.clone();
+            let ui_weak = ui_weak.clone();
+            tokio::spawn(async move {
+                let base_url = cfg.ai.base_url.clone();
+                let model = cfg.ai.model.clone();
+                let temperature = cfg.ai.temperature;
+                let max_iterations = cfg.ai.max_tool_iterations;
+                let history_limit = cfg.ai.history_limit as usize;
+                let conv = conv_id.clone();
+                let res = do_ai_turn(
+                    ctx.clone(),
+                    ui_weak.clone(),
+                    conv_id.clone(),
+                    base_url,
+                    model,
+                    temperature,
+                    max_iterations,
+                    history_limit,
+                    history,
+                    cancel,
+                )
+                .await;
+                if let Err(e) = res {
+                    toast(&format!("AI 请求失败: {e}"));
+                }
+                ctx.ai_cancel.lock().take();
+                let ctx2 = ctx.clone();
+                ui_call(&ui_weak, move |ui| {
+                    ui.set_ai_busy(false);
+                    ui.set_ai_messages(ModelRc::from(Rc::new(VecModel::from(ui_ai_messages(
+                        &ctx2, &conv,
+                    )))));
+                });
+            });
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        ui.on_ai_stop(move || {
+            if let Some(t) = ctx.ai_cancel.lock().take() {
+                t.cancel();
+                toast("已停止生成");
+            }
+        });
+    }
+
+    // ---- 检查更新 ----
+    {
+        let ctx = ctx.clone();
+        ui.on_check_update(move || {
+            let ctx = ctx.clone();
+            tokio::spawn(async move {
+                match ctx.update.check_for_update(true).await {
+                    Ok(Some(release)) => {
+                        let dest = ctx.paths.cache_dir().join("updates");
+                        match ctx
+                            .update
+                            .enqueue_apk_download(&ctx.engine, &release, &dest)
+                        {
+                            Ok(_) => toast(&format!(
+                                "发现新版本 {}，APK 已加入下载中心",
+                                release.version()
+                            )),
+                            Err(_) => toast(&format!(
+                                "发现新版本 {}，但该 Release 没有 APK 附件",
+                                release.version()
+                            )),
+                        }
+                    }
+                    Ok(None) => toast("已是最新版本"),
+                    Err(e) => toast(&format!("检查更新失败: {e}")),
+                }
+            });
+        });
+    }
+}
+
+/// 由 lib.rs 的 run 在 UI 线程调用：把全局 ctx 注入后注册。
+pub fn register_global(ui: &AppWindow) {
+    if let Some(ctx) = global_ctx() {
+        register(ui, &ctx);
+    }
+}

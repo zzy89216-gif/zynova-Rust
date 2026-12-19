@@ -19,8 +19,10 @@ export component SettingsPage inherits Rectangle {
     in property <string> app-version: "";
     in-out property <string> ai-base-url: "";
     in-out property <string> ai-api-key: "";
+    in-out property <string> curseforge-api-key: "";
     callback value-changed(string, string);
     callback open-url(string);
+    callback check-update();
     callback open-page(int);
 
     background: transparent;
@@ -85,6 +87,48 @@ export component SettingsPage inherits Rectangle {
                         font-size: Theme.font-sm;
                         edited => { root.value-changed("ai.api_key", self.text); }
                     }
+                }
+                Text {
+                    text: "CurseForge API Key";
+                    color: Theme.text;
+                    font-size: Theme.font-md;
+                    font-weight: 600;
+                }
+                Rectangle {
+                    background: Theme.surface-strong;
+                    border-radius: Theme.radius-sm;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    min-height: 40px;
+                    TextInput {
+                        x: 10px;
+                        y: (parent.height - self.preferred-height) / 2;
+                        width: parent.width - 20px;
+                        text <=> root.curseforge-api-key;
+                        input-type: password;
+                        color: Theme.text;
+                        font-size: Theme.font-sm;
+                        edited => { root.value-changed("curseforge.api_key", self.text); }
+                    }
+                }
+            }
+        }
+
+        // 更新
+        GlassPanel {
+            VerticalLayout {
+                padding: Theme.space-4;
+                spacing: Theme.space-3;
+
+                Text {
+                    text: "检查更新";
+                    color: Theme.text;
+                    font-size: Theme.font-md;
+                    font-weight: 600;
+                }
+                NeoButton {
+                    label: "检查新版本";
+                    clicked => { root.check-update(); }
                 }
             }
         }

@@ -14,6 +14,7 @@ export component VersionsPage inherits Rectangle {
     in property <string> filter-text: "";
     in-out property <string> search: "";
     callback install(string);
+    callback search-changed(string);
     callback open-page(int);
 
     background: transparent;
@@ -40,6 +41,7 @@ export component VersionsPage inherits Rectangle {
                 y: (parent.height - self.preferred-height) / 2;
                 width: parent.width - 24px;
                 text <=> root.search;
+                edited => { root.search-changed(self.text); }
                 color: Theme.text;
                 font-size: Theme.font-md;
             }

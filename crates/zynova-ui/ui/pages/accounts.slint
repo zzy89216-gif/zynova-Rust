@@ -10,6 +10,10 @@ export struct AccountItem {
 
 export component AccountsPage inherits Rectangle {
     in property <[AccountItem]> accounts;
+    in-out property <string> offline-name: "";
+    in-out property <string> authlib-address: "";
+    in-out property <string> authlib-user: "";
+    in-out property <string> authlib-pass: "";
     callback switch-to(string);
     callback add-offline(string);
     callback add-microsoft();
@@ -24,11 +28,126 @@ export component AccountsPage inherits Rectangle {
 
         PageHeader { title: "账号管理"; }
 
-        HorizontalLayout {
-            spacing: Theme.space-3;
-            NeoButton { label: "离线登录"; primary: false; clicked => { root.add-offline(""); } }
-            NeoButton { label: "微软登录"; clicked => { root.add-microsoft(); } }
-            NeoButton { label: "第三方服务器"; primary: false; clicked => { root.add-authlib(""); } }
+        // 离线登录
+        GlassPanel {
+            VerticalLayout {
+                padding: Theme.space-4;
+                spacing: Theme.space-3;
+
+                Text {
+                    text: "离线登录";
+                    color: Theme.text;
+                    font-size: Theme.font-md;
+                    font-weight: 600;
+                }
+                Rectangle {
+                    background: Theme.surface-strong;
+                    border-radius: Theme.radius-sm;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    min-height: 40px;
+                    TextInput {
+                        x: 10px;
+                        y: (parent.height - self.preferred-height) / 2;
+                        width: parent.width - 20px;
+                        text <=> root.offline-name;
+                        color: Theme.text;
+                        font-size: Theme.font-sm;
+                    }
+                }
+                NeoButton {
+                    label: "添加离线账号";
+                    clicked => { root.add-offline(root.offline-name); }
+                }
+            }
+        }
+
+        // 第三方登录
+        GlassPanel {
+            VerticalLayout {
+                padding: Theme.space-4;
+                spacing: Theme.space-3;
+
+                Text {
+                    text: "第三方登录（authlib-injector 服务器，如 LittleSkin）";
+                    color: Theme.text;
+                    font-size: Theme.font-md;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+                Rectangle {
+                    background: Theme.surface-strong;
+                    border-radius: Theme.radius-sm;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    min-height: 40px;
+                    TextInput {
+                        x: 10px;
+                        y: (parent.height - self.preferred-height) / 2;
+                        width: parent.width - 20px;
+                        text <=> root.authlib-address;
+                        color: Theme.text;
+                        font-size: Theme.font-sm;
+                    }
+                }
+                Rectangle {
+                    background: Theme.surface-strong;
+                    border-radius: Theme.radius-sm;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    min-height: 40px;
+                    TextInput {
+                        x: 10px;
+                        y: (parent.height - self.preferred-height) / 2;
+                        width: parent.width - 20px;
+                        text <=> root.authlib-user;
+                        color: Theme.text;
+                        font-size: Theme.font-sm;
+                    }
+                }
+                Rectangle {
+                    background: Theme.surface-strong;
+                    border-radius: Theme.radius-sm;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    min-height: 40px;
+                    TextInput {
+                        x: 10px;
+                        y: (parent.height - self.preferred-height) / 2;
+                        width: parent.width - 20px;
+                        text <=> root.authlib-pass;
+                        input-type: password;
+                        color: Theme.text;
+                        font-size: Theme.font-sm;
+                    }
+                }
+                NeoButton {
+                    label: "登录第三方账号";
+                    clicked => { root.add-authlib(root.authlib-address); }
+                }
+            }
+        }
+
+        // 正版（微软）登录
+        GlassPanel {
+            HorizontalLayout {
+                padding: Theme.space-4;
+                spacing: Theme.space-3;
+                alignment: center;
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: "正版（微软）登录：暂未开放";
+                    color: Theme.text-dim;
+                    font-size: Theme.font-sm;
+                    wrap: word-wrap;
+                }
+                NeoButton {
+                    label: "微软登录";
+                    primary: false;
+                    clicked => { root.add-microsoft(); }
+                }
+            }
         }
 
         if root.accounts.length == 0 : EmptyHint {

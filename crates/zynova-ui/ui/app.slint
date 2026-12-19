@@ -74,6 +74,11 @@ export component AppWindow inherits Window {
     in property <[string]> task-ids;
     in-out property <string> ai-base-url;
     in-out property <string> ai-api-key;
+    in-out property <string> curseforge-api-key;
+    in-out property <string> offline-name;
+    in-out property <string> authlib-address;
+    in-out property <string> authlib-user;
+    in-out property <string> authlib-pass;
 
     // ===== 动作（由 zynova-app 实现）=====
     callback launch-instance(string);
@@ -97,6 +102,8 @@ export component AppWindow inherits Window {
     callback open-url(string);
     callback logs-copy();
     callback new-instance();
+    callback version-search-changed(string);
+    callback check-update();
 
     function navigate(i: int) {
         Nav.drawer-open = false;
@@ -134,6 +141,7 @@ export component AppWindow inherits Window {
                 versions: root.versions;
                 search <=> root.version-search;
                 install(id) => { root.install-version(id); }
+                search-changed(q) => { root.version-search-changed(q); }
                 open-page(i) => { root.navigate(i); }
             }
             if Nav.current == PageKind.instances : InstancesPage {
@@ -200,6 +208,10 @@ export component AppWindow inherits Window {
             }
             if Nav.current == PageKind.accounts : AccountsPage {
                 accounts: root.accounts;
+                offline-name <=> root.offline-name;
+                authlib-address <=> root.authlib-address;
+                authlib-user <=> root.authlib-user;
+                authlib-pass <=> root.authlib-pass;
                 switch-to(name) => { root.account-switch(name); }
                 add-offline(name) => { root.account-add-offline(name); }
                 add-microsoft => { root.account-add-microsoft(); }
@@ -220,8 +232,10 @@ export component AppWindow inherits Window {
                 app-version: root.app-version;
                 ai-base-url <=> root.ai-base-url;
                 ai-api-key <=> root.ai-api-key;
+                curseforge-api-key <=> root.curseforge-api-key;
                 value-changed(key, value) => { root.setting-changed(key, value); }
                 open-url(url) => { root.open-url(url); }
+                check-update => { root.check-update(); }
                 open-page(i) => { root.navigate(i); }
             }
             if Nav.current == PageKind.task-detail : TaskDetailPage {

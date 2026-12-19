@@ -30,7 +30,21 @@ pub struct AppContext {
     pub update: Arc<UpdateService>,
     pub paths: &'static Paths,
     pub shutdown: CancellationToken,
+    pub instances: zynova_game::InstanceManager,
+    pub accounts: Arc<zynova_auth::AccountManager>,
+    pub modrinth: zynova_mods::modrinth::ModrinthClient,
+    pub curseforge: parking_lot::Mutex<Arc<zynova_mods::curseforge::CurseForgeClient>>,
+    pub conversations: zynova_ai::ConversationStore,
+    pub manifest: parking_lot::Mutex<Option<zynova_game::VersionManifest>>,
+    pub version_filter: parking_lot::Mutex<String>,
+    pub installing: parking_lot::Mutex<std::collections::HashSet<String>>,
+    pub ai_conversation: parking_lot::Mutex<Option<String>>,
+    pub ai_cancel: parking_lot::Mutex<Option<CancellationToken>>,
+    pub target_instance: parking_lot::Mutex<Option<String>>,
+    pub files_path: parking_lot::Mutex<std::path::PathBuf>,
 }
+
+mod wire;
 
 static GLOBAL_CTX: parking_lot::Mutex<Option<Arc<AppContext>>> = parking_lot::Mutex::new(None);
 
@@ -90,6 +104,25 @@ fn init_services() -> CoreResult<AppContext> {
         env!("CARGO_PKG_VERSION"),
     ));
 
+    let instances = zynova_game::InstanceManager::from_global(db.clone())
+        .map_err(|e| CoreError::Config(format!("实例管理器初始化失败: {e}")))?;
+    let accounts = Arc::new(zynova_auth::AccountManager::new(
+        db.clone(),
+        secrets.clone(),
+        http.raw().clone(),
+        "",
+    ));
+    let modrinth = zynova_mods::modrinth::ModrinthClient::new((*http).clone());
+    let cf_key = secrets
+        .get(wire::CURSEFORGE_KEY_ID)
+        .filter(|k| !k.is_empty());
+    let mut cf_client = zynova_mods::curseforge::CurseForgeClient::new((*http).clone());
+    if let Some(key) = cf_key {
+        cf_client = cf_client.with_api_key(key);
+    }
+    let conversations = zynova_ai::ConversationStore::new(db.clone());
+    let files_path = paths.games_dir();
+
     Ok(AppContext {
         config,
         secrets,
@@ -99,6 +132,18 @@ fn init_services() -> CoreResult<AppContext> {
         update,
         paths,
         shutdown: CancellationToken::new(),
+        instances,
+        accounts,
+        modrinth,
+        curseforge: parking_lot::Mutex::new(Arc::new(cf_client)),
+        conversations,
+        manifest: parking_lot::Mutex::new(None),
+        version_filter: parking_lot::Mutex::new(String::new()),
+        installing: parking_lot::Mutex::new(std::collections::HashSet::new()),
+        ai_conversation: parking_lot::Mutex::new(None),
+        ai_cancel: parking_lot::Mutex::new(None),
+        target_instance: parking_lot::Mutex::new(None),
+        files_path: parking_lot::Mutex::new(files_path),
     })
 }
 
@@ -194,12 +239,6 @@ fn task_id_at(ui: &AppWindow, index: i32) -> Option<uuid::Uuid> {
     uuid::Uuid::parse_str(&s).ok()
 }
 
-/// 未接线能力的统一提示（诚实：明确说模块尚未接入）。
-fn not_wired(what: &str) {
-    let msg = format!("{what} 模块尚未接线，接口已就绪，等待下一阶段集成。");
-    let _ = zynova_platform::current().toast(&msg);
-}
-
 /// 下载事件泵：引擎事件 → UI 刷新；完成时发系统通知。
 fn spawn_event_pump(ctx: Arc<AppContext>, ui: slint::Weak<AppWindow>) {
     let mut rx = ctx.engine.subscribe();
@@ -213,6 +252,9 @@ fn spawn_event_pump(ctx: Arc<AppContext>, ui: slint::Weak<AppWindow>) {
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(ui) = ui.upgrade() {
                             refresh_downloads(&ui);
+                            if let Some(ctx) = global_ctx() {
+                                wire::refresh_history(&ui, &ctx);
+                            }
                         }
                     });
                 }
@@ -234,6 +276,19 @@ fn spawn_event_pump(ctx: Arc<AppContext>, ui: slint::Weak<AppWindow>) {
 /// 应用主入口：桌面与 Android 共用。必须在主线程调用。
 pub fn run() {
     init_tracing();
+
+    // 后台服务（下载引擎 / AI / 网络检查）需要多线程 tokio 运行时。
+    let runtime = match tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(rt) => rt,
+        Err(e) => {
+            eprintln!("Tokio 运行时初始化失败: {e}");
+            std::process::exit(1);
+        }
+    };
+    let _runtime_guard = runtime.enter();
 
     let ctx = match init_services() {
         Ok(c) => Arc::new(c),
@@ -372,54 +427,27 @@ pub fn run() {
                         }
                     }
                 }
+                "curseforge.api_key" => {
+                    match ctx.secrets.set(wire::CURSEFORGE_KEY_ID, value.as_str()) {
+                        Ok(()) => {
+                            let client =
+                                zynova_mods::curseforge::CurseForgeClient::new((*ctx.http).clone())
+                                    .with_api_key(value.to_string());
+                            *ctx.curseforge.lock() = Arc::new(client);
+                            let _ = zynova_platform::current().toast("CurseForge API Key 已保存");
+                        }
+                        Err(e) => {
+                            let _ = zynova_platform::current().toast(&format!("保存失败: {e}"));
+                        }
+                    }
+                }
                 _ => {}
             }
         });
     }
 
-    // ===== 尚未接线的模块（明确提示，不假装成功）=====
-    {
-        ui.on_install_version(move |_| not_wired("游戏安装"));
-    }
-    {
-        ui.on_launch_instance(move |_| not_wired("游戏启动"));
-    }
-    {
-        ui.on_new_instance(move || not_wired("实例创建"));
-    }
-    {
-        ui.on_search_submitted(move |_, _| not_wired("资源搜索"));
-    }
-    {
-        ui.on_install_resource(move |_, _| not_wired("资源安装"));
-    }
-    {
-        ui.on_files_open(move |_| not_wired("文件管理"));
-    }
-    {
-        ui.on_files_up(move || not_wired("文件管理"));
-    }
-    {
-        ui.on_files_delete(move |_| not_wired("文件管理"));
-    }
-    {
-        ui.on_account_switch(move |_| not_wired("账号切换"));
-    }
-    {
-        ui.on_account_add_offline(move |_| not_wired("离线登录"));
-    }
-    {
-        ui.on_account_add_microsoft(move || not_wired("微软登录"));
-    }
-    {
-        ui.on_account_add_authlib(move |_| not_wired("第三方登录"));
-    }
-    {
-        ui.on_ai_send(move |_| not_wired("AI 对话"));
-    }
-    {
-        ui.on_ai_stop(move || not_wired("AI 对话"));
-    }
+    // ===== 业务模块接线 =====
+    wire::register_global(&ui);
 
     // 启动后台更新检查（静默，6 小时节流）
     {
