@@ -7,7 +7,7 @@ repository.workspace = true
 description = "ZyNova Rust 网络层：HTTP 客户端、镜像调度、主机健康度、限速与重试"
 
 [dependencies]
-zynova-core = { workspace = true }
+zynova-core = { workspace = true, features = ["reqwest"] }
 tokio = { workspace = true }
 reqwest = { workspace = true }
 parking_lot = { workspace = true }

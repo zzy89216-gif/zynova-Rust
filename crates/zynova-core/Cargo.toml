@@ -10,6 +10,11 @@ description = "ZyNova Rust 应用核心：错误类型、事件总线、路径�
 tokio = { workspace = true }
 thiserror = { workspace = true }
 dirs = { workspace = true }
+reqwest = { workspace = true, optional = true }
+
+[features]
+# 为 CoreError 提供 From<reqwest::Error>（网络/下载/更新等模块启用）
+reqwest = ["dep:reqwest"]
 
 [lints]
 workspace = true

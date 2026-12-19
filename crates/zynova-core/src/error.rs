@@ -72,6 +72,21 @@ impl CoreError {
 /// 全局统一结果别名。
 pub type CoreResult<T> = Result<T, CoreError>;
 
+#[cfg(feature = "reqwest")]
+impl From<reqwest::Error> for CoreError {
+    fn from(e: reqwest::Error) -> Self {
+        if e.is_timeout() {
+            CoreError::network(format!("请求超时: {e}"))
+        } else if e.is_connect() {
+            CoreError::network(format!("连接失败: {e}"))
+        } else if e.is_request() {
+            CoreError::network(format!("请求错误: {e}"))
+        } else {
+            CoreError::network(e.to_string())
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

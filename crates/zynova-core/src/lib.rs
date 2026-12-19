@@ -5,6 +5,7 @@
 
 pub mod error;
 pub mod event;
+pub mod links;
 pub mod paths;
 pub mod safe_path;
 pub mod util;
