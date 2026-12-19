@@ -35,7 +35,15 @@ impl MockServer {
         let shutdown = Arc::new(AtomicBool::new(false));
         listener.set_nonblocking(true).expect("设置非阻塞失败");
         let shutdown_thread = shutdown.clone();
+        let t_data = data.clone();
+        let t_requests = requests.clone();
+        let t_range_requests = range_requests.clone();
+        let t_shutdown = shutdown_thread.clone();
         std::thread::spawn(move || {
+            let data = t_data;
+            let requests = t_requests;
+            let range_requests = t_range_requests;
+            let shutdown_thread = t_shutdown;
             while !shutdown_thread.load(Ordering::Relaxed) {
                 match listener.accept() {
                     Ok((stream, _)) => {

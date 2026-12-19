@@ -574,7 +574,7 @@ pub fn parse_token_poll(status: u16, body: &str) -> TokenPoll {
             } else {
                 TokenPoll::Failed(CoreError::auth(format!(
                     "令牌接口返回了无法解析的响应（HTTP {status}）"
-                )));
+                )))
             };
         }
     };
