@@ -1,0 +1,65 @@
+// 版本管理：官方版本列表 + 安装。
+import { Theme } from "../tokens.slint";
+import { GlassPanel, NeoButton, PageHeader, EmptyHint } from "../widgets.slint";
+
+export struct VersionEntry {
+    id: string,
+    type: string,
+    release-time: string,
+    installed: bool,
+}
+
+export component VersionsPage inherits Rectangle {
+    in property <[VersionEntry]> versions;
+    in property <string> filter-text: "";
+    in-out property <string> search: "";
+    callback install(string);
+    callback open-page(int);
+
+    background: transparent;
+
+    VerticalLayout {
+        spacing: Theme.space-4;
+        padding: Theme.space-5;
+
+        PageHeader {
+            title: "版本管理";
+            action-label: "返回";
+            action => { root.open-page(0); }
+        }
+
+        input := Rectangle {
+            background: Theme.surface;
+            border-radius: Theme.radius-md;
+            border-width: 1px;
+            border-color: Theme.border;
+            min-height: 42px;
+
+            TextInput {
+                x: 12px;
+                y: (parent.height - self.preferred-height) / 2;
+                width: parent.width - 24px;
+                text <=> root.search;
+                color: Theme.text;
+                font-size: Theme.font-md;
+                placeholder-text: "搜索版本号，如 1.21.4";
+                placeholder-color: Theme.text-faint;
+            }
+        }
+
+        if root.versions.length == 0 : EmptyHint {
+            hint: "加载版本列表中…（首次需要网络，国内会自动走镜像）";
+        }
+        for v in root.versions : GlassPanel {
+            ListRow {
+                title: v.id;
+                subtitle: v.release-time;
+                badge: v.installed ? "已安装" : v.type;
+                badge-color: v.installed ? Theme.success : Theme.text-faint;
+                clicked => {
+                    if (!v.installed) { root.install(v.id); }
+                }
+            }
+        }
+    }
+}

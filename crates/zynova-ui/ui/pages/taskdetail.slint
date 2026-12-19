@@ -1,0 +1,97 @@
+// 下载任务详情：进度、分段状态与操作。
+import { Theme } from "../tokens.slint";
+import { GlassPanel, NeoButton, ProgressBar, PageHeader, EmptyHint } from "../widgets.slint";
+
+export struct SegmentRow {
+    index: int,
+    done: string,
+    total: string,
+    state: string,
+}
+
+export component TaskDetailPage inherits Rectangle {
+    in property <string> task-name: "";
+    in property <string> task-url: "";
+    in property <string> task-dest: "";
+    in property <float> progress: 0.0;
+    in property <string> downloaded: "";
+    in property <string> total-size: "";
+    in property <string> speed: "";
+    in property <string> state: "";
+    in property <[SegmentRow]> segments;
+    callback pause();
+    callback resume();
+    callback cancel();
+    callback open-page(int);
+
+    background: transparent;
+
+    VerticalLayout {
+        spacing: Theme.space-4;
+        padding: Theme.space-5;
+
+        PageHeader {
+            title: "任务详情";
+            action-label: "返回";
+            action => { root.open-page(3); }
+        }
+
+        GlassPanel {
+            VerticalLayout {
+                padding: Theme.space-4;
+                spacing: Theme.space-3;
+
+                Text {
+                    text: root.task-name == "" ? "选择一个任务查看详情" : root.task-name;
+                    color: Theme.text;
+                    font-size: Theme.font-lg;
+                    font-weight: 700;
+                    wrap: word-wrap;
+                }
+                ProgressBar { value: root.progress; }
+                HorizontalLayout {
+                    spacing: Theme.space-4;
+                    alignment: center;
+
+                    Text { text: root.downloaded + " / " + root.total-size; color: Theme.text-dim; font-size: Theme.font-sm; }
+                    Text { text: root.speed; color: Theme.accent; font-size: Theme.font-sm; }
+                    Text { text: root.state; color: Theme.text-faint; font-size: Theme.font-sm; }
+                }
+                Text {
+                    text: root.task-url;
+                    color: Theme.text-faint;
+                    font-size: Theme.font-xs;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.task-dest;
+                    color: Theme.text-faint;
+                    font-size: Theme.font-xs;
+                    overflow: elide;
+                }
+                HorizontalLayout {
+                    spacing: Theme.space-3;
+                    NeoButton { label: "暂停"; primary: false; clicked => { root.pause(); } }
+                    NeoButton { label: "继续"; primary: false; clicked => { root.resume(); } }
+                    NeoButton { label: "取消任务"; clicked => { root.cancel(); } }
+                }
+            }
+        }
+
+        Text {
+            text: "分段进度";
+            color: Theme.text-dim;
+            font-size: Theme.font-xs;
+            letter-spacing: 2px;
+        }
+        if root.segments.length == 0 : EmptyHint { hint: "该任务没有分段（小文件或服务器不支持 Range）。"; }
+        for s in root.segments : GlassPanel {
+            ListRow {
+                title: "分段 " + s.index;
+                subtitle: s.done + " / " + s.total;
+                badge: s.state;
+                badge-color: s.state == "完成" ? Theme.success : Theme.accent;
+            }
+        }
+    }
+}

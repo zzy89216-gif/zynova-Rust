@@ -1,0 +1,168 @@
+// 通用组件：液态玻璃面板、按钮、列表行、进度条等。
+import { Theme } from "tokens.slint";
+
+// 玻璃质感面板：半透明表面 + 1px 亮边 + 柔和阴影 + 大圆角。
+export component GlassPanel inherits Rectangle {
+    in property <length> radius: Theme.radius-lg;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+    border-radius: root.radius;
+    drop-shadow-blur: 24px;
+    drop-shadow-color: rgba(0, 0, 0, 0.35);
+}
+
+// 主操作按钮（蓝色强调）与次级按钮。
+export component NeoButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary: true;
+    in property <bool> enabled: true;
+    callback clicked;
+
+    border-radius: Theme.radius-md;
+    background: !root.enabled ? Theme.surface
+        : root.primary ? Theme.accent : Theme.surface-strong;
+    border-width: root.primary ? 0 : 1px;
+    border-color: Theme.border;
+    min-height: 40px;
+    animate background { duration: Theme.motion(Theme.motion-fast); }
+
+    t := Text {
+        text: root.label;
+        color: root.primary ? white : Theme.text;
+        font-size: Theme.font-md;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        opacity: root.enabled ? 1.0 : 0.45;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 列表行：主标题 + 副标题 + 右侧动作区。
+export component ListRow inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> badge;
+    in property <color> badge-color: Theme.accent;
+    callback clicked;
+
+    background: transparent;
+    border-radius: Theme.radius-md;
+    min-height: 64px;
+    animate background { duration: Theme.motion(Theme.motion-fast); }
+
+    HorizontalLayout {
+        padding: Theme.space-4;
+        spacing: Theme.space-3;
+        alignment: center;
+
+        VerticalLayout {
+            spacing: Theme.space-1;
+            alignment: center;
+
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: Theme.font-md;
+                overflow: elide;
+            }
+            Text {
+                text: root.subtitle;
+                color: Theme.text-dim;
+                font-size: Theme.font-sm;
+                overflow: elide;
+                visible: root.subtitle != "";
+            }
+        }
+        Rectangle {
+            visible: root.badge != "";
+            border-radius: Theme.radius-sm;
+            background: root.badge-color;
+            min-width: 56px;
+            max-height: 22px;
+
+            Text {
+                text: root.badge;
+                color: white;
+                font-size: Theme.font-xs;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// 细进度条。
+export component ProgressBar inherits Rectangle {
+    in property <float> value: 0.0; // 0..1
+    background: Theme.surface-strong;
+    border-radius: 4px;
+    min-height: 6px;
+
+    Rectangle {
+        x: 0;
+        y: 0;
+        height: 100%;
+        width: min(100%, root.value * 100%);
+        background: Theme.accent;
+        border-radius: 4px;
+        animate width { duration: Theme.motion(Theme.motion-normal); }
+    }
+}
+
+// 页头：标题 + 右侧可选按钮。
+export component PageHeader inherits Rectangle {
+    in property <string> title;
+    in property <string> action-label: "";
+    callback action;
+
+    background: transparent;
+    min-height: 48px;
+
+    HorizontalLayout {
+        padding-left: Theme.space-5;
+        padding-right: Theme.space-5;
+        spacing: Theme.space-3;
+        alignment: center;
+
+        Text {
+            text: root.title;
+            color: Theme.text;
+            font-size: Theme.font-xl;
+            font-weight: 700;
+            vertical-alignment: center;
+        }
+        Rectangle { horizontal-stretch: 1; }
+        NeoButton {
+            visible: root.action-label != "";
+            label: root.action-label;
+            clicked => { root.action(); }
+        }
+    }
+}
+
+// 空状态提示。
+export component EmptyHint inherits Rectangle {
+    in property <string> hint;
+    background: transparent;
+
+    Text {
+        width: 100%;
+        text: root.hint;
+        color: Theme.text-faint;
+        font-size: Theme.font-sm;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}

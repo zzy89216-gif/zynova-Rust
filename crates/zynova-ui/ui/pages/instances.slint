@@ -1,0 +1,67 @@
+// 实例管理：已安装实例列表 + 创建入口。
+import { Theme } from "../tokens.slint";
+import { GlassPanel, NeoButton, PageHeader, EmptyHint } from "../widgets.slint";
+
+export struct InstanceItem {
+    name: string,
+    game-version: string,
+    loader: string,
+    last-played: string,
+}
+
+export component InstancesPage inherits Rectangle {
+    in property <[InstanceItem]> instances;
+    callback launch(string);
+    callback create();
+    callback open-page(int);
+
+    background: transparent;
+
+    VerticalLayout {
+        spacing: Theme.space-4;
+        padding: Theme.space-5;
+
+        PageHeader {
+            title: "游戏实例";
+            action-label: "从版本安装";
+            action => { root.open-page(1); }
+        }
+
+        if root.instances.length == 0 : EmptyHint {
+            hint: "还没有实例。先到「版本管理」安装 Minecraft，或安装整合包一键创建。";
+        }
+        for inst in root.instances : GlassPanel {
+            VerticalLayout {
+                padding: Theme.space-4;
+                spacing: Theme.space-3;
+
+                HorizontalLayout {
+                    spacing: Theme.space-3;
+                    alignment: center;
+
+                    VerticalLayout {
+                        spacing: Theme.space-1;
+                        Text {
+                            text: inst.name;
+                            color: Theme.text;
+                            font-size: Theme.font-md;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: inst.game-version + " · " + inst.loader + (inst.last-played == "" ? "" : " · 上次游玩 " + inst.last-played);
+                            color: Theme.text-dim;
+                            font-size: Theme.font-sm;
+                            overflow: elide;
+                        }
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    NeoButton {
+                        label: "启动";
+                        clicked => { root.launch(inst.name); }
+                    }
+                }
+            }
+        }
+    }
+}

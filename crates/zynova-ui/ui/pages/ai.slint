@@ -1,0 +1,114 @@
+// AI 助手：对话流 + 输入框。
+import { Theme } from "../tokens.slint";
+import { GlassPanel, NeoButton, PageHeader } from "../widgets.slint";
+
+export struct AiMessage {
+    role: string, // user / assistant / tool
+    content: string,
+}
+
+export component AiPage inherits Rectangle {
+    in property <[AiMessage]> messages;
+    in property <string> draft: "";
+    in property <bool> busy: false;
+    in-out property <string> input: "";
+    callback send(string);
+    callback stop();
+    callback open-page(int);
+
+    background: transparent;
+
+    VerticalLayout {
+        spacing: Theme.space-4;
+        padding: Theme.space-5;
+
+        PageHeader { title: "AI 助手"; }
+
+        GlassPanel {
+            horizontal-stretch: 1;
+
+            VerticalLayout {
+                padding: Theme.space-4;
+                spacing: Theme.space-3;
+                alignment: start;
+
+                if root.messages.length == 0 : Text {
+                    text: "和 AI 聊聊吧：它可以帮你装版本、找模组、读日志、改设置。\n\n先在 设置 → AI 里填好 API 地址与 Key。";
+                    color: Theme.text-faint;
+                    font-size: Theme.font-sm;
+                    wrap: word-wrap;
+                }
+                for m in root.messages : HorizontalLayout {
+                    spacing: Theme.space-3;
+                    alignment: start;
+
+                    Rectangle {
+                        min-width: 44px;
+                        max-width: 44px;
+                        min-height: 44px;
+                        max-height: 44px;
+                        border-radius: 22px;
+                        background: m.role == "user" ? Theme.accent : Theme.surface-strong;
+                        border-width: 1px;
+                        border-color: Theme.border;
+
+                        Text {
+                            width: 100%;
+                            y: (parent.height - self.preferred-height) / 2;
+                            text: m.role == "user" ? "我" : "AI";
+                            color: white;
+                            font-size: Theme.font-sm;
+                            horizontal-alignment: center;
+                        }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: m.content;
+                        color: Theme.text;
+                        font-size: Theme.font-md;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            alignment: center;
+
+            Rectangle {
+                horizontal-stretch: 1;
+                background: Theme.surface;
+                border-radius: Theme.radius-md;
+                border-width: 1px;
+                border-color: Theme.border;
+                min-height: 42px;
+
+                TextInput {
+                    x: 12px;
+                    y: (parent.height - self.preferred-height) / 2;
+                    width: parent.width - 24px;
+                    text <=> root.input;
+                    color: Theme.text;
+                    font-size: Theme.font-md;
+                    placeholder-text: "输入消息…";
+                    placeholder-color: Theme.text-faint;
+                    accepted(text) => {
+                        root.send(text);
+                        root.input = "";
+                    }
+                }
+            }
+            NeoButton {
+                label: root.busy ? "停止" : "发送";
+                clicked => {
+                    if (root.busy) { root.stop(); }
+                    else {
+                        root.send(root.input);
+                        root.input = "";
+                    }
+                }
+            }
+        }
+    }
+}

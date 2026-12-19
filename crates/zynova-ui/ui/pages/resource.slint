@@ -1,0 +1,80 @@
+// 通用资源浏览页：Modrinth / CurseForge / 模组 / 资源包 / 光影 共用结构。
+import { Theme } from "../tokens.slint";
+import { GlassPanel, NeoButton, PageHeader, EmptyHint } from "../widgets.slint";
+
+export struct ResourceItem {
+    id: string,
+    title: string,
+    subtitle: string,
+    downloads: string,
+    icon-hint: string,
+}
+
+export component ResourceBrowserPage inherits Rectangle {
+    in property <string> page-title;
+    in property <string> source-badge: "";
+    in property <[ResourceItem]> items;
+    in property <string> search: "";
+    in property <bool> needs-key: false; // CurseForge 需要用户配置 API Key
+    in-out property <string> query: "";
+    callback search-submitted(string);
+    callback install(string);
+    callback open-page(int);
+
+    background: transparent;
+
+    VerticalLayout {
+        spacing: Theme.space-4;
+        padding: Theme.space-5;
+
+        PageHeader {
+            title: root.page-title;
+            action-label: "返回";
+            action => { root.open-page(0); }
+        }
+
+        if root.needs-key : GlassPanel {
+            VerticalLayout {
+                padding: Theme.space-4;
+                Text {
+                    text: "需要先在 设置 → 账号与密钥 里填写 CurseForge API Key 才能使用该源。";
+                    color: Theme.warning;
+                    font-size: Theme.font-sm;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        Rectangle {
+            background: Theme.surface;
+            border-radius: Theme.radius-md;
+            border-width: 1px;
+            border-color: Theme.border;
+            min-height: 42px;
+
+            TextInput {
+                x: 12px;
+                y: (parent.height - self.preferred-height) / 2;
+                width: parent.width - 24px;
+                text <=> root.query;
+                color: Theme.text;
+                font-size: Theme.font-md;
+                placeholder-text: "搜索资源…";
+                placeholder-color: Theme.text-faint;
+                accepted(string) => { root.search-submitted(string); }
+            }
+        }
+
+        if root.items.length == 0 : EmptyHint {
+            hint: root.search == "" ? "输入关键词开始搜索。" : "没有匹配的资源。";
+        }
+        for item in root.items : GlassPanel {
+            ListRow {
+                title: item.title;
+                subtitle: item.subtitle;
+                badge: item.downloads;
+                clicked => { root.install(item.id); }
+            }
+        }
+    }
+}

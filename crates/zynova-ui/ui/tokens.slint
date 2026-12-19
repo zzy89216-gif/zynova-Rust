@@ -1,0 +1,57 @@
+// 设计令牌：颜色、圆角、间距、字号。全站只用这里定义的值。
+export global Theme {
+    // 基础色（深色优先）
+    out property <color> bg: #0A0E16;
+    out property <color> bg-elevated: #111726;
+    out property <color> surface: rgba(18, 24, 38, 0.6);
+    out property <color> surface-strong: rgba(24, 32, 50, 0.85);
+    out property <color> text: #E8EDF7;
+    out property <color> text-dim: #8A94AB;
+    out property <color> text-faint: #5A6478;
+
+    // 强调（蓝）
+    out property <color> accent: #3B82F6;
+    out property <color> accent-strong: #2563EB;
+    out property <color> accent-soft: rgba(59, 130, 246, 0.16);
+
+    // 状态
+    out property <color> success: #34D399;
+    out property <color> warning: #FBBF24;
+    out property <color> danger: #F87171;
+
+    // 描边（液态玻璃的细亮边）
+    out property <color> border: rgba(255, 255, 255, 0.08);
+    out property <color> border-strong: rgba(255, 255, 255, 0.14);
+
+    // 圆角
+    out property <length> radius-sm: 10px;
+    out property <length> radius-md: 14px;
+    out property <length> radius-lg: 20px;
+    out property <length> radius-xl: 28px;
+
+    // 间距（4pt 网格）
+    out property <length> space-1: 4px;
+    out property <length> space-2: 8px;
+    out property <length> space-3: 12px;
+    out property <length> space-4: 16px;
+    out property <length> space-5: 24px;
+    out property <length> space-6: 32px;
+
+    // 字号
+    out property <length> font-xs: 11px;
+    out property <length> font-sm: 13px;
+    out property <length> font-md: 15px;
+    out property <length> font-lg: 18px;
+    out property <length> font-xl: 24px;
+
+    // 动效（reduce-motion 时由 app 侧调整）
+    out property <duration> motion-fast: 120ms;
+    out property <duration> motion-normal: 220ms;
+    out property <duration> motion-slow: 360ms;
+    out property <bool> reduce-motion: false;
+
+    public pure function motion(d: duration) -> duration {
+        if (reduce-motion) { return 0ms; }
+        return d;
+    }
+}

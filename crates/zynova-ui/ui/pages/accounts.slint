@@ -1,0 +1,49 @@
+// 账号管理：离线 / 微软 / 第三方（authlib）登录。
+import { Theme } from "../tokens.slint";
+import { GlassPanel, NeoButton, PageHeader, EmptyHint } from "../widgets.slint";
+
+export struct AccountItem {
+    username: string,
+    kind: string,
+    current: bool,
+}
+
+export component AccountsPage inherits Rectangle {
+    in property <[AccountItem]> accounts;
+    callback switch-to(string);
+    callback add-offline(string);
+    callback add-microsoft();
+    callback add-authlib(string);
+    callback open-page(int);
+
+    background: transparent;
+
+    VerticalLayout {
+        spacing: Theme.space-4;
+        padding: Theme.space-5;
+
+        PageHeader { title: "账号管理"; }
+
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            NeoButton { label: "离线登录"; primary: false; clicked => { root.add-offline(""); } }
+            NeoButton { label: "微软登录"; clicked => { root.add-microsoft(); } }
+            NeoButton { label: "第三方服务器"; primary: false; clicked => { root.add-authlib(""); } }
+        }
+
+        if root.accounts.length == 0 : EmptyHint {
+            hint: "还没有账号。添加一个离线账号即可开始游戏；正版与第三方服务器登录随后可用。";
+        }
+        for a in root.accounts : GlassPanel {
+            ListRow {
+                title: a.username;
+                subtitle: a.kind;
+                badge: a.current ? "当前" : "切换";
+                badge-color: a.current ? Theme.success : Theme.accent;
+                clicked => {
+                    if (!a.current) { root.switch-to(a.username); }
+                }
+            }
+        }
+    }
+}

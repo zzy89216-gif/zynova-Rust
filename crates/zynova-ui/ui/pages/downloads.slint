@@ -1,0 +1,113 @@
+// 下载中心：进行中的任务 + 历史记录。
+import { Theme } from "../tokens.slint";
+import { GlassPanel, NeoButton, ProgressBar, PageHeader, EmptyHint } from "../widgets.slint";
+
+export struct DownloadTask {
+    id: int,
+    name: string,
+    state: string,
+    progress: float,
+    downloaded: string,
+    total: string,
+    speed: string,
+}
+
+export struct DownloadHistoryItem {
+    name: string,
+    state: string,
+    size: string,
+}
+
+export component DownloadsPage inherits Rectangle {
+    in property <[DownloadTask]> tasks;
+    in property <[DownloadHistoryItem]> history;
+    callback pause(int);
+    callback resume(int);
+    callback cancel(int);
+    callback open-detail(int);
+
+    background: transparent;
+
+    VerticalLayout {
+        spacing: Theme.space-4;
+        padding: Theme.space-5;
+
+        PageHeader { title: "下载中心"; }
+
+        if root.tasks.length == 0 : EmptyHint {
+            hint: "没有进行中的任务。安装版本或下载资源时，任务会出现在这里。";
+        }
+        for task[i] in root.tasks : GlassPanel {
+            VerticalLayout {
+                padding: Theme.space-4;
+                spacing: Theme.space-2;
+
+                HorizontalLayout {
+                    spacing: Theme.space-3;
+                    alignment: center;
+
+                    Text {
+                        text: task.name;
+                        color: Theme.text;
+                        font-size: Theme.font-md;
+                        overflow: elide;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: task.state;
+                        color: Theme.text-dim;
+                        font-size: Theme.font-xs;
+                    }
+                }
+                ProgressBar { value: task.progress; }
+                HorizontalLayout {
+                    spacing: Theme.space-3;
+                    alignment: center;
+
+                    Text {
+                        text: task.downloaded + " / " + task.total;
+                        color: Theme.text-faint;
+                        font-size: Theme.font-xs;
+                    }
+                    Text {
+                        text: task.speed;
+                        color: Theme.accent;
+                        font-size: Theme.font-xs;
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    NeoButton {
+                        label: task.state == "已暂停" ? "继续" : "暂停";
+                        primary: false;
+                        clicked => {
+                            if (task.state == "已暂停") { root.resume(task.id); }
+                            else { root.pause(task.id); }
+                        }
+                    }
+                    NeoButton {
+                        label: "取消";
+                        primary: false;
+                        clicked => { root.cancel(task.id); }
+                    }
+                }
+            }
+            TouchArea {
+                clicked => { root.open-detail(task.id); }
+            }
+        }
+
+        Text {
+            text: "历史记录";
+            color: Theme.text-dim;
+            font-size: Theme.font-xs;
+            letter-spacing: 2px;
+        }
+        for h in root.history : GlassPanel {
+            ListRow {
+                title: h.name;
+                subtitle: h.state;
+                badge: h.size;
+                badge-color: Theme.text-faint;
+            }
+        }
+    }
+}

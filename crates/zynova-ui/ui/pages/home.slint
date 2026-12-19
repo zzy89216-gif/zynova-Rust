@@ -1,0 +1,100 @@
+// 首页：欢迎区 + 快捷入口 + 最近实例 + 活跃下载概览。
+import { Theme } from "../tokens.slint";
+import { GlassPanel, NeoButton, ListRow, EmptyHint } from "../widgets.slint";
+
+export struct HomeInstance {
+    name: string,
+    version: string,
+    loader: string,
+}
+
+export component HomePage inherits Rectangle {
+    in property <[HomeInstance]> recent-instances;
+    in property <string> active-download-summary: "";
+    in property <string> app-version: "";
+    callback open-page(int); // 对应 AppWindow 的页面索引
+    callback launch-instance(string);
+
+    background: transparent;
+
+    VerticalLayout {
+        spacing: Theme.space-5;
+        padding: Theme.space-5;
+
+        // 欢迎区
+        GlassPanel {
+            VerticalLayout {
+                padding: Theme.space-5;
+                spacing: Theme.space-2;
+
+                Text {
+                    text: "ZyNova Rust";
+                    color: Theme.text;
+                    font-size: 30px;
+                    font-weight: 800;
+                }
+                Text {
+                    text: "为 Android 打造的 Minecraft 启动器 · Rust 重构版 " + root.app-version;
+                    color: Theme.text-dim;
+                    font-size: Theme.font-sm;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        // 快捷入口
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            NeoButton { label: "下载游戏"; clicked => { root.open-page(1); } }
+            NeoButton { label: "我的实例"; clicked => { root.open-page(2); } }
+            NeoButton { label: "资源中心"; clicked => { root.open-page(4); } }
+        }
+
+        // 活跃下载
+        GlassPanel {
+            VerticalLayout {
+                padding: Theme.space-4;
+                spacing: Theme.space-2;
+
+                Text {
+                    text: "下载";
+                    color: Theme.text-dim;
+                    font-size: Theme.font-xs;
+                    letter-spacing: 2px;
+                }
+                Text {
+                    text: root.active-download-summary == "" ? "暂无进行中的下载任务" : root.active-download-summary;
+                    color: root.active-download-summary == "" ? Theme.text-faint : Theme.text;
+                    font-size: Theme.font-md;
+                    wrap: word-wrap;
+                }
+            }
+            TouchArea {
+                clicked => { root.open-page(3); }
+            }
+        }
+
+        // 最近实例
+        VerticalLayout {
+            spacing: Theme.space-2;
+
+            Text {
+                text: "最近游玩";
+                color: Theme.text-dim;
+                font-size: Theme.font-xs;
+                letter-spacing: 2px;
+            }
+            if root.recent-instances.length == 0 : EmptyHint {
+                hint: "还没有游戏实例。到「版本管理」安装一个 Minecraft 版本开始吧。";
+            }
+            for inst in root.recent-instances : GlassPanel {
+                ListRow {
+                    title: inst.name;
+                    subtitle: inst.version + " · " + inst.loader;
+                    badge: "启动";
+                    clicked => { root.launch-instance(inst.name); }
+                }
+            }
+        }
+    }
+}

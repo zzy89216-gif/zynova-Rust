@@ -1,0 +1,53 @@
+// 日志与错误诊断：行列表 + 复制。
+import { Theme } from "../tokens.slint";
+import { GlassPanel, NeoButton, PageHeader, EmptyHint } from "../widgets.slint";
+
+export struct LogLine {
+    level: string,
+    text: string,
+}
+
+export component LogsPage inherits Rectangle {
+    in property <[LogLine]> lines;
+    in property <string> source-title: "日志";
+    callback copy-all();
+    callback open-page(int);
+
+    background: transparent;
+
+    VerticalLayout {
+        spacing: Theme.space-4;
+        padding: Theme.space-5;
+
+        PageHeader {
+            title: root.source-title;
+            action-label: "复制全部";
+            action => { root.copy-all(); }
+        }
+
+        GlassPanel {
+            horizontal-stretch: 1;
+
+            VerticalLayout {
+                padding: Theme.space-4;
+                alignment: start;
+
+                if root.lines.length == 0 : Text {
+                    text: "暂无日志。启动游戏或执行下载后可在这里查看输出。";
+                    color: Theme.text-faint;
+                    font-size: Theme.font-sm;
+                    wrap: word-wrap;
+                }
+                for l in root.lines : Text {
+                    text: l.text;
+                    color: l.level == "error" ? Theme.danger
+                        : l.level == "warn" ? Theme.warning
+                        : l.level == "info" ? Theme.text
+                        : Theme.text-faint;
+                    font-size: Theme.font-xs;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

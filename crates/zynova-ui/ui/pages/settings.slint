@@ -1,0 +1,131 @@
+// 设置页：常规 / 外观 / 下载 / 网络 / Java / AI / 关于。
+import { Theme } from "../tokens.slint";
+import { GlassPanel, NeoButton, PageHeader } from "../widgets.slint";
+
+export struct SettingRow {
+    key: string,
+    label: string,
+    value: string,
+}
+
+export struct AboutLink {
+    label: string,
+    url: string,
+}
+
+export component SettingsPage inherits Rectangle {
+    in property <[SettingRow]> rows;
+    in property <[AboutLink]> about-links;
+    in property <string> app-version: "";
+    in-out property <string> ai-base-url: "";
+    in-out property <string> ai-api-key: "";
+    callback value-changed(string, string);
+    callback open-url(string);
+    callback open-page(int);
+
+    background: transparent;
+
+    VerticalLayout {
+        spacing: Theme.space-4;
+        padding: Theme.space-5;
+
+        PageHeader { title: "设置"; }
+
+        for row in root.rows : GlassPanel {
+            ListRow {
+                title: row.label;
+                subtitle: row.value;
+                badge: "调整";
+                badge-color: Theme.text-faint;
+                clicked => { root.value-changed(row.key, row.value); }
+            }
+        }
+
+        // AI 配置
+        GlassPanel {
+            VerticalLayout {
+                padding: Theme.space-4;
+                spacing: Theme.space-3;
+
+                Text {
+                    text: "AI 助手（OpenAI 兼容接口）";
+                    color: Theme.text;
+                    font-size: Theme.font-md;
+                    font-weight: 600;
+                }
+                Rectangle {
+                    background: Theme.surface-strong;
+                    border-radius: Theme.radius-sm;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    min-height: 40px;
+                    TextInput {
+                        x: 10px;
+                        y: (parent.height - self.preferred-height) / 2;
+                        width: parent.width - 20px;
+                        text <=> root.ai-base-url;
+                        color: Theme.text;
+                        font-size: Theme.font-sm;
+                        placeholder-text: "API 地址，如 https://api.deepseek.com/v1";
+                        placeholder-color: Theme.text-faint;
+                        edited(text) => { root.value-changed("ai.base_url", text); }
+                    }
+                }
+                Rectangle {
+                    background: Theme.surface-strong;
+                    border-radius: Theme.radius-sm;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    min-height: 40px;
+                    TextInput {
+                        x: 10px;
+                        y: (parent.height - self.preferred-height) / 2;
+                        width: parent.width - 20px;
+                        text <=> root.ai-api-key;
+                        input-type: password;
+                        color: Theme.text;
+                        font-size: Theme.font-sm;
+                        placeholder-text: "API Key（本地加密区保存，不进日志）";
+                        placeholder-color: Theme.text-faint;
+                        edited(text) => { root.value-changed("ai.api_key", text); }
+                    }
+                }
+            }
+        }
+
+        // 关于
+        GlassPanel {
+            VerticalLayout {
+                padding: Theme.space-4;
+                spacing: Theme.space-2;
+
+                Text {
+                    text: "关于";
+                    color: Theme.text;
+                    font-size: Theme.font-md;
+                    font-weight: 600;
+                }
+                Text {
+                    text: "ZyNova Rust " + root.app-version + " · GPL-3.0 开源\n独立实现的 Rust 重构版，向 ZyNova / ZalithLauncher2 / PojavLauncher 致敬。";
+                    color: Theme.text-dim;
+                    font-size: Theme.font-sm;
+                    wrap: word-wrap;
+                }
+                for link in root.about-links : Rectangle {
+                    min-height: 26px;
+                    background: transparent;
+                    Text {
+                        y: (parent.height - self.preferred-height) / 2;
+                        text: link.label + " →";
+                        color: Theme.accent;
+                        font-size: Theme.font-sm;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.open-url(link.url); }
+                    }
+                }
+            }
+        }
+    }
+}
