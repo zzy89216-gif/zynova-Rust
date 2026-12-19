@@ -9,6 +9,7 @@ members = [
     "crates/zynova-update",
     "crates/zynova-ui",
     "crates/zynova-platform",
+    "crates/zynova-ai",
     "crates/zynova-app",
 ]
 
@@ -60,6 +61,7 @@ fs2 = "0.4"
 chrono = { version = "0.4", features = ["serde"] }
 dirs = "5"
 url = "2"
+async-trait = "0.1"
 slint = "1.19"
 slint-build = "1.19"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }

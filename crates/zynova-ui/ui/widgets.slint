@@ -114,7 +114,7 @@ export component ProgressBar inherits Rectangle {
         x: 0;
         y: 0;
         height: 100%;
-        width: min(100%, root.value * 100%);
+        width: Math.min(root.value, 1.0) * parent.width;
         background: Theme.accent;
         border-radius: 4px;
         animate width { duration: Theme.motion(Theme.motion-normal); }
