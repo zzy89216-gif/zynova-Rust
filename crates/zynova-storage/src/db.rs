@@ -160,7 +160,7 @@ impl Database {
         Self::setup(conn, PathBuf::from(":memory:"))
     }
 
-    fn setup(mut conn: Connection, path: PathBuf) -> CoreResult<Self> {
+    fn setup(conn: Connection, path: PathBuf) -> CoreResult<Self> {
         conn.pragma_update(None, "journal_mode", "WAL")
             .map_err(sql_err)?;
         conn.pragma_update(None, "synchronous", "NORMAL")
@@ -227,6 +227,7 @@ impl Database {
 
     // ---------- 下载历史 ----------
 
+    #[allow(clippy::too_many_arguments)]
     pub fn record_download_started(
         &self,
         id: &str,

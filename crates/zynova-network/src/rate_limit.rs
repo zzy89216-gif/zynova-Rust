@@ -58,7 +58,7 @@ impl RateLimiter {
             }
             // 估算还需等待多久，但单次最多睡 200ms 以便及时响应变化。
             let deficit = tokens - self.refill();
-            let wait = (deficit / self.rate).min(0.2).max(0.01);
+            let wait = (deficit / self.rate).clamp(0.01, 0.2);
             tokio::time::sleep(Duration::from_secs_f64(wait)).await;
         }
     }

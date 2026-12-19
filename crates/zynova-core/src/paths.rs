@@ -120,7 +120,7 @@ mod tests {
     fn subdirs_are_under_base() {
         let base = std::env::temp_dir().join(format!("zynova-paths-{}", std::process::id()));
         let p = Paths::with_base(base.clone());
-        assert_eq!(p.config_dir().parent(), Some(&base));
+        assert_eq!(p.config_dir().parent(), Some(base.as_path()));
         assert_eq!(p.instances_dir(), base.join("games").join("instances"));
         assert!(p.ensure_layout().is_ok());
         assert!(p.instances_dir().is_dir());
