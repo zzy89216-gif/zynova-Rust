@@ -331,10 +331,8 @@ impl Platform for AndroidPlatform {
                     .call_method(&dir, "getAbsolutePath", "()Ljava/lang/String;", &[])?
                     .l()?;
                 let jstr: JString = path.into();
-                Ok(Some((
-                    env.get_string(&jstr)?.to_string_lossy().into_owned(),
-                    "ZyNova/.Minecraft",
-                )))
+                let text = env.get_string(&jstr)?.to_string_lossy().into_owned();
+                Ok(Some((text, "ZyNova/.Minecraft")))
             } else {
                 let dir = env
                     .call_method(
@@ -351,10 +349,8 @@ impl Platform for AndroidPlatform {
                     .call_method(&dir, "getAbsolutePath", "()Ljava/lang/String;", &[])?
                     .l()?;
                 let jstr: JString = path.into();
-                Ok(Some((
-                    env.get_string(&jstr)?.to_string_lossy().into_owned(),
-                    ".Minecraft",
-                )))
+                let text = env.get_string(&jstr)?.to_string_lossy().into_owned();
+                Ok(Some((text, ".Minecraft")))
             }
         });
         let Some(Some((base, rel))) = info.ok() else {
