@@ -1,0 +1,43 @@
+# 更新日志（Changelog）
+
+本文件记录 zynova-Rust 的每个阶段进展与版本变更。
+格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
+
+## [Unreleased] — 第一版开发中（2026-12-19 起）
+
+### 新增（Added）
+
+- **工程骨架**：Cargo Workspace（13 个 crate）+ GitHub Actions（CI 双平台检查）。
+- **zynova-core**：统一错误类型、事件总线、路径管理、路径穿越防护、上游链接集中管理。
+- **zynova-config**：TOML 配置 + schema 版本迁移（v1→v2）+ 原子写入 + 损坏自愈（隔离现场/备份回滚）+ 0600 独立凭据存储（Debug 自动脱敏）。
+- **zynova-network**：统一 HTTP 客户端（rustls）、主机健康度（EMA 延迟/成败）、镜像调度（BMCLAPI）、令牌桶限速、指数退避重试。
+- **zynova-storage**：SQLite（WAL）+ schema 迁移 + 下载历史/实例/账号/AI 会话/资源缓存 DAO。
+- **zynova-download**：统一下载引擎——优先级队列、多源探测、HTTP Range 分段并行、断点续传（`.part` + 元数据）、SHA-1 校验、磁盘预检、暂停/恢复/取消、SQLite 持久化与重启恢复、事件广播；附本地假 HTTP 服务器集成测试。
+- **zynova-update**：更新链——GitHub Release 检查（6h 节流缓存）、版本比较、APK 下载接入下载引擎。
+- **zynova-game**：版本清单拉取/解析（BMCLAPI 重写 9 条规则）、版本 JSON 宽容模型、规则求值（android→linux、aarch64 优先）、库与 natives（32 位明确报错）、资产任务（去重）、实例管理（目录布局 + config.json + 防穿越）、Java 发现与 Adoptium 安装（SHA-256 + tar.gz 解包）、启动命令构建（含 golden 测试）与真实进程 spawn。
+- **zynova-mods**：Modrinth v2 客户端（缓存 + 限速）、CurseForge v1 客户端（Key 注入，缺失给指引）、`.mrpack` 整合包解析与安装计划、本地模组识别（fabric/quilt/forge）、资源包/光影管理、依赖解析（防环）。
+- **zynova-auth**：离线账号（MD5 精确派生 UUID）、Microsoft 设备码全流程（v1 UI 暂不接入）、authlib-injector 外置登录、TokenRefresh 注册表、XErr/OAuth 错误码中文映射、令牌日志全脱敏。
+- **zynova-ai**：OpenAI 兼容协议、自研增量 SSE 解析器、工具注册表（权限模式 + 校验 + 截断）、Agent 循环（轮数上限 + 取消）、会话持久化；Mock Provider 全链路测试。
+- **zynova-ui**：Slint 设计系统（深色玻璃质感、蓝色强调、reduce-motion）+ 15 页面骨架 + 底部导航 + 抽屉。
+- **zynova-platform**：平台桥接（桌面实现 + Android JNI：路径/SAF/通知/打开链接/Toast）。
+- **zynova-app**：应用入口——服务装配、下载中心真实可用（事件泵 + 1s 刷新 + 暂停/继续/取消/详情）、设置真实读写（含 AI Key）、关于页链接注入。
+- **zynova-android**：Android 入口（NativeActivity + Slint 安卓后端 + 平台桥注册，包名 `com.zzy89216.zynovarust`，公共目录名 `zynova-Rust`）。
+- **CI/CD**：`ci.yml`（fmt/clippy/test/check + Android arm64 编译检查）、`android-build.yml`（ARM64 APK 构建产物）、`release.yml`（tag 触发 Release + APK）。
+- **文档**：README、架构说明（docs/ARCHITECTURE.md）、致谢清单（docs/CREDITS.md）、本更新日志、交接文档（docs/HANDOVER.md）。
+
+### 变更（Changed）
+
+- 所有提交以 `claude <claude@users.noreply.github.com>` 身份提交（仓库所有者要求）。
+- 编译全部在 GitHub Actions 云端完成（设备性能受限，本机只写码与格式化）。
+
+### 已知限制（Unfinished）
+
+- Microsoft 登录：代码完整，UI 未接入（产品决策：v1 暂缓）。
+- 游戏启动链：桌面可真实启动；**Android 端需 ZL2 引擎桥接（下一阶段核心工作）**。
+- Forge / NeoForge 安装：实验性未完成；整合包 CurseForge 格式解析为实验性声明。
+- AI 工具集：注册表已就绪，具体工具（装版本/读日志等）待接线。
+- 签名：当前 CI 出 debug 签名包，正式签名 keystore 走 Actions Secret（待配置）。
+
+## 版本号约定
+
+- 内部 crate 版本统一走 workspace（0.1.0），发版打 tag `vX.Y.Z` 触发 release.yml。
