@@ -291,7 +291,7 @@ pub fn extract_natives(jar: &Path, dest_dir: &Path) -> CoreResult<Vec<PathBuf>> 
         .map_err(|e| CoreError::game(format!("读取 natives jar 失败: {e}")))?;
     std::fs::create_dir_all(dest_dir)?;
     let mut extracted = Vec::new();
-    for i in 0..archive.len() as usize {
+    for i in 0..archive.len() {
         let mut entry = archive
             .by_index(i)
             .map_err(|e| CoreError::game(format!("读取 natives 条目失败: {e}")))?;

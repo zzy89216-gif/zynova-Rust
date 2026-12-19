@@ -209,7 +209,7 @@ pub fn list_mods(instance_dir: &Path) -> CoreResult<Vec<LocalMod>> {
             meta,
         });
     }
-    out.sort_by(|a, b| b.modified.cmp(&a.modified));
+    out.sort_by_key(|item| std::cmp::Reverse(item.modified));
     Ok(out)
 }
 

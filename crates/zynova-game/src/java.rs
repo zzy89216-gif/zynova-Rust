@@ -353,6 +353,7 @@ pub fn unpack_archive(archive: &Path, dest: &Path) -> CoreResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_fixtures;
 
     #[test]
     fn parse_java_version_outputs() {
