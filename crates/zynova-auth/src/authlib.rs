@@ -373,9 +373,7 @@ fn lowercase_scheme_host(url: &str) -> String {
         None => url.to_string(),
         Some(idx) => {
             let rest = &url[idx + 3..];
-            let end = rest
-                .find(|c| c == '/' || c == '?' || c == '#')
-                .unwrap_or(rest.len());
+            let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
             format!(
                 "{}://{}{}",
                 url[..idx].to_ascii_lowercase(),

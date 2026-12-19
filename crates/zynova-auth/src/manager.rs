@@ -545,7 +545,9 @@ mod tests {
     }
 
     fn cleanup(manager: &AccountManager) {
-        let _ = std::fs::remove_dir_all(manager.secrets().path().parent());
+        if let Some(parent) = manager.secrets().path().parent() {
+            let _ = std::fs::remove_dir_all(parent);
+        }
     }
 
     fn fixture_microsoft_login() -> MicrosoftLogin {

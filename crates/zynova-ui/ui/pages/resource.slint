@@ -59,7 +59,7 @@ export component ResourceBrowserPage inherits Rectangle {
                 text <=> root.query;
                 color: Theme.text;
                 font-size: Theme.font-md;
-                accepted(string) => { root.search-submitted(string); }
+                accepted => { root.search-submitted(self.text); }
             }
         }
 
