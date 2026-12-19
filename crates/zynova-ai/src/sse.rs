@@ -1,8 +1,9 @@
 //! 增量 SSE 解析器：支持任意字节切块、跨块事件、CRLF、多行 data。
 
+use serde::Deserialize;
 use zynova_core::{CoreError, CoreResult};
 
-use crate::protocol::ChatMessage;
+use crate::protocol::{ChatMessage, ToolCall};
 
 /// 喂字节、吐事件。`data: ` 行累积，空行分发事件；其余字段忽略。
 #[derive(Default)]

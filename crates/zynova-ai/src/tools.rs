@@ -1,5 +1,7 @@
 //! 工具系统：注册表、权限模式、参数基础校验与结果截断。
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use parking_lot::RwLock;
 use zynova_core::CoreResult;

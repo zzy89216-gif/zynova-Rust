@@ -9,6 +9,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use zynova_core::safe_path;
 use zynova_core::util::now_millis;

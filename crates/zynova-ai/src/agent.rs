@@ -45,7 +45,7 @@ pub async fn run_agent(
     cfg: &AgentConfig,
     permission: &PermissionMode,
     cancel: CancellationToken,
-    mut on_event: impl FnMut(AgentEvent),
+    mut on_event: impl FnMut(AgentEvent) + Send,
 ) -> CoreResult<()> {
     let definitions = registry.tool_definitions();
     let tools = if definitions.is_empty() {
