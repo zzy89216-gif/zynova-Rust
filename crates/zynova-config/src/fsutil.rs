@@ -3,11 +3,10 @@
 use std::io::Write;
 use std::path::Path;
 
-use zynova_core::CoreResult;
-
 /// 原子写入：先写同目录临时文件（fsync），再改名覆盖目标。
+/// 返回标准 `io::Result`，调用方按需转换为自己的错误类型。
 /// `unix_mode` 仅在 Unix 生效（例如凭据文件用 0o600）。
-pub fn atomic_write(path: &Path, data: &[u8], unix_mode: Option<u32>) -> CoreResult<()> {
+pub fn atomic_write(path: &Path, data: &[u8], unix_mode: Option<u32>) -> std::io::Result<()> {
     let dir = path.parent().unwrap_or_else(|| Path::new("."));
     std::fs::create_dir_all(dir)?;
     let file_name = path

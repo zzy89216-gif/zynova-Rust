@@ -54,6 +54,8 @@ fs2 = "0.4"
 chrono = { version = "0.4", features = ["serde"] }
 dirs = "5"
 url = "2"
+slint = "1.19"
+slint-build = "1.19"
 
 [profile.release]
 opt-level = 3
