@@ -1,0 +1,18 @@
+[package]
+name = "zynova-network"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ZyNova Rust 网络层：HTTP 客户端、镜像调度、主机健康度、限速与重试"
+
+[dependencies]
+zynova-core = { workspace = true }
+tokio = { workspace = true }
+reqwest = { workspace = true }
+parking_lot = { workspace = true }
+serde = { workspace = true }
+url = { workspace = true }
+
+[lints]
+workspace = true
