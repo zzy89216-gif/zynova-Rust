@@ -6,6 +6,4 @@
 
 pub mod db;
 
-pub use db::{
-    AccountRow, ConversationRow, Database, DownloadRow, InstanceRow, MessageRow,
-};
+pub use db::{AccountRow, ConversationRow, Database, DownloadRow, InstanceRow, MessageRow};

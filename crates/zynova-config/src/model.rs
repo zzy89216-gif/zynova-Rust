@@ -236,9 +236,9 @@ fn migrate_v1_to_v2(value: &mut toml::Value) -> Result<(), ConfigError> {
         .as_table_mut()
         .ok_or_else(|| ConfigError::Invalid("配置根节点不是表".into()))?;
     if let Some(theme) = table.remove("theme") {
-        let appearance = table.entry("appearance").or_insert_with(|| {
-            toml::Value::Table(toml::Table::new())
-        });
+        let appearance = table
+            .entry("appearance")
+            .or_insert_with(|| toml::Value::Table(toml::Table::new()));
         if let Some(ap) = appearance.as_table_mut() {
             ap.insert("theme".into(), theme);
         }
@@ -284,8 +284,7 @@ language = "zh-CN"
 
     #[test]
     fn unknown_version_rejected() {
-        let mut value: toml::Value =
-            toml::from_str("schema_version = 99").unwrap();
+        let mut value: toml::Value = toml::from_str("schema_version = 99").unwrap();
         assert!(migrate_value(&mut value).is_err());
     }
 }

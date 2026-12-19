@@ -66,10 +66,9 @@ pub struct MessageRow {
 }
 
 /// schema 迁移：每项 (目标版本, SQL)。只追加，不修改历史项。
-const MIGRATIONS: &[(i64, &str)] = &[
-    (
-        1,
-        r#"
+const MIGRATIONS: &[(i64, &str)] = &[(
+    1,
+    r#"
 CREATE TABLE IF NOT EXISTS download_history (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -136,8 +135,7 @@ CREATE TABLE IF NOT EXISTS resource_cache (
     PRIMARY KEY (source, remote_id)
 );
 "#,
-    ),
-];
+)];
 
 /// 数据库句柄。内部一把锁串行化访问（启动器场景查询都很快）。
 pub struct Database {
@@ -475,7 +473,13 @@ impl Database {
         tx.execute(
             "INSERT INTO ai_messages(conversation_id, role, content, tool_name, created_at)
              VALUES(?1, ?2, ?3, ?4, ?5)",
-            rusqlite::params![r.conversation_id, r.role, r.content, r.tool_name, r.created_at],
+            rusqlite::params![
+                r.conversation_id,
+                r.role,
+                r.content,
+                r.tool_name,
+                r.created_at
+            ],
         )
         .map_err(sql_err)?;
         let msg_id = tx.last_insert_rowid();
@@ -515,7 +519,13 @@ impl Database {
 
     // ---------- 资源缓存 ----------
 
-    pub fn cache_put(&self, source: &str, remote_id: &str, payload: &str, fetched_at: i64) -> CoreResult<()> {
+    pub fn cache_put(
+        &self,
+        source: &str,
+        remote_id: &str,
+        payload: &str,
+        fetched_at: i64,
+    ) -> CoreResult<()> {
         let conn = self.conn.lock();
         conn.execute(
             "INSERT INTO resource_cache(source, remote_id, payload, fetched_at)
@@ -540,9 +550,7 @@ impl Database {
         let mut stmt = conn
             .prepare("SELECT payload, fetched_at FROM resource_cache WHERE source = ?1 AND remote_id = ?2")
             .map_err(sql_err)?;
-        let mut rows = stmt
-            .query([source, remote_id])
-            .map_err(sql_err)?;
+        let mut rows = stmt.query([source, remote_id]).map_err(sql_err)?;
         match rows.next().map_err(sql_err)? {
             Some(row) => {
                 let payload: String = row.get(0).map_err(sql_err)?;
@@ -593,10 +601,20 @@ mod tests {
     #[test]
     fn download_history_roundtrip() {
         let db = Database::open_in_memory().unwrap();
-        db.record_download_started("t1", "file.jar", "https://x/f.jar", "/tmp/f.jar", Some(100), Some("abc"), 1)
+        db.record_download_started(
+            "t1",
+            "file.jar",
+            "https://x/f.jar",
+            "/tmp/f.jar",
+            Some(100),
+            Some("abc"),
+            1,
+        )
+        .unwrap();
+        db.set_download_status("t1", "running", None, None, 2)
             .unwrap();
-        db.set_download_status("t1", "running", None, None, 2).unwrap();
-        db.set_download_status("t1", "completed", None, Some(120), 3).unwrap();
+        db.set_download_status("t1", "completed", None, Some(120), 3)
+            .unwrap();
         let rows = db.unfinished_downloads().unwrap();
         assert!(rows.is_empty());
         let hist = db.download_history(10).unwrap();
@@ -608,12 +626,18 @@ mod tests {
     #[test]
     fn unfinished_downloads_includes_paused_and_running() {
         let db = Database::open_in_memory().unwrap();
-        db.record_download_started("t1", "a", "u", "d", None, None, 1).unwrap();
-        db.set_download_status("t1", "running", None, None, 2).unwrap();
-        db.record_download_started("t2", "b", "u", "d", None, None, 3).unwrap();
-        db.set_download_status("t2", "paused", None, None, 4).unwrap();
-        db.record_download_started("t3", "c", "u", "d", None, None, 5).unwrap();
-        db.set_download_status("t3", "canceled", None, None, 6).unwrap();
+        db.record_download_started("t1", "a", "u", "d", None, None, 1)
+            .unwrap();
+        db.set_download_status("t1", "running", None, None, 2)
+            .unwrap();
+        db.record_download_started("t2", "b", "u", "d", None, None, 3)
+            .unwrap();
+        db.set_download_status("t2", "paused", None, None, 4)
+            .unwrap();
+        db.record_download_started("t3", "c", "u", "d", None, None, 5)
+            .unwrap();
+        db.set_download_status("t3", "canceled", None, None, 6)
+            .unwrap();
         let rows = db.unfinished_downloads().unwrap();
         assert_eq!(rows.len(), 2);
     }
@@ -680,8 +704,15 @@ mod tests {
     #[test]
     fn cache_ttl() {
         let db = Database::open_in_memory().unwrap();
-        db.cache_put("modrinth", "p1", r#"{"slug":"p1"}"#, 1000).unwrap();
-        assert!(db.cache_get("modrinth", "p1", 2000, 2500).unwrap().is_some());
-        assert!(db.cache_get("modrinth", "p1", 1000, 5000).unwrap().is_none());
+        db.cache_put("modrinth", "p1", r#"{"slug":"p1"}"#, 1000)
+            .unwrap();
+        assert!(db
+            .cache_get("modrinth", "p1", 2000, 2500)
+            .unwrap()
+            .is_some());
+        assert!(db
+            .cache_get("modrinth", "p1", 1000, 5000)
+            .unwrap()
+            .is_none());
     }
 }

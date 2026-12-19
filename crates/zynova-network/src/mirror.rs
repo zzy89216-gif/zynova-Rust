@@ -104,7 +104,13 @@ impl MirrorRegistry {
         let mut scored: Vec<(f64, usize, String)> = urls
             .iter()
             .enumerate()
-            .map(|(i, u)| (self.health.score(&host_of(u).unwrap_or_default()), i, u.clone()))
+            .map(|(i, u)| {
+                (
+                    self.health.score(&host_of(u).unwrap_or_default()),
+                    i,
+                    u.clone(),
+                )
+            })
             .collect();
         scored.sort_by(|a, b| {
             a.0.partial_cmp(&b.0)
