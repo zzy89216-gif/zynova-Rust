@@ -128,27 +128,37 @@ pub fn resolve_libraries(
             Some(u) if !u.trim().is_empty() => u.to_string(),
             _ => maven_url(lib.url.as_deref(), &path.display().to_string()),
         };
-        // natives 分类器选择
+        // natives 分类器选择。
+        // Android arm64 上很多版本的官方 JSON 只给 32 位 natives；此时跳过该库的
+        // natives（启动引擎会自带 arm64 版 LWJGL），不再让整个安装失败。
         let native = match &lib.natives {
             Some(map) => {
                 let classifiers = lib.downloads.as_ref().and_then(|d| d.classifiers.as_ref());
-                let classifier = pick_native_classifier(&lib.name, map, classifiers, os)?;
-                let artifact = classifiers.and_then(|c| c.get(&classifier));
-                let path = match artifact.and_then(|a| a.path.as_deref()) {
-                    Some(p) => PathBuf::from(p),
-                    None => maven_path(&lib.name, Some(&classifier))?,
-                };
-                let url = match artifact.map(|a| a.url.as_str()) {
-                    Some(u) if !u.trim().is_empty() => u.to_string(),
-                    _ => maven_url(lib.url.as_deref(), &path.display().to_string()),
-                };
-                Some(NativeSelection {
-                    classifier,
-                    path,
-                    url,
-                    sha1: artifact.and_then(|a| a.sha1.clone()),
-                    size: artifact.and_then(|a| a.size),
-                })
+                match pick_native_classifier(&lib.name, map, classifiers, os) {
+                    Ok(classifier) => {
+                        let artifact = classifiers.and_then(|c| c.get(&classifier));
+                        let path = match artifact.and_then(|a| a.path.as_deref()) {
+                            Some(p) => PathBuf::from(p),
+                            None => maven_path(&lib.name, Some(&classifier))?,
+                        };
+                        let url = match artifact.map(|a| a.url.as_str()) {
+                            Some(u) if !u.trim().is_empty() => u.to_string(),
+                            _ => maven_url(lib.url.as_deref(), &path.display().to_string()),
+                        };
+                        Some(NativeSelection {
+                            classifier,
+                            path,
+                            url,
+                            sha1: artifact.and_then(|a| a.sha1.clone()),
+                            size: artifact.and_then(|a| a.size),
+                        })
+                    }
+                    Err(e) if cfg!(target_os = "android") => {
+                        tracing::warn!(library = %lib.name, "跳过不兼容的 natives: {e}");
+                        None
+                    }
+                    Err(e) => return Err(e),
+                }
             }
             None => None,
         };

@@ -4,7 +4,7 @@
 用法: patch_upstream.py <upstream_root> <repo_root> <rust_so_path>
 
 做四件事：
-1. gradle.properties：启动器显示名 / 版本号改成 ZyNova Rust 0.1.0；
+1. gradle.properties：启动器显示名 / 版本号改成 ZyNova Rust 0.1.1；
 2. build.gradle.kts：应用包名改为定版包名，限制 ABI 为 arm64-v8a；
 3. AndroidManifest.xml：启动入口从上游 SplashActivity 换成 Rust 的 NativeActivity；
 4. 放入 Kotlin 桥接类与 Rust 的 arm64 动态库。
@@ -34,8 +34,8 @@ text = props.read_text(encoding="utf-8")
 text = re.sub(r"^launcher_name=.*$", "launcher_name=ZyNova Rust", text, flags=re.M)
 text = re.sub(r"^launcher_app_name=.*$", "launcher_app_name=ZyNova Rust", text, flags=re.M)
 text = re.sub(r"^launcher_short_name=.*$", "launcher_short_name=ZyNova Rust", text, flags=re.M)
-text = re.sub(r"^launcher_version_code=.*$", "launcher_version_code=1", text, flags=re.M)
-text = re.sub(r"^launcher_version_name=.*$", "launcher_version_name=0.1.0", text, flags=re.M)
+text = re.sub(r"^launcher_version_code=.*$", "launcher_version_code=2", text, flags=re.M)
+text = re.sub(r"^launcher_version_name=.*$", "launcher_version_name=0.1.1", text, flags=re.M)
 props.write_text(text, encoding="utf-8")
 
 # ---- 2) build.gradle.kts ----

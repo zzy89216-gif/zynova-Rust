@@ -301,24 +301,31 @@ impl Platform for AndroidPlatform {
     }
 
     fn public_games_dir(&self) -> Option<PathBuf> {
-        // 有「所有文件访问」权限：/storage/emulated/0/ZyNova/.Minecraft（与上游共享）
-        // 没有权限：退回应用私有目录 <external>/files/.Minecraft（仍可安装/启动）
-        let info = self.with_env(|env| {
-            let sdk = env
-                .get_static_field("android/os/Build$VERSION", "SDK_INT", "I")?
-                .i()?;
-            let granted = if sdk < 30 {
-                true
-            } else {
+        // 有「所有文件访问」权限：/storage/emulated/0/zynova-Rust（本项目独立的公共游戏目录，
+        // 不与上游 ZyNova 的 /ZyNova/.Minecraft 共用文件夹）。
+        // 没有权限：返回 None，退回私有目录 base/games（仍可浏览，装/启动前会要求授权）。
+        let granted = self
+            .with_env(|env| {
+                let sdk = env
+                    .get_static_field("android/os/Build$VERSION", "SDK_INT", "I")?
+                    .i()?;
+                if sdk < 30 {
+                    return Ok(true);
+                }
                 env.call_static_method(
                     "android/os/Environment",
                     "isExternalStorageManager",
                     "()Z",
                     &[],
                 )?
-                .z()?
-            };
-            if granted {
+                .z()
+            })
+            .unwrap_or(false);
+        if !granted {
+            return None;
+        }
+        let base = self
+            .with_env(|env| {
                 let dir = env
                     .call_static_method(
                         "android/os/Environment",
@@ -332,99 +339,54 @@ impl Platform for AndroidPlatform {
                     .l()?;
                 let jstr: JString = path.into();
                 let text = env.get_string(&jstr)?.to_string_lossy().into_owned();
-                Ok(Some((text, "ZyNova/.Minecraft")))
-            } else {
-                let dir = env
-                    .call_method(
-                        self.activity(),
-                        "getExternalFilesDir",
-                        "(Ljava/lang/String;)Ljava/io/File;",
-                        &[JValue::Object(&JObject::null())],
-                    )?
-                    .l()?;
-                if dir.is_null() {
-                    return Ok(None);
-                }
-                let path = env
-                    .call_method(&dir, "getAbsolutePath", "()Ljava/lang/String;", &[])?
-                    .l()?;
-                let jstr: JString = path.into();
-                let text = env.get_string(&jstr)?.to_string_lossy().into_owned();
-                Ok(Some((text, ".Minecraft")))
-            }
-        });
-        let Some(Some((base, rel))) = info.ok() else {
-            return None;
-        };
+                Ok(text)
+            })
+            .ok()?;
         if base.is_empty() {
             return None;
         }
-        let mut p = PathBuf::from(base);
-        for part in rel.split('/') {
-            p.push(part);
-        }
-        Some(p)
+        Some(PathBuf::from(base).join("zynova-Rust"))
     }
 
     fn ensure_external_storage(&self) -> CoreResult<()> {
-        let result = self.with_env(|env| {
-            let sdk = env
-                .get_static_field("android/os/Build$VERSION", "SDK_INT", "I")?
-                .i()?;
-            if sdk < 30 {
-                return Ok(true);
-            }
-            let ok = env
-                .call_static_method(
+        let granted = self
+            .with_env(|env| {
+                let sdk = env
+                    .get_static_field("android/os/Build$VERSION", "SDK_INT", "I")?
+                    .i()?;
+                if sdk < 30 {
+                    return Ok(true);
+                }
+                env.call_static_method(
                     "android/os/Environment",
                     "isExternalStorageManager",
                     "()Z",
                     &[],
                 )?
-                .z()?;
-            if ok {
-                return Ok(true);
-            }
-            // 引导授权「所有文件访问」
-            let action =
-                env.new_string("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION")?;
-            let intent = env.new_object(
-                "android/content/Intent",
-                "(Ljava/lang/String;)V",
-                &[JValue::Object(&action)],
-            )?;
-            let pkg = env
-                .call_method(
-                    self.activity(),
-                    "getPackageName",
-                    "()Ljava/lang/String;",
-                    &[],
-                )?
-                .l()?;
-            let pkg_str: JString = pkg.into();
-            let pkg_text = env.get_string(&pkg_str)?.to_string_lossy().into_owned();
-            let uri = parse_uri(env, &format!("package:{pkg_text}"))?;
-            env.call_method(
-                &intent,
-                "setData",
-                "(Landroid/net/Uri;)Landroid/content/Intent;",
-                &[JValue::Object(&uri)],
-            )?;
-            env.call_method(
-                self.activity(),
-                "startActivity",
-                "(Landroid/content/Intent;)V",
-                &[JValue::Object(&intent)],
-            )?;
-            Ok(false)
-        });
-        match result {
-            Ok(true) => Ok(()),
-            Ok(false) => Err(CoreError::platform(
-                "需要「所有文件访问权限」：请在打开的页面中允许后返回重试",
-            )),
-            Err(e) => Err(CoreError::platform(format!("检查存储权限失败: {e}"))),
+                .z()
+            })
+            .map_err(|e| CoreError::platform(format!("检查存储权限失败: {e}")))?;
+        if granted {
+            return Ok(());
         }
+        // 通过 Kotlin 桥在主线程打开授权页（带备用 intent），失败只提示不崩溃。
+        let opened = self.with_env(|env| {
+            env.call_static_method(
+                "com/movtery/zalithlauncher/bridge/ZynovaBridge",
+                "openStorageSettings",
+                "(Landroid/content/Context;)V",
+                &[JValue::Object(self.activity())],
+            )?;
+            Ok(())
+        });
+        if let Err(e) = opened {
+            return Err(CoreError::platform(format!(
+                "需要「所有文件访问权限」，请到系统设置 → 应用 → 特殊应用权限中授予（{e}）"
+            )));
+        }
+        Err(CoreError::platform(
+            "需要「所有文件访问权限」：请在打开的页面中允许后返回重试",
+        ))
     }
 
     fn launch_game(

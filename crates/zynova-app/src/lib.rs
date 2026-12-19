@@ -493,8 +493,13 @@ pub fn run() {
         }));
     }
 
-    ui.show().expect("显示窗口失败");
-    slint::run_event_loop().expect("事件循环失败");
+    if let Err(e) = ui.show() {
+        tracing::error!("显示窗口失败: {e}");
+        return;
+    }
+    if let Err(e) = slint::run_event_loop() {
+        tracing::error!("事件循环失败: {e}");
+    }
 }
 
 /// 关于页链接（与 core::links 对齐）。
@@ -512,7 +517,7 @@ fn refresh_about_links(ui: &AppWindow) {
 }
 
 /// 设置页数据行。
-fn refresh_settings(ui: &AppWindow) {
+pub(crate) fn refresh_settings(ui: &AppWindow) {
     let Some(ctx) = global_ctx() else {
         return;
     };

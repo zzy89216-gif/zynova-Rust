@@ -3,7 +3,17 @@
 本文件记录 zynova-Rust 的每个阶段进展与版本变更。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [Unreleased] — 第一版开发中（2026-12-19 起）
+## [0.1.1] — 2026-12-19
+
+### 修复（Fixed）
+
+- **启动即崩溃**：Rust 动态库改用与上游引擎一致的 NDK r25c 构建，修复 `libc++_shared.so`（`__hash_one` 等符号）ABI 不匹配导致的 `UnsatisfiedLinkError`。
+- **Android 安装 arm64 版本失败**：官方版本 JSON 在 aarch64 上只有 32 位 natives 时不再整体报错，跳过该库 natives（先已装 arm64 版由内置引擎提供）。
+- **首启无存储权限崩溃/无法启动**：无「所有文件访问」时游戏目录回退私有 `base/games`；授权页用 Kotlin 桥在主线程打开（带备用入口）；安装/启动前检查权限并明确提示。
+- **健壮性**：Android 入口与 `run()` 去掉会跨 FFI panic 的 `expect`，改为记录并安全退出；Kotlin 桥逐个运行时解包失败隔离；新增 Rust panic 钩子写入 logcat；Download 引擎 HEAD 探测大小 bug（此前导致空文件“完成”）；平台全局测试串行化。
+- **游戏目录不再与上游共用**：公共游戏目录改为本项目独立的 `/storage/emulated/0/zynova-Rust`，由桥接切上游引擎的 GamePath 到该目录。
+
+## [Unreleased] — 后续开发
 
 ### 新增（Added）
 
@@ -26,7 +36,7 @@
 - **文档**：README、架构说明（docs/ARCHITECTURE.md）、致谢清单（docs/CREDITS.md）、性能记录（docs/PERFORMANCE.md）、本更新日志、交接文档（docs/HANDOVER.md）。
 - **app 全面接线（真实能力）**：版本列表（含磁盘清单缓存）、一键安装版本（版本 JSON/客户端/库/资产任务、自动建实例）、实例列表与启动、Modrinth/CurseForge 搜索与安装、本地模组启停、资源包/光影、文件管理（浏览/删除）、离线账号与第三方 authlib 登录（含昵称/服务器/账号/密码输入框）、AI 对话（流式 + 停止 + 会话持久化）、检查更新（下载 APK）、CurseForge Key 设置。
 - **性能优化（见 docs/PERFORMANCE.md）**：事件合并刷新（空闲 0 次/秒，原 1 次/秒）、下载行模型原地更新 + 仅渲染 150 行（运行中优先）、版本清单 Arc 化 + 已安装缓存（去掉每次按键 700 次盘查）+ 输入防抖 120ms + 150 行上限 + 磁盘缓存（启动即显示）、设置写入去抖 350ms 并移出 UI 线程、AI 流式刷新节流 80ms、安装版本上千任务单事务批量入队、natives 解包复用已存在文件、去掉第三方登录多余 RTT、CI 增加性能基准输出。
-- **Android 启动桥接（能玩的关键）**：上游 ZyNova/ZalithLauncher2 以只读 submodule 引入，CI 用 Gradle 构建整包 APK——包名 `com.zzy89216.zynovarust`，启动入口换成 Rust/Slint 的 NativeActivity，新增 Kotlin `ZynovaBridge.launchGame`（选择游戏目录 → 解包内置 JRE/JNA → 构建离线账号 → 调上游 `runGame` 启动游戏）；Rust 侧平台层新增 `launch_game`、`public_games_dir`、`ensure_external_storage`（引导「所有文件访问」权限）；游戏目录与上游共享 `/storage/emulated/0/ZyNova/.Minecraft`（无权限时回退私有目录 `.Minecraft`）。
+- **Android 启动桥接（能玩的关键）**：上游 ZyNova/ZalithLauncher2 以只读 submodule 引入，CI 用 Gradle 构建整包 APK——包名 `com.zzy89216.zynovarust`，启动入口换成 Rust/Slint 的 NativeActivity，新增 Kotlin `ZynovaBridge.launchGame`（选择游戏目录 → 解包内置 JRE/JNA → 构建离线账号 → 调上游 `runGame` 启动游戏）；Rust 侧平台层新增 `launch_game`、`public_games_dir`、`ensure_external_storage`（引导「所有文件访问」权限）；游戏目录为本项目独立公共目录 `/storage/emulated/0/zynova-Rust`（不与上游共用文件夹；无权限时回退私有 `base/games`）。
 
 ### 变更（Changed）
 

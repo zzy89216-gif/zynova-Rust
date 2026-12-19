@@ -878,8 +878,63 @@ async fn do_ai_turn(
 }
 
 /// 应用一条设置（后台线程执行）：配置写盘 / 凭据写入 / CurseForge 客户端重建。
-fn apply_setting(ctx: &AppContext, key: &str, value: &str) {
+/// 返回是否改变了配置页显示值（需要刷新设置页行）。
+fn apply_setting(ctx: &AppContext, key: &str, value: &str) -> bool {
     match key {
+        "network.use_bmclapi_mirror" => {
+            let next = !ctx.config.get().network.use_bmclapi_mirror;
+            match ctx
+                .config
+                .update_with_backup(|c| c.network.use_bmclapi_mirror = next)
+            {
+                Ok(()) => toast(if next {
+                    "已开启国内镜像"
+                } else {
+                    "已关闭国内镜像"
+                }),
+                Err(e) => toast(&format!("保存失败: {e}")),
+            }
+            true
+        }
+        "appearance.reduce_motion" => {
+            let next = !ctx.config.get().appearance.reduce_motion;
+            match ctx
+                .config
+                .update_with_backup(|c| c.appearance.reduce_motion = next)
+            {
+                Ok(()) => toast(if next {
+                    "已开启减弱动效"
+                } else {
+                    "已关闭减弱动效"
+                }),
+                Err(e) => toast(&format!("保存失败: {e}")),
+            }
+            true
+        }
+        "download.concurrent_tasks" => {
+            let current = ctx.config.get().download.concurrent_tasks;
+            let next = if current >= 8 { 1 } else { current + 1 };
+            match ctx
+                .config
+                .update_with_backup(|c| c.download.concurrent_tasks = next)
+            {
+                Ok(()) => toast(&format!("同时下载任务数：{next}（重启后生效）")),
+                Err(e) => toast(&format!("保存失败: {e}")),
+            }
+            true
+        }
+        "download.max_retries" => {
+            let current = ctx.config.get().download.max_retries;
+            let next = if current >= 10 { 1 } else { current + 1 };
+            match ctx
+                .config
+                .update_with_backup(|c| c.download.max_retries = next)
+            {
+                Ok(()) => toast(&format!("下载重试次数：{next}（重启后生效）")),
+                Err(e) => toast(&format!("保存失败: {e}")),
+            }
+            true
+        }
         "ai.base_url" => {
             if let Err(e) = ctx
                 .config
@@ -889,6 +944,7 @@ fn apply_setting(ctx: &AppContext, key: &str, value: &str) {
             } else {
                 toast("已保存");
             }
+            false
         }
         "ai.api_key" => {
             let key_id = ctx.config.get().ai.api_key_id;
@@ -896,23 +952,29 @@ fn apply_setting(ctx: &AppContext, key: &str, value: &str) {
                 Ok(()) => toast("API Key 已保存（本地受保护文件）"),
                 Err(e) => toast(&format!("保存失败: {e}")),
             }
+            false
         }
-        "curseforge.api_key" => match ctx.secrets.set(CURSEFORGE_KEY_ID, value) {
-            Ok(()) => {
-                let client = zynova_mods::curseforge::CurseForgeClient::new((*ctx.http).clone())
-                    .with_api_key(value.to_string());
-                *ctx.curseforge.lock() = Arc::new(client);
-                toast("CurseForge API Key 已保存");
+        "curseforge.api_key" => {
+            match ctx.secrets.set(CURSEFORGE_KEY_ID, value) {
+                Ok(()) => {
+                    let client =
+                        zynova_mods::curseforge::CurseForgeClient::new((*ctx.http).clone())
+                            .with_api_key(value.to_string());
+                    *ctx.curseforge.lock() = Arc::new(client);
+                    toast("CurseForge API Key 已保存");
+                }
+                Err(e) => toast(&format!("保存失败: {e}")),
             }
-            Err(e) => toast(&format!("保存失败: {e}")),
-        },
-        _ => {}
+            false
+        }
+        _ => false,
     }
 }
 
 /// 设置合并写入：350ms 内的多次修改合并为一次写盘。
 async fn run_settings_debounce(
     ctx: Arc<AppContext>,
+    ui: slint::Weak<AppWindow>,
     mut rx: tokio::sync::mpsc::UnboundedReceiver<(String, String)>,
 ) {
     let mut pending: HashMap<String, String> = HashMap::new();
@@ -927,8 +989,14 @@ async fn run_settings_debounce(
                     continue;
                 }
                 let items: Vec<(String, String)> = pending.drain().collect();
+                let mut refresh_rows = false;
                 for (key, value) in items {
-                    apply_setting(&ctx, &key, &value);
+                    if apply_setting(&ctx, &key, &value) {
+                        refresh_rows = true;
+                    }
+                }
+                if refresh_rows {
+                    ui_call(&ui, |ui| crate::refresh_settings(ui));
                 }
             }
         }
@@ -967,8 +1035,9 @@ pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
     // 设置合并写入任务（UI 线程只把修改塞进 channel）
     if let Some(rx) = ctx.settings_rx.lock().take() {
         let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
         tokio::spawn(async move {
-            run_settings_debounce(ctx, rx).await;
+            run_settings_debounce(ctx, ui_weak, rx).await;
         });
     }
 

@@ -8,8 +8,12 @@
 package com.movtery.zalithlauncher.bridge
 
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
+import android.util.Log
 import android.widget.Toast
 import androidx.annotation.Keep
 import com.movtery.zalithlauncher.components.InstallableItem
@@ -53,7 +57,11 @@ object ZynovaBridge {
         scope.launch {
             try {
                 toast(app, "正在准备启动环境…")
-                selectGamePath(gamesDir)
+                try {
+                    selectGamePath(gamesDir)
+                } catch (e: Throwable) {
+                    Log.w("ZynovaBridge", "切换游戏目录失败，沿用默认目录", e)
+                }
                 ensureRuntimes(app)
                 val version = findVersion(versionName)
                     ?: throw IllegalStateException("未找到版本 $versionName（请先在版本管理中安装）")
@@ -65,14 +73,41 @@ object ZynovaBridge {
                     profileId = safeUuid,
                     accessToken = "0",
                 )
+                // 必须用 Activity context（applicationContext 调 startActivity 会抛
+                // "Calling startActivity() from outside of an Activity context requires the
+                // FLAG_ACTIVITY_NEW_TASK flag"）。
                 withContext(Dispatchers.Main) {
-                    runGame(app, version, account)
+                    runGame(context, version, account)
                 }
             } catch (e: Throwable) {
                 toast(app, "启动失败: ${e.message ?: e.javaClass.simpleName}")
             }
         }
         return true
+    }
+
+    /** 由 Rust 侧在需要「所有文件访问」权限时调用（主线程打开授权页，带备用入口）。 */
+    @Keep
+    @JvmStatic
+    fun openStorageSettings(context: Context) {
+        val app = context.applicationContext
+        Handler(Looper.getMainLooper()).post {
+            val attempts = listOf(
+                Intent(
+                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:${app.packageName}")
+                ),
+                Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+            )
+            for (intent in attempts) {
+                val ok = runCatching {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    app.startActivity(intent)
+                }.isSuccess
+                if (ok) return@post
+            }
+            Toast.makeText(app, "无法打开「所有文件访问」设置页", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun toast(app: Context, msg: String) {
@@ -99,17 +134,25 @@ object ZynovaBridge {
         }
     }
 
-    /** 解包内置 JRE 与 JNA（与上游启动页走同一套任务）。 */
+    /** 解包内置 JRE 与 JNA（与上游启动页走同一套任务）；单个运行时失败不影响其它。 */
     private suspend fun ensureRuntimes(app: Context) {
         for (jre in Jre.entries) {
-            val task = UnpackJreTask(app, jre)
-            if (!task.isCheckFailed() && task.checkState() != InstallableItem.State.FINISHED) {
-                task.run()
+            try {
+                val task = UnpackJreTask(app, jre)
+                if (!task.isCheckFailed() && task.checkState() != InstallableItem.State.FINISHED) {
+                    task.run()
+                }
+            } catch (e: Throwable) {
+                Log.w("ZynovaBridge", "解包运行时 ${jre.jreName} 失败", e)
             }
         }
-        val jna = UnpackJnaTask(app)
-        if (!jna.isCheckFailed() && jna.checkState() != InstallableItem.State.FINISHED) {
-            jna.run()
+        try {
+            val jna = UnpackJnaTask(app)
+            if (!jna.isCheckFailed() && jna.checkState() != InstallableItem.State.FINISHED) {
+                jna.run()
+            }
+        } catch (e: Throwable) {
+            Log.w("ZynovaBridge", "解包 JNA 失败", e)
         }
     }
 
