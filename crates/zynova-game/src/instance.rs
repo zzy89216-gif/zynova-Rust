@@ -144,10 +144,11 @@ impl InstanceManager {
                 out.push('_');
             }
         }
-        while out.starts_with('.') {
-            out.replace_range(0..1, "_");
-        }
-        let trimmed = out.trim().trim_end_matches('.').trim();
+        // 名称开头的每个点都换成下划线（".." → "__"），避免 . / .. 这类目录名。
+        let leading_dots = out.chars().take_while(|c| *c == '.').count();
+        let rest = out[leading_dots..].to_string();
+        let replaced = format!("{}{}", "_".repeat(leading_dots), rest);
+        let trimmed = replaced.trim().trim_end_matches('.').trim();
         if trimmed.is_empty() {
             "instance".to_string()
         } else {

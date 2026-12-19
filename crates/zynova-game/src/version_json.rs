@@ -253,8 +253,8 @@ mod tests {
         assert_eq!(v.kind, "release");
         assert_eq!(v.asset_index_id(), "5");
         // 未知字段已被忽略（unknownFutureField 不在模型里也能解析成功）
-        // arguments：game 12 个标准键值对 + 2 个带规则对象；jvm 7 项
-        assert_eq!(v.game_arguments().len(), 14);
+        // arguments：game 22 个标准参数（11 对键值）+ 2 个带规则对象 = 24；jvm 7 项
+        assert_eq!(v.game_arguments().len(), 24);
         assert_eq!(v.jvm_arguments().len(), 7);
         // 第一个 jvm 参数是带 osx 规则的对象
         let first = &v.jvm_arguments()[0];
