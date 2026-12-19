@@ -1,0 +1,15 @@
+[package]
+name = "zynova-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ZyNova Rust 应用核心：错误类型、事件总线、路径与安全校验"
+
+[dependencies]
+tokio = { workspace = true }
+thiserror = { workspace = true }
+dirs = { workspace = true }
+
+[lints]
+workspace = true
