@@ -851,6 +851,16 @@ impl DownloadEngine {
     async fn verify_and_commit(&self, spec: &TaskSpec) -> CoreResult<u64> {
         let part = part_path(&spec.dest);
         let size = tokio::fs::metadata(&part).await?.len();
+        if let Some(expected) = spec.expected_size {
+            if size != expected {
+                return Err(CoreError::download(format!(
+                    "文件大小不符：期望 {expected} 字节，实际 {size} 字节"
+                )));
+            }
+        }
+        if size == 0 {
+            return Err(CoreError::download("下载结果为空文件"));
+        }
         if self.cfg.verify_hash {
             if let Some(expected) = spec.sha1.as_deref() {
                 let actual = sha1_file(&part).await?;
@@ -953,7 +963,14 @@ async fn probe(client: &HttpClient, url: &str, token: &CancellationToken) -> Cor
         r = client.raw().head(url).send() => r?,
     };
     if head.status().is_success() {
-        let size = head.content_length();
+        // reqwest 对 HEAD 响应的 content_length() 来自 body size hint（恒为 0），
+        // 必须直接读 Content-Length 头；否则多源探测会误判文件大小为 0，
+        // 无 expected_size 的任务会“空完成”。
+        let size = head
+            .headers()
+            .get(reqwest::header::CONTENT_LENGTH)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.trim().parse::<u64>().ok());
         let accepts = head
             .headers()
             .get(reqwest::header::ACCEPT_RANGES)
