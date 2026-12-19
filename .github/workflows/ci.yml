@@ -38,6 +38,9 @@ jobs:
       - name: 运行全部测试
         run: cargo test --workspace
 
+      - name: 性能基准（耗时输出到 CI 日志）
+        run: cargo test -p zynova-app --lib perf -- --nocapture
+
       - name: 编译检查
         run: cargo check --workspace
 

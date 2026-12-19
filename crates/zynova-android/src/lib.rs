@@ -12,21 +12,22 @@ use slint::android::android_activity::AndroidApp;
 #[cfg(target_os = "android")]
 #[no_mangle]
 fn android_main(app: AndroidApp) {
-    use zynova_platform::Platform;
-
-    // 1) 在 Slint 接管前先取出 JVM / Activity，注册平台桥
-    let vm = app.vm().clone();
-    let activity_obj = app.native_activity().as_obj().to_owned();
+    // 1) 在 Slint 接管前先取出 JVM / Activity，注册平台桥。
+    // android-activity 0.6 通过裸指针暴露（两者都是 JNI 全局引用，不能 Drop）：
+    //   vm_as_ptr -> JavaVM，activity_as_ptr -> Activity。
+    let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) }.expect("无法获取 JVM");
+    let activity_obj = unsafe { jni::objects::JObject::from_raw(app.activity_as_ptr().cast()) };
     let env = vm
         .attach_current_thread_permanently()
-        .and_then(|()| vm.get_env())
-        .expect("无法附着 JVM 线程");
+        .expect("无法附着 JVM 线程")
+        .get_env()
+        .expect("无法获取 JNIEnv");
     let activity_ref = env
         .new_global_ref(&activity_obj)
         .expect("无法创建 Activity 全局引用");
     zynova_platform::android::register(vm, activity_ref);
 
-    // 应用私有目录 → Paths（公共目录 zynova-Rust 由后续版本迁移策略处理）
+    // 应用私有目录 → Paths
     let base = zynova_platform::current().app_base_dir().ok();
     zynova_app::init_paths(base).expect("初始化应用目录失败");
 

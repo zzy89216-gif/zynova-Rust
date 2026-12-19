@@ -175,7 +175,7 @@ pub fn refresh_versions(ui: &AppWindow, ctx: &AppContext) {
     let instances = ctx.instances.list().unwrap_or_default();
     let installed: HashSet<String> = instances.iter().map(|i| i.game_version.clone()).collect();
     let vdir = versions_dir(ctx);
-    let items: Vec<zynova_ui::VersionEntry> = manifest
+    let mut items: Vec<zynova_ui::VersionEntry> = manifest
         .versions
         .iter()
         .filter(|v| filter.is_empty() || v.id.to_lowercase().contains(&filter))
@@ -187,6 +187,9 @@ pub fn refresh_versions(ui: &AppWindow, ctx: &AppContext) {
                 || vdir.join(&v.id).join(format!("{}.json", v.id)).exists(),
         })
         .collect();
+    // 一次最多渲染 500 条（官方清单 700+ 条），输入关键词可缩小范围；
+    // 避免每次按键都让 Slint 重建全部行模型。
+    items.truncate(500);
     ui.set_versions(ModelRc::from(Rc::new(VecModel::from(items))));
 }
 
@@ -1234,5 +1237,93 @@ pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
 pub fn register_global(ui: &AppWindow) {
     if let Some(ctx) = global_ctx() {
         register(ui, &ctx);
+    }
+}
+
+#[cfg(test)]
+mod perf_tests {
+    use super::*;
+    use std::time::Instant;
+
+    /// 基准：构建 1000 个下载任务行的耗时（每次 UI 刷新都要做的格式化工作）。
+    /// 旧实现：空闲时每秒 1 次 + 每个下载事件 1 次；新实现：最多每 300ms 合并 1 次，
+    /// 空闲 0 次。`cargo test -p zynova-app perf -- --nocapture` 查看实测值。
+    #[test]
+    fn perf_build_1000_task_rows() {
+        let mut rows = Vec::with_capacity(1000);
+        let start = Instant::now();
+        for i in 0..1000u64 {
+            let t = zynova_download::TaskView {
+                id: uuid::Uuid::new_v4(),
+                name: format!("library org.example:mod-{i}:1.0.0"),
+                state: zynova_download::TaskState::Running,
+                downloaded: i * 1024 * 1024,
+                total: Some(50 * 1024 * 1024),
+                speed_bps: 1_500_000.0,
+            };
+            rows.push(zynova_ui::DownloadTask {
+                id: i as i32,
+                name: t.name.clone().into(),
+                state: "下载中".into(),
+                progress: t
+                    .total
+                    .map(|x| t.downloaded as f32 / x as f32)
+                    .unwrap_or(0.0),
+                downloaded: zynova_core::human_size(t.downloaded).into(),
+                total: t
+                    .total
+                    .map(zynova_core::human_size)
+                    .unwrap_or_default()
+                    .into(),
+                speed: zynova_core::human_speed(t.speed_bps).into(),
+            });
+        }
+        let elapsed = start.elapsed();
+        println!("PERF build_task_rows x1000: {:?} (per refresh)", elapsed);
+        assert_eq!(rows.len(), 1000);
+        // 上限只防回归，不是性能目标
+        assert!(elapsed.as_secs() < 1);
+    }
+
+    /// 基准：700 条版本清单过滤 + 构建 UI 行（每次搜索按键触发）。
+    #[test]
+    fn perf_filter_700_versions() {
+        let manifest_text = {
+            let mut s =
+                String::from(r#"{"latest":{"release":"1.20.1","snapshot":"24w33a"},"versions":["#);
+            for i in 0..700 {
+                if i > 0 {
+                    s.push(',');
+                }
+                s.push_str(&format!(
+                    r#"{{"id":"1.20.{i}","type":"release","url":"https://example.com/{i}.json","releaseTime":"2023-06-12T13:25:51+00:00"}}"#
+                ));
+            }
+            s.push_str("]}");
+            s
+        };
+        let manifest = zynova_game::manifest::parse_manifest(&manifest_text).unwrap();
+        let filter = "1.20.1";
+        let start = Instant::now();
+        let mut items: Vec<zynova_ui::VersionEntry> = manifest
+            .versions
+            .iter()
+            .filter(|v| v.id.to_lowercase().contains(filter))
+            .map(|v| zynova_ui::VersionEntry {
+                id: v.id.clone().into(),
+                r#type: version_type_label(v.kind).into(),
+                release_time: v.release_time.chars().take(10).collect::<String>().into(),
+                installed: false,
+            })
+            .collect();
+        items.truncate(500);
+        let elapsed = start.elapsed();
+        println!(
+            "PERF filter_versions x700 -> {} rows: {:?}",
+            items.len(),
+            elapsed
+        );
+        assert!(!items.is_empty());
+        assert!(elapsed.as_secs() < 1);
     }
 }

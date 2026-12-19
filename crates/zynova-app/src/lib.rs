@@ -240,34 +240,50 @@ fn task_id_at(ui: &AppWindow, index: i32) -> Option<uuid::Uuid> {
 }
 
 /// 下载事件泵：引擎事件 → UI 刷新；完成时发系统通知。
+///
+/// 性能设计：事件只置脏标记，最多每 300ms 合并刷新一次（无论有多少任务并发、
+/// 引擎每秒发出多少进度事件）；空闲时零 UI 工作。此前实现是 1 秒定时器无条件
+/// 重建全部任务行 + 每个事件立即刷一次，任务多时每秒可达 N+1 次全量重建。
 fn spawn_event_pump(ctx: Arc<AppContext>, ui: slint::Weak<AppWindow>) {
     let mut rx = ctx.engine.subscribe();
     tokio::spawn(async move {
+        let mut ticker = tokio::time::interval(std::time::Duration::from_millis(300));
+        ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        let mut dirty = false;
+        let mut history_dirty = false;
         loop {
-            match rx.recv().await {
-                Ok(DownloadEvent::Completed { .. }) => {
-                    let _ = zynova_platform::current()
-                        .notify("下载完成", "任务已完成，可在下载中心查看");
+            tokio::select! {
+                event = rx.recv() => {
+                    match event {
+                        Ok(DownloadEvent::Completed { .. }) => {
+                            dirty = true;
+                            history_dirty = true;
+                            let _ = zynova_platform::current()
+                                .notify("下载完成", "任务已完成，可在下载中心查看");
+                        }
+                        Ok(_) => dirty = true,
+                        Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => dirty = true,
+                        Err(_) => break,
+                    }
+                }
+                _ = ticker.tick() => {
+                    if !dirty {
+                        continue;
+                    }
+                    dirty = false;
+                    let refresh_history = std::mem::take(&mut history_dirty);
                     let ui = ui.clone();
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(ui) = ui.upgrade() {
                             refresh_downloads(&ui);
-                            if let Some(ctx) = global_ctx() {
-                                wire::refresh_history(&ui, &ctx);
+                            if refresh_history {
+                                if let Some(ctx) = global_ctx() {
+                                    wire::refresh_history(&ui, &ctx);
+                                }
                             }
                         }
                     });
                 }
-                Ok(_) => {
-                    let ui = ui.clone();
-                    let _ = slint::invoke_from_event_loop(move || {
-                        if let Some(ui) = ui.upgrade() {
-                            refresh_downloads(&ui);
-                        }
-                    });
-                }
-                Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
-                Err(_) => break,
             }
         }
     });
@@ -313,24 +329,6 @@ pub fn run() {
     refresh_settings(&ui);
 
     spawn_event_pump(ctx.clone(), ui.as_weak());
-
-    // 1 秒定时刷新：进度条与速度
-    {
-        let ui_weak = ui.as_weak();
-        let shutdown = ctx.shutdown.clone();
-        std::thread::spawn(move || loop {
-            std::thread::sleep(std::time::Duration::from_secs(1));
-            if shutdown.is_cancelled() {
-                break;
-            }
-            let ui_weak = ui_weak.clone();
-            let _ = slint::invoke_from_event_loop(move || {
-                if let Some(ui) = ui_weak.upgrade() {
-                    refresh_downloads(&ui);
-                }
-            });
-        });
-    }
 
     // ===== 下载控制（真实能力）=====
     {
