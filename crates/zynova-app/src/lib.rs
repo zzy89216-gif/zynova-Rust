@@ -78,11 +78,13 @@ pub fn init_paths(base: Option<std::path::PathBuf>) -> CoreResult<&'static Paths
     if let Some(p) = Paths::global() {
         return Ok(p);
     }
+    let platform = zynova_platform::current();
     let base = match base {
         Some(b) => Some(b),
-        None => zynova_platform::current().app_base_dir().ok(),
+        None => platform.app_base_dir().ok(),
     };
-    Paths::init(base)
+    // Android：游戏根目录指向公共目录 /ZyNova/.Minecraft（与内置启动引擎共用实例）
+    Paths::init_with_games(base, platform.public_games_dir())
 }
 
 fn init_services() -> CoreResult<AppContext> {

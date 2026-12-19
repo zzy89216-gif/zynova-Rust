@@ -25,9 +25,11 @@ fn android_main(app: AndroidApp) {
         .expect("无法创建 Activity 全局引用");
     zynova_platform::android::register(vm, activity_ref);
 
-    // 应用私有目录 → Paths
+    // 应用私有目录 → Paths；游戏根目录走公共存储 /ZyNova/.Minecraft
     let base = zynova_platform::current().app_base_dir().ok();
     zynova_app::init_paths(base).expect("初始化应用目录失败");
+    // 首次启动引导授予「所有文件访问」权限（写入公共游戏目录需要）
+    let _ = zynova_platform::current().ensure_external_storage();
 
     // 2) Slint 安卓后端
     slint::android::init(app).expect("Slint Android 初始化失败");

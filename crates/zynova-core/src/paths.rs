@@ -14,18 +14,32 @@ static PATHS: OnceLock<Paths> = OnceLock::new();
 #[derive(Debug, Clone)]
 pub struct Paths {
     base: PathBuf,
+    /// 游戏根目录覆盖（Android 上与上游 ZyNova 启动器共享 `/ZyNova/.Minecraft`）。
+    games_override: Option<PathBuf>,
 }
 
 impl Paths {
     /// 初始化全局路径。`base` 为空时按平台选择默认目录；
     /// 环境变量 `ZYNOVA_HOME` 优先级最高（测试与高级用户用）。
     pub fn init(base: Option<PathBuf>) -> CoreResult<&'static Paths> {
+        Self::init_with_games(base, None)
+    }
+
+    /// 初始化全局路径，并可选覆盖游戏根目录（Android 上指向公共目录
+    /// `/storage/emulated/0/ZyNova/.Minecraft`，与上游 ZyNova 启动器共用实例）。
+    pub fn init_with_games(
+        base: Option<PathBuf>,
+        games_override: Option<PathBuf>,
+    ) -> CoreResult<&'static Paths> {
         let base = match base {
             Some(b) => b,
             None => default_base()?,
         };
         PATHS
-            .set(Paths { base })
+            .set(Paths {
+                base,
+                games_override,
+            })
             .map_err(|_| CoreError::Config("路径已初始化，不能重复初始化".into()))?;
         Ok(PATHS.get().expect("刚刚 set 成功"))
     }
@@ -42,7 +56,10 @@ impl Paths {
 
     /// 测试专用：直接构造实例（不注册全局）。
     pub fn with_base(base: PathBuf) -> Self {
-        Self { base }
+        Self {
+            base,
+            games_override: None,
+        }
     }
 
     /// 根目录。
@@ -70,9 +87,11 @@ impl Paths {
         self.base.join("logs")
     }
 
-    /// 游戏根目录。
+    /// 游戏根目录（`versions` / `libraries` / `assets` 及实例都在它下面）。
     pub fn games_dir(&self) -> PathBuf {
-        self.base.join("games")
+        self.games_override
+            .clone()
+            .unwrap_or_else(|| self.base.join("games"))
     }
 
     /// 游戏实例根目录（每个实例一个独立 .minecraft）。

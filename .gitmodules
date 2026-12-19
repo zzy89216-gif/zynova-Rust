@@ -1,0 +1,4 @@
+[submodule "upstream/zynova"]
+	path = upstream/zynova
+	url = https://github.com/zzy89216-gif/zynova
+	shallow = true

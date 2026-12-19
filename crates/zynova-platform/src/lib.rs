@@ -38,6 +38,34 @@ pub trait Platform: Send + Sync {
 
     /// 平台名（诊断与关于页用）。
     fn name(&self) -> &'static str;
+
+    /// 与上游 ZyNova 启动器共享的公共游戏根目录（Android：`/ZyNova/.Minecraft`）。
+    /// 桌面返回 None，使用默认 `base/games`。
+    fn public_games_dir(&self) -> Option<PathBuf> {
+        None
+    }
+
+    /// 确保公共存储可写（Android 11+ 需要「所有文件访问」权限）。
+    /// 返回 Err 表示尚无权限（实现可以顺带引导用户去授权页面）。
+    fn ensure_external_storage(&self) -> CoreResult<()> {
+        Ok(())
+    }
+
+    /// 启动游戏（Android：交给内置的上游启动引擎执行）。
+    ///
+    /// `games_dir` 是游戏根目录；`version` 是版本 ID；`username` / `uuid` 是当前账号。
+    fn launch_game(
+        &self,
+        games_dir: &str,
+        version: &str,
+        username: &str,
+        uuid: &str,
+    ) -> CoreResult<()> {
+        let _ = (games_dir, version, username, uuid);
+        Err(zynova_core::CoreError::platform(
+            "当前平台不支持通过启动引擎启动游戏",
+        ))
+    }
 }
 
 static CURRENT: RwLock<Option<Arc<dyn Platform>>> = RwLock::new(None);
@@ -59,8 +87,12 @@ pub fn current() -> Arc<dyn Platform> {
 mod tests {
     use super::*;
 
+    /// 平台是全局单例：串行执行测试，避免互相覆盖导致偶发失败。
+    static TEST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn desktop_is_default() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let p = current();
         assert_eq!(p.name(), "desktop");
         let base = p.app_base_dir().unwrap();
@@ -69,6 +101,7 @@ mod tests {
 
     #[test]
     fn set_platform_overrides() {
+        let _guard = TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         struct Fake;
         impl Platform for Fake {
             fn app_base_dir(&self) -> CoreResult<PathBuf> {

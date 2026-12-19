@@ -9,10 +9,12 @@ concurrency:
 
 jobs:
   apk:
-    name: 构建 ARM64 APK
+    name: 构建 APK（Rust 界面 + 上游启动引擎）
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: 安装 JDK 17
         uses: actions/setup-java@v4
@@ -25,51 +27,56 @@ jobs:
         with:
           targets: aarch64-linux-android
 
-      - name: 构建缓存
+      - name: Rust 构建缓存
         uses: Swatinem/rust-cache@v2
         with:
-          key: android-apk
+          key: rust-android
 
-      - name: 安装 Android NDK r27c
+      - name: 安装 Gradle 缓存
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: 安装 Android NDK r27c（编译 Rust 动态库）
         uses: nttld/setup-ndk@v1
         id: ndk
         with:
           ndk-version: r27c
           add-to-path: false
 
-      - name: 配置 NDK 环境变量
+      - name: 配置 Rust 交叉编译环境
         run: |
-          echo "ANDROID_NDK_ROOT=${{ steps.ndk.outputs.ndk-path }}" >> "$GITHUB_ENV"
-          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
-          echo "CC_aarch64_linux_android=${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
-          echo "CXX_aarch64_linux_android=${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++" >> "$GITHUB_ENV"
-          echo "AR_aarch64_linux_android=${{ steps.ndk.outputs.ndk-path }}/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar" >> "$GITHUB_ENV"
+          NDK="${{ steps.ndk.outputs.ndk-path }}"
+          echo "ANDROID_NDK_ROOT=$NDK" >> "$GITHUB_ENV"
+          echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
+          echo "CC_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
+          echo "CXX_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++" >> "$GITHUB_ENV"
+          echo "AR_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar" >> "$GITHUB_ENV"
 
-      - name: 安装 cargo-apk
-        run: cargo install cargo-apk --locked
-
-      - name: 生成 CI 调试签名 keystore（不入库）
+      - name: 编译 Rust 动态库（arm64）
         run: |
-          keytool -genkeypair -keystore crates/zynova-android/keystore.jks \
-            -storepass android -keypass android -alias androiddebugkey \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=ZyNova Rust CI,O=ZyNova,C=CN"
+          cd crates/zynova-android
+          cargo build --release --target aarch64-linux-android
+
+      - name: 给上游启动引擎打补丁（包名/Manifest/桥接/so）
+        run: |
+          python3 scripts/patch_upstream.py upstream/zynova "$PWD" \
+            crates/zynova-android/target/aarch64-linux-android/release/libzynova_android.so
 
       - name: 构建 APK
         run: |
-          cd crates/zynova-android
-          cargo apk build --target aarch64-linux-android --release
+          cd upstream/zynova
+          chmod +x gradlew
+          ./gradlew :ZalithLauncher:assembleRelease --console=plain
 
       - name: 定位产物
         id: locate
         run: |
-          apk=$(find crates/zynova-android/target -name '*.apk' -path '*release*' | head -1)
+          apk=$(find upstream/zynova/modules/ZalithLauncher/build/outputs/apk -name '*.apk' | head -1)
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
           echo "产物: $apk"
 
       - name: 上传 APK
         uses: actions/upload-artifact@v4
         with:
-          name: zynova-rust-arm64-apk
+          name: zynova-rust-apk
           path: ${{ steps.locate.outputs.apk }}
           if-no-files-found: error

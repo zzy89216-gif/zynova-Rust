@@ -299,6 +299,123 @@ impl Platform for AndroidPlatform {
     fn name(&self) -> &'static str {
         "android"
     }
+
+    fn public_games_dir(&self) -> Option<PathBuf> {
+        // /storage/emulated/0/ZyNova/.Minecraft（与上游 ZyNova 启动器共享实例）
+        let base = self
+            .with_env(|env| {
+                let dir = env
+                    .call_static_method(
+                        "android/os/Environment",
+                        "getExternalStorageDirectory",
+                        "()Ljava/io/File;",
+                        &[],
+                    )?
+                    .l()?;
+                let path = env
+                    .call_method(&dir, "getAbsolutePath", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                let jstr: JString = path.into();
+                Ok(env.get_string(&jstr)?.to_string_lossy().into_owned())
+            })
+            .ok()?;
+        if base.is_empty() {
+            return None;
+        }
+        Some(PathBuf::from(base).join("ZyNova").join(".Minecraft"))
+    }
+
+    fn ensure_external_storage(&self) -> CoreResult<()> {
+        let result = self.with_env(|env| {
+            let sdk = env
+                .get_static_field("android/os/Build$VERSION", "SDK_INT", "I")?
+                .i()?;
+            if sdk < 30 {
+                return Ok(true);
+            }
+            let ok = env
+                .call_static_method(
+                    "android/os/Environment",
+                    "isExternalStorageManager",
+                    "()Z",
+                    &[],
+                )?
+                .z()?;
+            if ok {
+                return Ok(true);
+            }
+            // 引导授权「所有文件访问」
+            let action =
+                env.new_string("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION")?;
+            let intent = env.new_object(
+                "android/content/Intent",
+                "(Ljava/lang/String;)V",
+                &[JValue::Object(&action)],
+            )?;
+            let pkg = env
+                .call_method(
+                    self.activity(),
+                    "getPackageName",
+                    "()Ljava/lang/String;",
+                    &[],
+                )?
+                .l()?;
+            let pkg_str: JString = pkg.into();
+            let pkg_text = env.get_string(&pkg_str)?.to_string_lossy().into_owned();
+            let uri = parse_uri(env, &format!("package:{pkg_text}"))?;
+            env.call_method(
+                &intent,
+                "setData",
+                "(Landroid/net/Uri;)Landroid/content/Intent;",
+                &[JValue::Object(&uri)],
+            )?;
+            env.call_method(
+                self.activity(),
+                "startActivity",
+                "(Landroid/content/Intent;)V",
+                &[JValue::Object(&intent)],
+            )?;
+            Ok(false)
+        });
+        match result {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(CoreError::platform(
+                "需要「所有文件访问权限」：请在打开的页面中允许后返回重试",
+            )),
+            Err(e) => Err(CoreError::platform(format!("检查存储权限失败: {e}"))),
+        }
+    }
+
+    fn launch_game(
+        &self,
+        games_dir: &str,
+        version: &str,
+        username: &str,
+        uuid: &str,
+    ) -> CoreResult<()> {
+        self.ensure_external_storage()?;
+        self.with_env(|env| {
+            let jdir: JObject = env.new_string(games_dir)?.into();
+            let jver: JObject = env.new_string(version)?.into();
+            let juser: JObject = env.new_string(username)?.into();
+            let juuid: JObject = env.new_string(uuid)?.into();
+            let result = env.call_static_method(
+                "com/movtery/zalithlauncher/bridge/ZynovaBridge",
+                "launchGame",
+                "(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z",
+                &[
+                    JValue::Object(self.activity()),
+                    JValue::Object(&jdir),
+                    JValue::Object(&jver),
+                    JValue::Object(&juser),
+                    JValue::Object(&juuid),
+                ],
+            )?;
+            let _ = result.z();
+            Ok(())
+        })
+        .map_err(|e| CoreError::platform(format!("调用启动引擎失败: {e}")))
+    }
 }
 
 fn parse_uri<'local>(

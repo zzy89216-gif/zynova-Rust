@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""在 CI 工作区对上游 submodule 打补丁（不修改上游仓库本身）。
+
+用法: patch_upstream.py <upstream_root> <repo_root> <rust_so_path>
+
+做四件事：
+1. gradle.properties：启动器显示名 / 版本号改成 ZyNova Rust 0.1.0；
+2. build.gradle.kts：应用包名改为定版包名，限制 ABI 为 arm64-v8a；
+3. AndroidManifest.xml：启动入口从上游 SplashActivity 换成 Rust 的 NativeActivity；
+4. 放入 Kotlin 桥接类与 Rust 的 arm64 动态库。
+"""
+import pathlib
+import re
+import shutil
+import sys
+
+upstream = pathlib.Path(sys.argv[1]).resolve()
+repo = pathlib.Path(sys.argv[2]).resolve()
+rust_so = pathlib.Path(sys.argv[3]).resolve()
+
+module = upstream / "modules" / "ZalithLauncher"
+
+
+def replace_once(path: pathlib.Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    if old not in text:
+        raise SystemExit(f"[patch] 未找到要替换的内容: {path}: {old[:60]!r}")
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+# ---- 1) gradle.properties ----
+props = module / "gradle.properties"
+text = props.read_text(encoding="utf-8")
+text = re.sub(r"^launcher_name=.*$", "launcher_name=ZyNova Rust", text, flags=re.M)
+text = re.sub(r"^launcher_app_name=.*$", "launcher_app_name=ZyNova Rust", text, flags=re.M)
+text = re.sub(r"^launcher_short_name=.*$", "launcher_short_name=ZyNova Rust", text, flags=re.M)
+text = re.sub(r"^launcher_version_code=.*$", "launcher_version_code=1", text, flags=re.M)
+text = re.sub(r"^launcher_version_name=.*$", "launcher_version_name=0.1.0", text, flags=re.M)
+props.write_text(text, encoding="utf-8")
+
+# ---- 2) build.gradle.kts ----
+build = module / "build.gradle.kts"
+text = build.read_text(encoding="utf-8")
+text = text.replace('val zynovaPackageName = "com.zynova.launcher"',
+                    'val zynovaPackageName = "com.zzy89216.zynovarust"')
+anchor = '        buildConfigField("boolean", "DISABLE_INTEGRITY", disableIntegrity.toString())\n'
+if anchor not in text:
+    raise SystemExit("[patch] defaultConfig 锚点缺失")
+text = text.replace(anchor, anchor + '''
+
+        // 只打 arm64-v8a（Rust 端只提供 arm64 动态库）
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
+''', 1)
+build.write_text(text, encoding="utf-8")
+
+# ---- 3) AndroidManifest.xml ----
+manifest = module / "src" / "main" / "AndroidManifest.xml"
+text = manifest.read_text(encoding="utf-8")
+launcher_filter = '''            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+'''
+if launcher_filter not in text:
+    raise SystemExit("[patch] 未找到 SplashActivity 的 launcher intent-filter")
+text = text.replace(launcher_filter, "", 1)
+native_activity = '''        <!-- ZyNova Rust：Rust/Slint 界面作为启动入口 -->
+        <activity
+            android:name="android.app.NativeActivity"
+            android:label="ZyNova Rust"
+            android:exported="true"
+            android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|keyboard|navigation|uiMode"
+            android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
+            android:hardwareAccelerated="true">
+            <meta-data
+                android:name="android.app.lib_name"
+                android:value="zynova_android" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".ui.activities.SplashActivity"'''
+text = text.replace('''        <activity
+            android:name=".ui.activities.SplashActivity"''', native_activity, 1)
+manifest.write_text(text, encoding="utf-8")
+
+# ---- 4) 桥接类 + Rust .so ----
+bridge_src = repo / "android" / "bridge" / "ZynovaBridge.kt"
+bridge_dst = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "bridge" / "ZynovaBridge.kt"
+bridge_dst.parent.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(bridge_src, bridge_dst)
+
+so_dst_dir = module / "src" / "main" / "jniLibs" / "arm64-v8a"
+so_dst_dir.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(rust_so, so_dst_dir / "libzynova_android.so")
+
+# 去掉其它 ABI 的预编译库（只发 arm64）
+for abi in ("armeabi-v7a", "x86", "x86_64"):
+    d = module / "src" / "main" / "jniLibs" / abi
+    if d.is_dir():
+        shutil.rmtree(d)
+
+print("[patch] 上游已打好补丁：包名 com.zzy89216.zynovarust，NativeActivity 启动入口，arm64 + 桥接 + .so")

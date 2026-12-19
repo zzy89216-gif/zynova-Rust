@@ -363,6 +363,8 @@ pub async fn load_manifest(ctx: Arc<AppContext>, ui: slint::Weak<AppWindow>) {
 }
 
 async fn do_install_version(ctx: Arc<AppContext>, id: String) -> CoreResult<()> {
+    // Android：写入公共游戏目录前先确认「所有文件访问」权限
+    zynova_platform::current().ensure_external_storage()?;
     let cfg = ctx.config.get();
     let use_mirror = cfg.network.use_bmclapi_mirror;
     let manifest = ensure_manifest(&ctx).await?;
@@ -541,10 +543,30 @@ async fn do_launch(ctx: Arc<AppContext>, name: String) -> CoreResult<()> {
 
 #[cfg(target_os = "android")]
 async fn do_launch(ctx: Arc<AppContext>, name: String) -> CoreResult<()> {
-    let _ = (ctx, name);
-    Err(CoreError::platform(
-        "Android 启动桥接尚未接入（下一步接入 ZalithLauncher 启动引擎）",
-    ))
+    let row = ctx
+        .instances
+        .list()?
+        .into_iter()
+        .find(|r| r.name == name)
+        .ok_or_else(|| CoreError::game(format!("实例不存在: {name}")))?;
+    let account = ctx
+        .accounts
+        .current_account()?
+        .ok_or_else(|| CoreError::auth("请先在账号管理添加并选择一个账号"))?;
+    let profile = ctx.accounts.prepare_launch(&account.id).await?;
+    ctx.instances.touch_played(&row.id)?;
+    let games = ctx.paths.games_dir().display().to_string();
+    zynova_platform::current().launch_game(
+        &games,
+        &row.game_version,
+        &profile.username,
+        &profile.uuid,
+    )?;
+    toast(&format!(
+        "正在启动 {}（首次启动会先解包运行环境）",
+        row.game_version
+    ));
+    Ok(())
 }
 
 async fn do_search(
