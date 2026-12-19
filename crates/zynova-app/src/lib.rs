@@ -424,14 +424,14 @@ pub fn run() {
     // 启动后台更新检查（静默，6 小时节流）
     {
         let ctx = ctx.clone();
-        let _ = tokio::spawn(async move {
+        drop(tokio::spawn(async move {
             if let Ok(Some(release)) = ctx.update.check_for_update(false).await {
                 let _ = zynova_platform::current().notify(
                     "发现新版本",
                     &format!("ZyNova Rust {} 已发布", release.version()),
                 );
             }
-        });
+        }));
     }
 
     ui.show().expect("显示窗口失败");
