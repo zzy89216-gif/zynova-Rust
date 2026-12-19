@@ -307,6 +307,13 @@ pub fn extract_natives(jar: &Path, dest_dir: &Path) -> CoreResult<Vec<PathBuf>> 
             .and_then(|n| n.to_str())
             .ok_or_else(|| CoreError::game(format!("natives 条目名非法: {name}")))?;
         let target = ensure_within(dest_dir, Path::new(file_name))?;
+        // 已解出且大小一致的文件直接复用（启动时不必重复重写全部 natives）。
+        if let Ok(meta) = std::fs::metadata(&target) {
+            if meta.len() == entry.size() {
+                extracted.push(target);
+                continue;
+            }
+        }
         let mut out = std::fs::File::create(&target)?;
         std::io::copy(&mut entry, &mut out)?;
         extracted.push(target);

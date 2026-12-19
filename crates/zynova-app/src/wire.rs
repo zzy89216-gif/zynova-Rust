@@ -219,7 +219,7 @@ pub fn refresh_versions(ui: &AppWindow, ctx: &AppContext) {
         })
         .collect();
     // 一次最多渲染 200 条（官方清单 700+ 条），输入关键词可缩小范围。
-    items.truncate(200);
+    items.truncate(150);
     ui.set_versions(ModelRc::from(Rc::new(VecModel::from(items))));
 }
 
@@ -911,9 +911,24 @@ pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
         let ui_weak = ui_weak.clone();
         ui.on_version_search_changed(move |text| {
             *ctx.version_filter.lock() = text.to_string();
-            if let Some(ui) = ui_weak.upgrade() {
-                refresh_versions(&ui, &ctx);
-            }
+            // 输入防抖：连续按键只让最后一次真正重建列表。
+            let generation = ctx
+                .version_search_gen
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+                + 1;
+            let ctx = ctx.clone();
+            let ui_weak = ui_weak.clone();
+            tokio::spawn(async move {
+                tokio::time::sleep(Duration::from_millis(120)).await;
+                if ctx
+                    .version_search_gen
+                    .load(std::sync::atomic::Ordering::Relaxed)
+                    != generation
+                {
+                    return;
+                }
+                ui_call(&ui_weak, move |ui| refresh_versions(ui, &ctx));
+            });
         });
     }
     {

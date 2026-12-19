@@ -45,6 +45,8 @@ pub struct AppContext {
     pub settings_rx:
         parking_lot::Mutex<Option<tokio::sync::mpsc::UnboundedReceiver<(String, String)>>>,
     pub version_filter: parking_lot::Mutex<String>,
+    /// 版本搜索代次：输入防抖，只有最后一次按键会真正重建列表。
+    pub version_search_gen: std::sync::atomic::AtomicU64,
     pub installing: parking_lot::Mutex<std::collections::HashSet<String>>,
     pub ai_conversation: parking_lot::Mutex<Option<String>>,
     pub ai_cancel: parking_lot::Mutex<Option<CancellationToken>>,
@@ -151,6 +153,7 @@ fn init_services() -> CoreResult<AppContext> {
         settings_tx: settings_tx,
         settings_rx: parking_lot::Mutex::new(Some(settings_rx)),
         version_filter: parking_lot::Mutex::new(String::new()),
+        version_search_gen: std::sync::atomic::AtomicU64::new(0),
         installing: parking_lot::Mutex::new(std::collections::HashSet::new()),
         ai_conversation: parking_lot::Mutex::new(None),
         ai_cancel: parking_lot::Mutex::new(None),
