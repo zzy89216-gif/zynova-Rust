@@ -45,7 +45,7 @@ impl Platform for DesktopPlatform {
             if !status.success() {
                 return Err(CoreError::platform("xdg-open 返回非零状态"));
             }
-            return Ok(());
+            Ok(())
         }
         #[cfg(not(target_os = "linux"))]
         {

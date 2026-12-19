@@ -59,8 +59,6 @@ export component ResourceBrowserPage inherits Rectangle {
                 text <=> root.query;
                 color: Theme.text;
                 font-size: Theme.font-md;
-                placeholder-text: "搜索资源…";
-                placeholder-color: Theme.text-faint;
                 accepted(string) => { root.search-submitted(string); }
             }
         }

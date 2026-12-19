@@ -91,8 +91,6 @@ export component AiPage inherits Rectangle {
                     text <=> root.input;
                     color: Theme.text;
                     font-size: Theme.font-md;
-                    placeholder-text: "输入消息…";
-                    placeholder-color: Theme.text-faint;
                     accepted(text) => {
                         root.send(text);
                         root.input = "";

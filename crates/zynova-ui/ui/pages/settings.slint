@@ -66,8 +66,6 @@ export component SettingsPage inherits Rectangle {
                         text <=> root.ai-base-url;
                         color: Theme.text;
                         font-size: Theme.font-sm;
-                        placeholder-text: "API 地址，如 https://api.deepseek.com/v1";
-                        placeholder-color: Theme.text-faint;
                         edited(text) => { root.value-changed("ai.base_url", text); }
                     }
                 }
@@ -85,8 +83,6 @@ export component SettingsPage inherits Rectangle {
                         input-type: password;
                         color: Theme.text;
                         font-size: Theme.font-sm;
-                        placeholder-text: "API Key（本地加密区保存，不进日志）";
-                        placeholder-color: Theme.text-faint;
                         edited(text) => { root.value-changed("ai.api_key", text); }
                     }
                 }
