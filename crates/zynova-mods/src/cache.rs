@@ -25,7 +25,9 @@ pub fn get_cached<T: DeserializeOwned>(
     max_age_millis: i64,
     now: i64,
 ) -> Option<T> {
-    let payload = db.cache_get(source, remote_id, max_age_millis, now).ok()??;
+    let payload = db
+        .cache_get(source, remote_id, max_age_millis, now)
+        .ok()??;
     serde_json::from_str(&payload).ok()
 }
 
@@ -113,11 +115,17 @@ mod tests {
     fn cache_key_is_order_insensitive() {
         let a = cache_key(
             "/search",
-            &[("a".to_string(), "1".to_string()), ("b".to_string(), "2".to_string())],
+            &[
+                ("a".to_string(), "1".to_string()),
+                ("b".to_string(), "2".to_string()),
+            ],
         );
         let b = cache_key(
             "/search",
-            &[("b".to_string(), "2".to_string()), ("a".to_string(), "1".to_string())],
+            &[
+                ("b".to_string(), "2".to_string()),
+                ("a".to_string(), "1".to_string()),
+            ],
         );
         assert_eq!(a, b);
         assert!(a.starts_with("/search?"));

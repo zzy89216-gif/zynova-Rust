@@ -1,0 +1,24 @@
+[package]
+name = "zynova-auth"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ZyNova Rust 账号认证：离线账号、Microsoft 设备码登录与 authlib-injector 外置登录"
+
+[dependencies]
+zynova-core = { workspace = true }
+zynova-config = { workspace = true }
+zynova-storage = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+# md-5 未列入 workspace 共享依赖，这里作为本 crate 专属普通依赖：
+# 离线 UUID 需要手工计算 MD5（不能用 uuid crate 的 v3，Java 端没有 namespace）。
+md-5 = "0.10"
+
+[lints]
+workspace = true

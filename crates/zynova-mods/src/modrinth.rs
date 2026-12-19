@@ -281,7 +281,8 @@ impl VersionFile {
 
 /// 解析搜索响应 JSON（网络路径与缓存路径共用）。
 pub fn parse_search(text: &str) -> CoreResult<SearchResponse> {
-    serde_json::from_str(text).map_err(|e| CoreError::game(format!("Modrinth 搜索响应解析失败: {e}")))
+    serde_json::from_str(text)
+        .map_err(|e| CoreError::game(format!("Modrinth 搜索响应解析失败: {e}")))
 }
 
 /// 解析项目详情响应 JSON。
@@ -373,7 +374,8 @@ impl ModrinthClient {
             pairs.push(("game_versions".to_string(), json));
         }
         let path = format!("/project/{project_id}/version");
-        self.fetch_cached(Some(db), &path, pairs, parse_versions).await
+        self.fetch_cached(Some(db), &path, pairs, parse_versions)
+            .await
     }
 
     /// 统一的「缓存 → 限速 → 请求 → 解析 → 写缓存」流程。
@@ -522,8 +524,7 @@ mod tests {
         assert_eq!(v.version_type, "release");
         assert_eq!(v.loaders, vec!["fabric".to_string()]);
         assert!(v.game_versions.contains(&"1.20.1".to_string()));
-        let types: Vec<DependencyType> =
-            v.dependencies.iter().map(|d| d.dependency_type).collect();
+        let types: Vec<DependencyType> = v.dependencies.iter().map(|d| d.dependency_type).collect();
         assert_eq!(
             types,
             vec![
@@ -533,10 +534,7 @@ mod tests {
                 DependencyType::Other,
             ]
         );
-        assert_eq!(
-            v.dependencies[0].project_id.as_deref(),
-            Some("P7dR8mSH")
-        );
+        assert_eq!(v.dependencies[0].project_id.as_deref(), Some("P7dR8mSH"));
     }
 
     #[test]
@@ -603,9 +601,7 @@ mod tests {
         assert!(pairs
             .iter()
             .any(|(k, v)| k == "facets" && v.contains("project_type:mod")));
-        assert!(pairs
-            .iter()
-            .any(|(k, v)| k == "index" && v == "downloads"));
+        assert!(pairs.iter().any(|(k, v)| k == "index" && v == "downloads"));
 
         // 默认请求不带 facets / index
         let bare = SearchRequest::new("").query_pairs();
