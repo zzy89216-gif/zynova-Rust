@@ -73,6 +73,7 @@ native_activity = '''        <!-- ZyNova Rust：Rust/Slint 界面作为启动入
             android:label="ZyNova Rust"
             android:exported="true"
             android:configChanges="keyboardHidden|orientation|screenSize|smallestScreenSize|screenLayout|keyboard|navigation|uiMode"
+            android:windowSoftInputMode="adjustResize"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
             android:hardwareAccelerated="true">
             <meta-data
