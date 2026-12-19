@@ -910,6 +910,7 @@ async fn download_segment(
     let mut file = tokio::fs::OpenOptions::new()
         .create(true)
         .write(true)
+        .truncate(false)
         .open(&part)
         .await?;
 
@@ -1007,7 +1008,7 @@ async fn progress_ticker(
                 speed_bps: speed,
             },
         });
-        if tick % 5 == 0 {
+        if tick.is_multiple_of(5) {
             let _ = write_meta(&meta_path, &plan_file);
         }
     }

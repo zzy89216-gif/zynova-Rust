@@ -55,7 +55,8 @@ impl AndroidPlatform {
             let obj = env.call_method(self.activity(), method, sig, &[])?.l()?;
             let s = env.call_method(&obj, "getAbsolutePath", "()Ljava/lang/String;", &[])?;
             let jstr: JString = s.l()?.into();
-            Ok(env.get_string(&jstr)?.to_string_lossy().into_owned())
+            let text = env.get_string(&jstr)?.to_string_lossy().into_owned();
+            Ok(text)
         })
     }
 }
@@ -138,7 +139,7 @@ impl Platform for AndroidPlatform {
                 let end = (offset + chunk_cap).min(data.len());
                 let slice = &data[offset..end];
                 let jbuf: Vec<i8> = slice.iter().map(|b| *b as i8).collect();
-                let buffer = env.new_byte_array(jbuf.len())?;
+                let buffer = env.new_byte_array(jbuf.len() as i32)?;
                 env.set_byte_array_region(&buffer, 0, &jbuf)?;
                 env.call_method(
                     &stream,
@@ -208,7 +209,7 @@ impl Platform for AndroidPlatform {
                     "(Landroid/content/Context;Ljava/lang/String;)V",
                     &[
                         JValue::Object(self.activity()),
-                        JValue::Object(&env.new_string("zynova_general")?),
+                        JValue::Object(&env.new_string("zynova_general")?.into()),
                     ],
                 )?
             } else {

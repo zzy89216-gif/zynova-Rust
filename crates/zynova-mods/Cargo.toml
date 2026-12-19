@@ -1,0 +1,24 @@
+[package]
+name = "zynova-mods"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ZyNova Rust 模组与资源包管理：Modrinth / CurseForge 平台客户端、整合包安装、本地模组与资源包管理"
+
+[dependencies]
+# reqwest feature：让 zynova-core 提供 From<reqwest::Error>，HTTP 调用可用 `?` 传播
+zynova-core = { workspace = true, features = ["reqwest"] }
+zynova-network = { workspace = true }
+zynova-download = { workspace = true }
+zynova-storage = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+zip = { workspace = true }
+tracing = { workspace = true }
+chrono = { workspace = true }
+# 普通（非工作区）依赖：解析 Forge 的 META-INF/mods.toml；版本与工作区一致（0.8）
+toml = "0.8"
+
+[lints]
+workspace = true
