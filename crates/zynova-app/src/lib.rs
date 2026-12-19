@@ -172,13 +172,14 @@ struct TaskRows {
     running_summary: String,
 }
 
+/// UI 一次最多展示的任务行数（其余仅计入摘要，避免上千个排队任务拖慢刷新）。
+const MAX_TASK_ROWS: usize = 150;
+
 fn build_task_rows(ctx: &AppContext) -> TaskRows {
-    let tasks = ctx.engine.list();
-    let mut rows = Vec::new();
-    let mut ids = Vec::new();
-    let mut running = 0usize;
-    let mut last_speed = 0.0f64;
-    for t in &tasks {
+    let snap = ctx.engine.snapshot(MAX_TASK_ROWS);
+    let mut rows = Vec::with_capacity(snap.tasks.len());
+    let mut ids = Vec::with_capacity(snap.tasks.len());
+    for t in &snap.tasks {
         let state_text = match t.state {
             TaskState::Queued => "排队中",
             TaskState::Running => "下载中",
@@ -188,10 +189,6 @@ fn build_task_rows(ctx: &AppContext) -> TaskRows {
             TaskState::Failed => "失败",
             TaskState::Canceled => "已取消",
         };
-        if matches!(t.state, TaskState::Running) {
-            running += 1;
-            last_speed = last_speed.max(t.speed_bps);
-        }
         let progress = t
             .total
             .map(|total| t.downloaded as f32 / total.max(1) as f32)
@@ -211,13 +208,18 @@ fn build_task_rows(ctx: &AppContext) -> TaskRows {
         });
         ids.push(t.id.to_string());
     }
-    let running_summary = if running == 0 {
+    let running_summary = if snap.running == 0 {
         String::new()
     } else {
-        format!(
-            "{running} 个任务进行中 · {}",
-            zynova_core::human_speed(last_speed)
-        )
+        let mut s = format!(
+            "{} 个任务进行中 · {}",
+            snap.running,
+            zynova_core::human_speed(snap.max_speed_bps)
+        );
+        if snap.total > snap.tasks.len() {
+            s.push_str(&format!(" · 共 {} 个任务", snap.total));
+        }
+        s
     };
     TaskRows {
         rows,

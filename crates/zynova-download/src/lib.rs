@@ -15,6 +15,6 @@ pub mod engine;
 pub mod events;
 pub mod spec;
 
-pub use engine::{DownloadEngine, EngineConfig, TaskView};
+pub use engine::{DownloadEngine, EngineConfig, TaskSnapshot, TaskView};
 pub use events::{DownloadEvent, Progress, TaskState};
 pub use spec::{Priority, TaskId, TaskSpec};

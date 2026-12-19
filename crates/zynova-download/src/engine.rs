@@ -59,6 +59,19 @@ pub struct TaskView {
     pub speed_bps: f64,
 }
 
+/// 受限任务快照（见 [`DownloadEngine::snapshot`]）。
+#[derive(Debug, Clone)]
+pub struct TaskSnapshot {
+    /// 前若干条任务行。
+    pub tasks: Vec<TaskView>,
+    /// 任务总数（队列 + 运行 + 暂停）。
+    pub total: usize,
+    /// 运行中任务数。
+    pub running: usize,
+    /// 运行中任务的最大速度（字节/秒）。
+    pub max_speed_bps: f64,
+}
+
 struct QueueEntry {
     spec: TaskSpec,
     seq: u64,
@@ -329,6 +342,67 @@ impl DownloadEngine {
             });
         }
         out
+    }
+
+    /// 受限任务快照（UI 刷新用）：只构造前 `limit` 个任务行 + 总数 / 运行统计。
+    ///
+    /// 安装版本时可能一下排队上千个任务；UI 每 300ms 刷新一次，若每次都克隆
+    /// 全部任务名、构建全部行，开销与排队数成正比。这里只保留前 `limit` 行。
+    pub fn snapshot(&self, limit: usize) -> TaskSnapshot {
+        let inner = self.inner.lock();
+        let total = inner.queue.len() + inner.running.len() + inner.paused.len();
+        let mut running = 0usize;
+        let mut max_speed = 0.0f64;
+        for t in inner.running.values() {
+            running += 1;
+            let p = t.progress.lock();
+            if p.speed_bps > max_speed {
+                max_speed = p.speed_bps;
+            }
+        }
+        let mut tasks = Vec::with_capacity(limit.min(total));
+        // 顺序：运行中 → 暂停 → 排队（让用户先看到正在动的任务）
+        for t in inner.running.values().take(limit) {
+            let p = t.progress.lock().clone();
+            tasks.push(TaskView {
+                id: t.spec.id,
+                name: t.spec.name.clone(),
+                state: TaskState::Running,
+                downloaded: p.downloaded,
+                total: p.total,
+                speed_bps: p.speed_bps,
+            });
+        }
+        if tasks.len() < limit {
+            for p in inner.paused.values().take(limit - tasks.len()) {
+                tasks.push(TaskView {
+                    id: p.spec.id,
+                    name: p.spec.name.clone(),
+                    state: TaskState::Paused,
+                    downloaded: p.progress.downloaded,
+                    total: p.progress.total,
+                    speed_bps: 0.0,
+                });
+            }
+        }
+        if tasks.len() < limit {
+            for e in inner.queue.iter().take(limit - tasks.len()) {
+                tasks.push(TaskView {
+                    id: e.spec.id,
+                    name: e.spec.name.clone(),
+                    state: TaskState::Queued,
+                    downloaded: 0,
+                    total: e.spec.expected_size,
+                    speed_bps: 0.0,
+                });
+            }
+        }
+        TaskSnapshot {
+            tasks,
+            total,
+            running,
+            max_speed_bps: max_speed,
+        }
     }
 
     /// 下载历史（持久化）。
