@@ -1,0 +1,30 @@
+[package]
+name = "zynova-download"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ZyNova Rust 下载引擎：队列、并发、分段断点续传、哈希校验、重试与事件通知"
+
+[dependencies]
+zynova-core = { workspace = true }
+zynova-network = { workspace = true }
+zynova-storage = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+parking_lot = { workspace = true }
+sha1 = { workspace = true }
+hex = { workspace = true }
+fs2 = { workspace = true }
+uuid = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+sha1 = { workspace = true }
+hex = { workspace = true }
+
+[lints]
+workspace = true
