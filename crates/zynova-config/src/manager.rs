@@ -125,12 +125,11 @@ fn backup_path(path: &Path) -> PathBuf {
 impl ConfigManager {
     fn save_with_backup(path: &Path, cfg: &AppConfig) -> Result<(), ConfigError> {
         let text = toml::to_string_pretty(cfg).map_err(|e| ConfigError::Parse(e.to_string()))?;
-        if path.exists() {
-            if let Err(e) = std::fs::copy(path, backup_path(path)) {
-                warn!("写入配置备份失败: {e}");
-            }
-        }
         atomic_write(path, text.as_bytes(), None)?;
+        // 备份保持“最近一次成功写入”的内容：主文件被外部改坏时可自动恢复。
+        if let Err(e) = atomic_write(&backup_path(path), text.as_bytes(), None) {
+            warn!("更新配置备份失败: {e}");
+        }
         Ok(())
     }
 

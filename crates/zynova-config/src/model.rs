@@ -48,6 +48,7 @@ impl Default for AppConfig {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct GeneralSettings {
     pub language: String,
     pub log_level: String,
@@ -66,6 +67,7 @@ impl Default for GeneralSettings {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AppearanceSettings {
     /// "dark"（默认，深色优先）/ "light"。
     pub theme: String,
@@ -89,6 +91,7 @@ impl Default for AppearanceSettings {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct DownloadSettings {
     /// 同时进行的下载任务数。
     pub concurrent_tasks: usize,
@@ -115,6 +118,7 @@ impl Default for DownloadSettings {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct NetworkSettings {
     pub user_agent: String,
     /// 国内网络优化：Minecraft 官方资源走 BMCLAPI 镜像。
@@ -134,6 +138,7 @@ impl Default for NetworkSettings {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct JavaSettings {
     /// 自动下载缺失的 JRE（桌面端）。
     pub auto_download_jre: bool,
@@ -157,6 +162,7 @@ impl Default for JavaSettings {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct GameSettings {
     /// 默认渲染器："auto" / "mobileglues" / "zink" / "gl4es"。
     pub default_renderer: String,
@@ -177,6 +183,7 @@ impl Default for GameSettings {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct AiSettings {
     pub enabled: bool,
     /// OpenAI 兼容接口地址（供应商无关，默认 DeepSeek）。
@@ -213,8 +220,13 @@ pub fn migrate_value(value: &mut toml::Value) -> Result<(), ConfigError> {
             .get("schema_version")
             .and_then(toml::Value::as_integer)
             .unwrap_or(1) as u32;
-        if v >= CURRENT_SCHEMA_VERSION {
+        if v == CURRENT_SCHEMA_VERSION {
             return Ok(());
+        }
+        if v > CURRENT_SCHEMA_VERSION {
+            return Err(ConfigError::Invalid(format!(
+                "未知配置版本 {v}（高于当前支持的 {CURRENT_SCHEMA_VERSION}）"
+            )));
         }
         steps += 1;
         if steps > 32 {
