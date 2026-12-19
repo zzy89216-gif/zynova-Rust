@@ -33,6 +33,9 @@ pub enum CoreError {
     #[error("路径不安全（已拒绝）: {0}")]
     UnsafePath(String),
 
+    #[error("平台接口错误: {0}")]
+    Platform(String),
+
     #[error("任务已取消")]
     Canceled,
 }
@@ -66,6 +69,11 @@ impl CoreError {
     /// 便捷构造：存储类错误。
     pub fn storage(msg: impl Into<String>) -> Self {
         CoreError::Storage(msg.into())
+    }
+
+    /// 便捷构造：平台（Android 桥接等）错误。
+    pub fn platform(msg: impl Into<String>) -> Self {
+        CoreError::Platform(msg.into())
     }
 }
 

@@ -8,6 +8,7 @@ members = [
     "crates/zynova-download",
     "crates/zynova-update",
     "crates/zynova-ui",
+    "crates/zynova-platform",
 ]
 
 [workspace.package]

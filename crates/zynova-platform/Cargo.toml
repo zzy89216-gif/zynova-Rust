@@ -1,0 +1,18 @@
+[package]
+name = "zynova-platform"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ZyNova Rust 平台桥接：Android JNI（路径/SAF/通知/打开链接）与桌面实现"
+
+[dependencies]
+zynova-core = { workspace = true }
+tracing = { workspace = true }
+parking_lot = { workspace = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+
+[lints]
+workspace = true
