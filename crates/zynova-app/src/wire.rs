@@ -1041,7 +1041,7 @@ pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
         let ui_weak = ui_weak.clone();
         ui.on_account_switch(move |name| {
             let rows = ctx.accounts.list_accounts().unwrap_or_default();
-            match rows.iter().find(|a| a.username == name) {
+            match rows.iter().find(|a| a.username == name.as_str()) {
                 Some(row) => match ctx.accounts.set_current(&row.id) {
                     Ok(()) => {
                         toast(&format!("已切换到 {}", row.username));

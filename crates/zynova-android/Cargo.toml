@@ -1,9 +1,9 @@
 [package]
 name = "zynova-android"
-version.workspace = true
-edition.workspace = true
-license.workspace = true
-repository.workspace = true
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0"
+repository = "https://github.com/zzy89216-gif/zynova-Rust"
 description = "ZyNova Rust Android 入口（cdylib）：Slint 安卓后端 + 平台桥注册"
 
 # 独立工作区：Android 打包由 android-build.yml 单独构建，避免影响主 CI。
