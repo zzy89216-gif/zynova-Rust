@@ -16,7 +16,9 @@ import android.provider.Settings
 import android.util.Log
 import android.widget.Toast
 import androidx.annotation.Keep
+import com.movtery.zalithlauncher.components.Components
 import com.movtery.zalithlauncher.components.InstallableItem
+import com.movtery.zalithlauncher.components.UnpackComponentsTask
 import com.movtery.zalithlauncher.components.jre.Jre
 import com.movtery.zalithlauncher.components.jre.UnpackJnaTask
 import com.movtery.zalithlauncher.components.jre.UnpackJreTask
@@ -134,8 +136,21 @@ object ZynovaBridge {
         }
     }
 
-    /** 解包内置 JRE 与 JNA（与上游启动页走同一套任务）；单个运行时失败不影响其它。 */
+    /**
+     * 解包内置组件（LWJGL / authlib-injector 等）、JRE 与 JNA——与上游启动页相同的任务集；
+     * 单个失败不影响其它。
+     */
     private suspend fun ensureRuntimes(app: Context) {
+        for (component in Components.entries) {
+            try {
+                val task = UnpackComponentsTask(app, component)
+                if (!task.isCheckFailed() && task.checkState() != InstallableItem.State.FINISHED) {
+                    task.run()
+                }
+            } catch (e: Throwable) {
+                Log.w("ZynovaBridge", "解包组件 ${component.component} 失败", e)
+            }
+        }
         for (jre in Jre.entries) {
             try {
                 val task = UnpackJreTask(app, jre)
