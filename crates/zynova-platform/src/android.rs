@@ -301,9 +301,24 @@ impl Platform for AndroidPlatform {
     }
 
     fn public_games_dir(&self) -> Option<PathBuf> {
-        // /storage/emulated/0/ZyNova/.Minecraft（与上游 ZyNova 启动器共享实例）
-        let base = self
-            .with_env(|env| {
+        // 有「所有文件访问」权限：/storage/emulated/0/ZyNova/.Minecraft（与上游共享）
+        // 没有权限：退回应用私有目录 <external>/files/.Minecraft（仍可安装/启动）
+        let info = self.with_env(|env| {
+            let sdk = env
+                .get_static_field("android/os/Build$VERSION", "SDK_INT", "I")?
+                .i()?;
+            let granted = if sdk < 30 {
+                true
+            } else {
+                env.call_static_method(
+                    "android/os/Environment",
+                    "isExternalStorageManager",
+                    "()Z",
+                    &[],
+                )?
+                .z()?
+            };
+            if granted {
                 let dir = env
                     .call_static_method(
                         "android/os/Environment",
@@ -316,13 +331,43 @@ impl Platform for AndroidPlatform {
                     .call_method(&dir, "getAbsolutePath", "()Ljava/lang/String;", &[])?
                     .l()?;
                 let jstr: JString = path.into();
-                Ok(env.get_string(&jstr)?.to_string_lossy().into_owned())
-            })
-            .ok()?;
+                Ok(Some((
+                    env.get_string(&jstr)?.to_string_lossy().into_owned(),
+                    "ZyNova/.Minecraft",
+                )))
+            } else {
+                let dir = env
+                    .call_method(
+                        self.activity(),
+                        "getExternalFilesDir",
+                        "(Ljava/lang/String;)Ljava/io/File;",
+                        &[JValue::Object(&JObject::null())],
+                    )?
+                    .l()?;
+                if dir.is_null() {
+                    return Ok(None);
+                }
+                let path = env
+                    .call_method(&dir, "getAbsolutePath", "()Ljava/lang/String;", &[])?
+                    .l()?;
+                let jstr: JString = path.into();
+                Ok(Some((
+                    env.get_string(&jstr)?.to_string_lossy().into_owned(),
+                    ".Minecraft",
+                )))
+            }
+        });
+        let Some(Some((base, rel))) = info.ok() else {
+            return None;
+        };
         if base.is_empty() {
             return None;
         }
-        Some(PathBuf::from(base).join("ZyNova").join(".Minecraft"))
+        let mut p = PathBuf::from(base);
+        for part in rel.split('/') {
+            p.push(part);
+        }
+        Some(p)
     }
 
     fn ensure_external_storage(&self) -> CoreResult<()> {
