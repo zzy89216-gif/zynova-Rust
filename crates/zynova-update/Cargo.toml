@@ -1,0 +1,20 @@
+[package]
+name = "zynova-update"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ZyNova Rust 更新链：GitHub Release 检查、版本比较、APK 下载接入"
+
+[dependencies]
+zynova-core = { workspace = true }
+zynova-network = { workspace = true }
+zynova-download = { workspace = true }
+zynova-storage = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+
+[lints]
+workspace = true
