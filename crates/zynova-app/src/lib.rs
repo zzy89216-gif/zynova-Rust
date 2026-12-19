@@ -45,8 +45,21 @@ fn init_tracing() {
     let _ = tracing_subscriber::fmt().with_env_filter(filter).try_init();
 }
 
+/// 初始化全局路径：已初始化则复用；否则按平台默认（桌面系统目录 / Android 应用目录）。
+/// Android 入口会在平台桥注册后先调用本函数注入应用私有目录。
+pub fn init_paths(base: Option<std::path::PathBuf>) -> CoreResult<&'static Paths> {
+    if let Some(p) = Paths::global() {
+        return Ok(p);
+    }
+    let base = match base {
+        Some(b) => Some(b),
+        None => zynova_platform::current().app_base_dir().ok(),
+    };
+    Paths::init(base)
+}
+
 fn init_services() -> CoreResult<AppContext> {
-    let paths = Paths::init(None)?;
+    let paths = init_paths(None)?;
     paths.ensure_layout()?;
 
     let config = Arc::new(ConfigManager::load_or_create(

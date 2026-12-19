@@ -1,0 +1,43 @@
+[package]
+name = "zynova-android"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ZyNova Rust Android 入口（cdylib）：Slint 安卓后端 + 平台桥注册"
+
+# 独立工作区：Android 打包由 android-build.yml 单独构建，避免影响主 CI。
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+zynova-app = { path = "../zynova-app" }
+zynova-platform = { path = "../zynova-platform" }
+
+[target.'cfg(target_os = "android")'.dependencies]
+slint = { version = "1.19", features = ["backend-android-activity-06"] }
+android-activity = { version = "0.6", features = ["native-activity"] }
+
+[lints.rust]
+unsafe_code = "allow"
+
+# ---- cargo-apk 打包配置（APK 身份按定版：包名 com.zzy89216.zynovarust）----
+[package.metadata.android]
+package = "com.zzy89216.zynovarust"
+apk_name = "zynova-rust"
+build_targets = ["aarch64-linux-android"]
+
+[package.metadata.android.sdk]
+min_sdk_version = 24
+target_sdk_version = 34
+
+[package.metadata.android.application]
+label = "ZyNova Rust"
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.INTERNET"
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.POST_NOTIFICATIONS"
