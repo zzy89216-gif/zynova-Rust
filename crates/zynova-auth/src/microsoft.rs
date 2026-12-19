@@ -1,104 +1,177 @@
-//! Microsoft 账号登录：OAuth 设备码流程 + Xbox Live / XSTS + Minecraft 服务。
+//! Microsoft 账号登录：OAuth 设备码流 → Xbox Live → XSTS → Minecraft 服务。
 //!
-//! 标准流程（[`MicrosoftAuth`] 的各方法按序对应）：
-//! 1. [`MicrosoftAuth::begin_device_code`]：向 `consumers` 租户申请设备码，
-//!    把 `user_code` 与 `verification_uri` 展示给用户；
-//! 2. [`MicrosoftAuth::wait_for_token`]：按服务端给出的间隔轮询令牌端点，
-//!    `authorization_pending` 时继续等待，`expired_token` /
-//!    `authorization_declined` 时给出明确错误；
-//! 3. [`MicrosoftAuth::xbl_authenticate`]：用 `d=<access_token>` 走 Xbox Live
-//!    用户认证，得到用户令牌与 UHS；
-//! 4. [`MicrosoftAuth::xsts_authorize`]：用 `t=<xbl_token>` 走 XSTS 授权
-//!    （RelyingParty 为 Minecraft 服务），失败时按 `XErr` 错误码映射为人话；
-//! 5. [`MicrosoftAuth::login_with_xbox`]：用 `XBL3.0 x=<uhs>;<xsts_token>`
-//!    换取 Minecraft 游戏令牌；
-//! 6. [`MicrosoftAuth::fetch_profile`]：读取玩家档案，404 表示未购买 Minecraft。
+//! 登录链路（各步骤均可单独调用）：
+//! 1. [`MicrosoftAuth::fetch_device_code`]：获取设备码与验证网址，展示给用户；
+//! 2. [`MicrosoftAuth::poll_token`] / [`MicrosoftAuth::login_full`]：轮询令牌接口直到用户完成授权；
+//! 3. [`MicrosoftAuth::xbl_authenticate`]：用微软访问令牌换取 Xbox Live 令牌（XBL）；
+//! 4. [`MicrosoftAuth::xsts_authorize`]：用 XBL 令牌换取 XSTS 令牌（XErr → 中文错误）；
+//! 5. [`MicrosoftAuth::minecraft_login`]：用 `XBL3.0 x=<uhs>;<xsts>` 换取 Minecraft 访问令牌；
+//! 6. [`MicrosoftAuth::fetch_profile`]：拉取玩家档案（未购买 Minecraft 时 404 → 明确错误）。
 //!
-//! 安全约束：所有令牌只存在于返回值与凭据仓（SecretsStore）里，
-//! 日志与错误信息一律不携带令牌或设备码。
+//! 令牌续期：[`MicrosoftAuth::refresh_oauth_token`]（refresh_token 换新令牌）+
+//! [`MicrosoftAuth::refresh_full`]（完整续期链路）。
+//!
+//! 安全约束：所有令牌只经返回值与脱敏 `Debug` 暴露；任何请求失败信息
+//! 只含状态码与服务器给定的用户可读消息，绝不包含令牌。
 
 use std::time::{Duration, Instant};
 
+use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
-use zynova_core::{now_millis, CoreError, CoreResult};
+use zynova_config::SecretsStore;
+use zynova_core::util::now_millis;
+use zynova_core::{CoreError, CoreResult};
+use zynova_storage::AccountRow;
 
-use crate::error_codes::{describe, describe_oauth_error};
+use crate::error_codes;
+use crate::impl_redacted_debug;
+use crate::manager::{ms_access_key, ms_refresh_key, AccountExtra, TokenRefresh, KIND_MICROSOFT};
 
-const DEVICE_CODE_URL: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode";
-const TOKEN_URL: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
-const XBL_URL: &str = "https://user.auth.xboxlive.com/user/authenticate";
-const XSTS_URL: &str = "https://xsts.auth.xboxlive.com/authorize";
-const MC_LOGIN_URL: &str = "https://api.minecraftservices.com/authentication/login_with_xbox";
-const MC_PROFILE_URL: &str = "https://api.minecraftservices.com/minecraft/profile";
-const OAUTH_SCOPE: &str = "XboxLive.signin offline_access";
-const DEVICE_CODE_GRANT_TYPE: &str = "urn:ietf:params:oauth:grant-type:device_code";
-const REFRESH_GRANT_TYPE: &str = "refresh_token";
+/// OAuth 设备码获取端点。
+pub const DEVICE_CODE_URL: &str =
+    "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode";
+/// OAuth 令牌端点（设备码轮询与刷新共用）。
+pub const TOKEN_URL: &str = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token";
+/// Xbox Live 用户认证端点。
+pub const XBL_AUTH_URL: &str = "https://user.auth.xboxlive.com/user/authenticate";
+/// XSTS 授权端点。
+pub const XSTS_AUTH_URL: &str = "https://xsts.auth.xboxlive.com/xsts/authorize";
+/// Minecraft 服务登录端点。
+pub const MC_LOGIN_URL: &str = "https://api.minecraftservices.com/authentication/login_with_xbox";
+/// Minecraft 玩家档案端点。
+pub const MC_PROFILE_URL: &str = "https://api.minecraftservices.com/minecraft/profile";
+/// OAuth 请求的 scope：Xbox Live 登录 + 离线刷新令牌。
+pub const OAUTH_SCOPE: &str = "XboxLive.signin offline_access";
+/// 设备码流的 OAuth grant type。
+const GRANT_DEVICE_CODE: &str = "urn:ietf:params:oauth:grant-type:device_code";
+/// 令牌接口的租户参数（个人微软账号）。
+const TOKEN_TENANT: &str = "consumers";
+/// XBL 认证的 RelyingParty。
 const XBL_RELYING_PARTY: &str = "http://auth.xboxlive.com";
+/// XSTS 授权的 RelyingParty（Minecraft 服务）。
 const XSTS_RELYING_PARTY: &str = "rp://api.minecraftservices.com/";
+/// XSTS SandboxId。
+const XSTS_SANDBOX_ID: &str = "RETAIL";
+/// 轮询期间允许的最大连续网络失败次数（超过则认为网络不可用，提前放弃）。
+const MAX_POLL_FAILURES: u32 = 5;
+/// 令牌刷新提前量：过期前 5 分钟即视为需要刷新。
+pub const REFRESH_MARGIN_MILLIS: i64 = 5 * 60 * 1000;
 
-/// 把 `reqwest` 的传输层错误转成 [`CoreError::Network`]。
-///
-/// 请求 URL 不携带任何令牌，错误文本可以安全展示。
-pub(crate) fn net_err(e: reqwest::Error) -> CoreError {
-    CoreError::network(format!("网络请求失败: {e}"))
-}
+// ---------- 数据模型 ----------
 
-/// 设备码申请结果。`user_code` 与 `verification_uri` 需要展示给用户；
-/// `device_code` 属于敏感凭据，不要打印。
+/// 设备码响应：包含用户需要在浏览器中输入的代码与验证网址。
 #[derive(Clone, Deserialize)]
 pub struct DeviceCodeResponse {
-    /// 设备码（敏感，仅用于轮询令牌端点）。
+    /// 设备码（敏感：配合它可轮询出令牌，`Debug` 输出已脱敏）。
+    #[serde(rename = "device_code")]
     pub device_code: String,
-    /// 展示给用户、让其输入到浏览器的短代码。
+    /// 用户码：展示给用户，在验证页面输入。
+    #[serde(rename = "user_code")]
     pub user_code: String,
-    /// 用户需要打开的验证页面。
+    /// 验证网址：引导用户打开。
+    #[serde(rename = "verification_uri")]
     pub verification_uri: String,
     /// 设备码有效期（秒）。
     #[serde(default)]
-    pub expires_in: i64,
+    pub expires_in: u64,
     /// 建议的轮询间隔（秒）。
     #[serde(default)]
-    pub interval: i64,
-    /// 服务端附带的提示文案（可展示，可缺省）。
+    pub interval: u64,
+    /// 服务端附带的提示消息（可直接展示给用户）。
+    #[serde(default)]
     pub message: Option<String>,
 }
 
-impl DeviceCodeResponse {
-    /// 给用户看的一句提示（只含验证地址与用户码，不含 device_code）。
-    pub fn user_hint(&self) -> String {
-        format!(
-            "请打开 {} 并输入代码 {} 完成登录",
-            self.verification_uri, self.user_code
-        )
-    }
-}
+impl_redacted_debug!(DeviceCodeResponse {
+    show: [user_code, verification_uri, expires_in, interval, message],
+    hide: [device_code],
+});
 
-/// OAuth 令牌响应（设备码轮询与刷新令牌共用）。
+/// OAuth 令牌响应（设备码流 / 刷新流共用）。
 #[derive(Clone, Deserialize)]
 pub struct TokenResponse {
-    /// Microsoft OAuth 访问令牌（敏感）。
+    /// 微软 OAuth 访问令牌（用于 Xbox Live 认证；敏感）。
+    #[serde(rename = "access_token")]
     pub access_token: String,
-    /// 刷新令牌（敏感）；仅首次授权或服务端轮换时返回。
-    pub refresh_token: Option<String>,
-    /// access_token 有效期（秒）。
+    /// 刷新令牌（用于续期；敏感）。刷新响应可能不携带，缺省为空串。
     #[serde(default)]
-    pub expires_in: i64,
+    pub refresh_token: String,
+    /// 访问令牌有效期（秒）。
+    #[serde(default)]
+    pub expires_in: u64,
 }
 
-/// Minecraft 服务登录响应（敏感）。
+impl_redacted_debug!(TokenResponse {
+    show: [expires_in],
+    hide: [access_token, refresh_token],
+});
+
+/// Xbox Live / XSTS 响应中的 `DisplayClaims`。
+#[derive(Clone, Debug, Deserialize)]
+pub struct DisplayClaims {
+    /// `xui` 声明数组（取第一个的 uhs）。
+    #[serde(rename = "xui", default)]
+    pub xui: Vec<XuiClaim>,
+}
+
+/// `xui` 声明：包含用户哈希（uhs）。
+#[derive(Clone, Debug, Deserialize)]
+pub struct XuiClaim {
+    /// 用户哈希（User Hash）。
+    #[serde(default)]
+    pub uhs: String,
+}
+
+/// Xbox Live / XSTS 原始响应模型。
 #[derive(Clone, Deserialize)]
-pub struct McAuthResponse {
-    /// Minecraft 游戏访问令牌（用于启动与读档案）。
+pub struct XboxTokenResponse {
+    /// 服务令牌（敏感）。
+    #[serde(rename = "Token")]
+    pub token: String,
+    /// 显示声明（含 uhs）。
+    #[serde(rename = "DisplayClaims", default)]
+    pub display_claims: Option<DisplayClaims>,
+}
+
+impl_redacted_debug!(XboxTokenResponse {
+    show: [display_claims],
+    hide: [token],
+});
+
+/// XBL / XSTS 认证结果（两者响应结构一致）。
+#[derive(Clone)]
+pub struct XboxAuth {
+    /// 服务令牌（敏感）。
+    pub token: String,
+    /// 用户哈希（uhs），与 XSTS 令牌一起构成 `XBL3.0` 身份令牌。
+    pub uhs: String,
+}
+
+impl_redacted_debug!(XboxAuth {
+    show: [uhs],
+    hide: [token],
+});
+
+/// Minecraft 服务访问令牌。
+#[derive(Clone, Deserialize)]
+pub struct McToken {
+    /// Minecraft 访问令牌（启动游戏用；敏感）。
+    #[serde(rename = "access_token")]
     pub access_token: String,
     /// 有效期（秒）。
-    #[serde(default)]
-    pub expires_in: i64,
+    #[serde(rename = "expires_in", default)]
+    pub expires_in: u64,
 }
 
-/// Minecraft 玩家档案（公开信息，可展示）。
-#[derive(Debug, Clone, Deserialize)]
+impl_redacted_debug!(McToken {
+    show: [expires_in],
+    hide: [access_token],
+});
+
+/// Minecraft 玩家档案。
+#[derive(Clone, Debug, Deserialize)]
 pub struct McProfile {
-    /// 玩家 UUID（无连字符的字符串形式）。
+    /// 档案 UUID（API 返回无连字符形式）。
     pub id: String,
     /// 玩家名。
     pub name: String,
@@ -110,509 +183,622 @@ pub struct McProfile {
     pub capes: Vec<McCape>,
 }
 
-/// 皮肤条目。
-#[derive(Debug, Clone, Deserialize)]
+impl McProfile {
+    /// 当前正在使用的皮肤（`state == "ACTIVE"`）。
+    pub fn active_skin(&self) -> Option<&McSkin> {
+        self.skins.iter().find(|skin| skin.state == "ACTIVE")
+    }
+
+    /// 当前正在使用的披风（`state == "ACTIVE"`）。
+    pub fn active_cape(&self) -> Option<&McCape> {
+        self.capes.iter().find(|cape| cape.state == "ACTIVE")
+    }
+}
+
+/// 玩家皮肤条目。
+#[derive(Clone, Debug, Deserialize)]
 pub struct McSkin {
     /// 皮肤 ID。
     #[serde(default)]
     pub id: String,
-    /// ACTIVE / INACTIVE。
+    /// 状态（`ACTIVE` / 其他）。
     #[serde(default)]
     pub state: String,
-    /// 皮肤贴图 URL。
-    #[serde(default)]
+    /// 皮肤贴图地址。
     pub url: String,
-    /// classic（宽臂）/ slim（细臂）。
+    /// 皮肤模型（`CLASSIC` / `SLIM`）。
     #[serde(default)]
-    pub variant: String,
+    pub variant: Option<String>,
 }
 
-/// 披风条目。
-#[derive(Debug, Clone, Deserialize)]
+/// 玩家披风条目。
+#[derive(Clone, Debug, Deserialize)]
 pub struct McCape {
     /// 披风 ID。
     #[serde(default)]
     pub id: String,
-    /// ACTIVE / INACTIVE。
+    /// 状态（`ACTIVE` / 其他）。
     #[serde(default)]
     pub state: String,
-    /// 披风贴图 URL。
-    #[serde(default)]
+    /// 披风贴图地址。
     pub url: String,
     /// 披风别名。
     #[serde(default)]
-    pub alias: String,
+    pub alias: Option<String>,
 }
 
-/// Xbox Live 用户令牌 + 用户哈希（UHS）。
+/// 一次完整微软登录 / 续期的产出：Minecraft 档案 + 各级令牌。
 #[derive(Clone)]
-pub struct XblUserToken {
-    /// Xbox Live 用户令牌（敏感）。
-    pub token: String,
-    /// 用户哈希（User Hash），与 XSTS 令牌配套使用。
-    pub uhs: String,
-}
-
-/// XSTS 会话令牌 + 用户哈希（UHS）。
-#[derive(Clone)]
-pub struct XstsToken {
-    /// XSTS 令牌（敏感），用于换取 Minecraft 令牌。
-    pub token: String,
-    /// 用户哈希（User Hash）。
-    pub uhs: String,
-}
-
-/// 一次完整登录得到的结果：Minecraft 令牌 + 玩家档案。
-#[derive(Clone)]
-pub struct MicrosoftSession {
-    /// Minecraft 游戏访问令牌（敏感）。
-    pub access_token: String,
-    /// Microsoft OAuth 刷新令牌（敏感），用于续期。
-    pub refresh_token: Option<String>,
-    /// Minecraft 令牌过期时间（Unix 毫秒）。
-    pub expires_at_millis: i64,
+pub struct MicrosoftLogin {
     /// 玩家档案。
     pub profile: McProfile,
+    /// Minecraft 访问令牌（敏感）。
+    pub mc_token: McToken,
+    /// 微软 OAuth 刷新令牌（敏感，用于下次续期）。
+    pub refresh_token: String,
+    /// Xbox 用户哈希（uhs / xuid）。
+    pub uhs: String,
 }
 
-/// Xbox Live / XSTS 请求体（两者结构相同）。
+impl_redacted_debug!(MicrosoftLogin {
+    show: [profile, mc_token, uhs],
+    hide: [refresh_token],
+});
+
+/// 设备码令牌轮询的单次结果。
+#[derive(Debug)]
+pub enum TokenPoll {
+    /// 用户尚未完成授权，继续等待。
+    Pending,
+    /// 服务端要求放慢轮询。
+    SlowDown,
+    /// 登录成功。
+    Success(TokenResponse),
+    /// 确定性失败（设备码过期、用户拒绝、client_id 错误等），应停止轮询。
+    Failed(CoreError),
+    /// 临时性错误（网络波动、5xx），可继续重试。
+    Retry(CoreError),
+}
+
+// ---------- 请求体模型（私有） ----------
+
 #[derive(Serialize)]
-#[serde(rename_all = "PascalCase")]
-struct XblAuthRequest<'a> {
-    properties: XblAuthProperties<'a>,
+struct XblRequest<'a> {
+    #[serde(rename = "Properties")]
+    properties: XblProperties<'a>,
+    #[serde(rename = "RelyingParty")]
     relying_party: &'a str,
+    #[serde(rename = "TokenType")]
     token_type: &'a str,
 }
 
-/// [`XblAuthRequest`] 的 Properties 部分。
 #[derive(Serialize)]
-#[serde(rename_all = "PascalCase")]
-struct XblAuthProperties<'a> {
+struct XblProperties<'a> {
+    #[serde(rename = "AuthMethod")]
     auth_method: &'a str,
+    #[serde(rename = "SiteName")]
     site_name: &'a str,
-    rps_ticket: String,
+    #[serde(rename = "RpsTicket")]
+    rps_ticket: &'a str,
 }
 
-/// Xbox Live / XSTS 响应体。
-#[derive(Deserialize)]
-#[serde(rename_all = "PascalCase")]
-struct XblTokenResponse {
-    token: String,
-    display_claims: XblDisplayClaims,
+#[derive(Serialize)]
+struct XstsRequest<'a> {
+    #[serde(rename = "Properties")]
+    properties: XstsProperties<'a>,
+    #[serde(rename = "RelyingParty")]
+    relying_party: &'a str,
+    #[serde(rename = "TokenType")]
+    token_type: &'a str,
 }
 
-/// DisplayClaims 包装。
-#[derive(Deserialize)]
-struct XblDisplayClaims {
-    /// 用户声明列表（字段名固定为小写 `xui`）。
-    #[serde(rename = "xui")]
-    xui: Vec<XuiClaim>,
+#[derive(Serialize)]
+struct XstsProperties<'a> {
+    #[serde(rename = "SandboxId")]
+    sandbox_id: &'a str,
+    #[serde(rename = "UserTokens")]
+    user_tokens: [&'a str; 1],
 }
 
-/// 单个用户声明。
-#[derive(Deserialize)]
-struct XuiClaim {
-    uhs: String,
+#[derive(Serialize)]
+struct IdentityTokenRequest {
+    #[serde(rename = "identityToken")]
+    identity_token: String,
 }
 
-/// XSTS 拒绝时的响应体（含 XErr 错误码）。
-#[derive(Deserialize)]
-struct XstsErrorBody {
-    #[serde(rename = "XErr", default)]
-    xerr: Option<u64>,
+fn xbl_request<'a>(rps_ticket: &'a str) -> XblRequest<'a> {
+    XblRequest {
+        properties: XblProperties {
+            auth_method: "RPS",
+            site_name: "user.auth.xboxlive.com",
+            rps_ticket,
+        },
+        relying_party: XBL_RELYING_PARTY,
+        token_type: "JWT",
+    }
 }
 
-/// 令牌端点单次请求的结果。
-enum TokenOutcome {
-    /// 成功拿到令牌。
-    Done(TokenResponse),
-    /// OAuth 层错误（响应体 `error` 字段），如 authorization_pending。
-    OAuthError(String),
-    /// 传输层 / 解析层失败。
-    Failed(CoreError),
+fn xsts_request<'a>(xbl_token: &'a str) -> XstsRequest<'a> {
+    XstsRequest {
+        properties: XstsProperties {
+            sandbox_id: XSTS_SANDBOX_ID,
+            user_tokens: [xbl_token],
+        },
+        relying_party: XSTS_RELYING_PARTY,
+        token_type: "JWT",
+    }
 }
 
-/// Microsoft 登录流程。`client_id` 来自应用设置；所有网络请求走传入的
-/// [`reqwest::Client`]。
-pub struct MicrosoftAuth<'a> {
-    http: &'a reqwest::Client,
+// ---------- 认证客户端 ----------
+
+/// Microsoft 认证客户端。
+///
+/// `client_id` 由调用方传入（配置里用户自填或项目常量）；
+/// HTTP 客户端建议传全局共享的 [`reqwest::Client`]（可用
+/// [`crate::default_http_client`] 构建）。
+#[derive(Clone, Debug)]
+pub struct MicrosoftAuth {
+    http: reqwest::Client,
     client_id: String,
 }
 
-impl<'a> MicrosoftAuth<'a> {
-    /// 创建流程。`client_id` 为空时直接报错，提示先去设置里填写。
-    pub fn new(http: &'a reqwest::Client, client_id: impl Into<String>) -> CoreResult<Self> {
-        let client_id = client_id.into();
-        if client_id.trim().is_empty() {
-            return Err(CoreError::auth(
-                "请先在设置中填写 Microsoft OAuth Client ID",
-            ));
-        }
-        Ok(Self {
+impl MicrosoftAuth {
+    /// 创建认证客户端。
+    pub fn new(http: reqwest::Client, client_id: impl Into<String>) -> Self {
+        Self {
             http,
-            client_id: client_id.trim().to_string(),
-        })
+            client_id: client_id.into(),
+        }
     }
 
-    /// 第 1 步：申请设备码。
-    pub async fn begin_device_code(&self) -> CoreResult<DeviceCodeResponse> {
-        let body = form_urlencoded(&[
-            ("client_id", self.client_id.as_str()),
-            ("scope", OAUTH_SCOPE),
-        ]);
-        let resp = self
-            .http
-            .post(DEVICE_CODE_URL)
-            .header(
-                reqwest::header::CONTENT_TYPE,
-                "application/x-www-form-urlencoded",
+    /// 当前使用的 client_id。
+    pub fn client_id(&self) -> &str {
+        &self.client_id
+    }
+
+    /// 步骤 1：获取设备码。把 `user_code` 与 `verification_uri` 展示给用户。
+    pub async fn fetch_device_code(&self) -> CoreResult<DeviceCodeResponse> {
+        let (status, body) = self
+            .post_form(
+                DEVICE_CODE_URL,
+                &[
+                    ("client_id", self.client_id.as_str()),
+                    ("scope", OAUTH_SCOPE),
+                ],
             )
-            .body(body)
-            .send()
-            .await
-            .map_err(net_err)?;
-        let status = resp.status();
-        let text = resp.text().await.map_err(net_err)?;
-        if !status.is_success() {
-            return Err(CoreError::auth(format!(
-                "申请设备码失败（HTTP {status}）: {}",
-                oauth_error_text(&text)
-            )));
-        }
-        serde_json::from_str(&text).map_err(|_| CoreError::auth("设备码响应解析失败"))
+            .await?;
+        parse_device_code(status, &body)
     }
 
-    /// 第 2 步：轮询令牌端点，直到用户完成授权或设备码过期。
+    /// 步骤 2：轮询令牌接口，直到用户完成授权或设备码过期。
     ///
-    /// 轮询节奏以服务端返回的 `interval` 为准；`slow_down` 时自动再加 5 秒。
-    pub async fn wait_for_token(
-        &self,
-        device_code: &DeviceCodeResponse,
-    ) -> CoreResult<TokenResponse> {
-        let mut interval = Duration::from_secs(device_code.interval.clamp(1, 60) as u64);
-        let deadline =
-            Instant::now() + Duration::from_secs(device_code.expires_in.clamp(1, 86_400) as u64);
+    /// 处理 `authorization_pending` / `slow_down`；连续网络失败超过
+    /// 上限后提前放弃。
+    pub async fn poll_token(&self, device: &DeviceCodeResponse) -> CoreResult<TokenResponse> {
+        let mut interval = Duration::from_secs(device.interval.max(1));
+        let deadline = Instant::now() + Duration::from_secs(device.expires_in.max(1));
+        let mut consecutive_failures: u32 = 0;
         loop {
-            tokio::time::sleep(interval).await;
+            match self.request_token_poll(device).await {
+                TokenPoll::Success(token) => return Ok(token),
+                TokenPoll::Pending => consecutive_failures = 0,
+                TokenPoll::SlowDown => {
+                    consecutive_failures = 0;
+                    interval += Duration::from_secs(1);
+                }
+                TokenPoll::Failed(err) => return Err(err),
+                TokenPoll::Retry(err) => {
+                    consecutive_failures += 1;
+                    if consecutive_failures >= MAX_POLL_FAILURES {
+                        return Err(err);
+                    }
+                    tracing::warn!(
+                        "令牌轮询暂时失败，继续重试（{consecutive_failures}/{MAX_POLL_FAILURES}）"
+                    );
+                }
+            }
             if Instant::now() >= deadline {
-                return Err(CoreError::auth("设备码已过期，请重新发起登录"));
+                return Err(CoreError::auth(
+                    "等待授权超时：设备码已过期，请重新发起登录。",
+                ));
             }
-            let body = form_urlencoded(&[
-                ("grant_type", DEVICE_CODE_GRANT_TYPE),
-                ("client_id", self.client_id.as_str()),
-                ("device_code", device_code.device_code.as_str()),
-            ]);
-            match self.request_token(body).await {
-                TokenOutcome::Done(token) => {
-                    tracing::info!("Microsoft 设备码授权完成，已取得令牌");
-                    return Ok(token);
-                }
-                TokenOutcome::OAuthError(e) if e == "authorization_pending" => {}
-                TokenOutcome::OAuthError(e) if e == "slow_down" => {
-                    interval += Duration::from_secs(5);
-                }
-                TokenOutcome::OAuthError(e) => return Err(oauth_error_to_core(&e)),
-                TokenOutcome::Failed(e) => return Err(e),
-            }
+            tokio::time::sleep(interval).await;
         }
     }
 
-    /// 用 refresh_token 换取新令牌。服务端可能轮换刷新令牌：
-    /// 响应里带了新的就以新的为准，没带则沿用旧的。
-    pub async fn refresh_token(&self, refresh_token: &str) -> CoreResult<TokenResponse> {
-        if refresh_token.trim().is_empty() {
-            return Err(CoreError::auth("没有可用的刷新令牌，请重新登录"));
-        }
-        let body = form_urlencoded(&[
-            ("grant_type", REFRESH_GRANT_TYPE),
-            ("client_id", self.client_id.as_str()),
-            ("refresh_token", refresh_token),
-        ]);
-        match self.request_token(body).await {
-            TokenOutcome::Done(token) => Ok(token),
-            TokenOutcome::OAuthError(e) => Err(oauth_error_to_core(&e)),
-            TokenOutcome::Failed(e) => Err(e),
-        }
+    /// 令牌续期第一步：用刷新令牌换取新的 OAuth 令牌。
+    ///
+    /// 刷新被拒（`invalid_grant`）时返回「请重新登录」类错误。
+    pub async fn refresh_oauth_token(&self, refresh_token: &str) -> CoreResult<TokenResponse> {
+        let (status, body) = self
+            .post_form(
+                TOKEN_URL,
+                &[
+                    ("client_id", self.client_id.as_str()),
+                    ("grant_type", "refresh_token"),
+                    ("refresh_token", refresh_token),
+                    ("scope", OAUTH_SCOPE),
+                ],
+            )
+            .await?;
+        parse_refresh_response(status, &body, refresh_token)
     }
 
-    /// 第 3 步：Xbox Live 用户认证。`ms_access_token` 是 Microsoft OAuth 的
-    /// access_token（以 `d=<token>` 形式发送，不落日志）。
-    pub async fn xbl_authenticate(&self, ms_access_token: &str) -> CoreResult<XblUserToken> {
-        let request = XblAuthRequest {
-            properties: XblAuthProperties {
-                auth_method: "RPS",
-                site_name: "user.auth.xboxlive.com",
-                rps_ticket: format!("d={ms_access_token}"),
-            },
-            relying_party: XBL_RELYING_PARTY,
-            token_type: "JWT",
+    /// 步骤 3：XBL 用户认证。
+    ///
+    /// 参考 Minecraft Wiki：XBL 拒绝带 `d=` 前缀的 RpsTicket（HTTP 400）时，
+    /// 自动去掉前缀重试一次。
+    pub async fn xbl_authenticate(&self, ms_access_token: &str) -> CoreResult<XboxAuth> {
+        let first = self
+            .post_json(XBL_AUTH_URL, &xbl_request(&format!("d={ms_access_token}")))
+            .await?;
+        let result = if first.0 == 400 {
+            self.post_json(XBL_AUTH_URL, &xbl_request(ms_access_token))
+                .await?
+        } else {
+            first
         };
-        tracing::info!("正在请求 Xbox Live 用户令牌");
-        let resp = self
-            .http
-            .post(XBL_URL)
-            .json(&request)
-            .send()
-            .await
-            .map_err(net_err)?;
-        let status = resp.status();
-        let text = resp.text().await.map_err(net_err)?;
-        if !status.is_success() {
-            return Err(CoreError::auth(format!(
-                "Xbox Live 认证失败（HTTP {status}）"
-            )));
-        }
-        let parsed: XblTokenResponse = serde_json::from_str(&text)
-            .map_err(|_| CoreError::auth("Xbox Live 响应格式异常，无法取得用户令牌"))?;
-        let uhs = parsed
-            .display_claims
-            .xui
-            .first()
-            .map(|claim| claim.uhs.clone())
-            .ok_or_else(|| CoreError::auth("Xbox Live 响应缺少用户标识（UHS）"))?;
-        Ok(XblUserToken {
-            token: parsed.token,
-            uhs,
-        })
+        parse_xbl(result.0, &result.1)
     }
 
-    /// 第 4 步：XSTS 授权（RelyingParty 为 Minecraft 服务）。授权被拒绝时，
-    /// 按 `XErr`（优先响应体，其次 `X-Err` 响应头）映射成人话错误。
-    pub async fn xsts_authorize(&self, xbl_token: &str) -> CoreResult<XstsToken> {
-        let request = XblAuthRequest {
-            properties: XblAuthProperties {
-                auth_method: "RPS",
-                site_name: "user.auth.xboxlive.com",
-                rps_ticket: format!("t={xbl_token}"),
-            },
-            relying_party: XSTS_RELYING_PARTY,
-            token_type: "JWT",
+    /// 步骤 4：XSTS 授权。账号类问题（XErr）会转换为中文用户可读错误。
+    pub async fn xsts_authorize(&self, xbl_token: &str, xbl_uhs: &str) -> CoreResult<XboxAuth> {
+        let (status, body) = self
+            .post_json(XSTS_AUTH_URL, &xsts_request(xbl_token))
+            .await?;
+        parse_xsts(status, &body, xbl_uhs)
+    }
+
+    /// 步骤 5：Minecraft 服务登录，换取 Minecraft 访问令牌。
+    pub async fn minecraft_login(&self, uhs: &str, xsts_token: &str) -> CoreResult<McToken> {
+        let body = IdentityTokenRequest {
+            identity_token: format!("XBL3.0 x={uhs};{xsts_token}"),
         };
-        tracing::info!("正在请求 XSTS 会话令牌");
-        let resp = self
-            .http
-            .post(XSTS_URL)
-            .json(&request)
-            .send()
-            .await
-            .map_err(net_err)?;
-        let status = resp.status();
-        let xerr_header = resp
-            .headers()
-            .get("X-Err")
-            .and_then(|value| value.to_str().ok())
-            .and_then(|value| value.parse::<u64>().ok());
-        let text = resp.text().await.map_err(net_err)?;
-        if !status.is_success() {
-            let xerr = serde_json::from_str::<XstsErrorBody>(&text)
-                .ok()
-                .and_then(|body| body.xerr)
-                .or(xerr_header);
-            if let Some(code) = xerr {
-                if let Some(message) = describe(code) {
-                    return Err(CoreError::auth(message));
-                }
-                return Err(CoreError::auth(format!("Xbox 授权被拒绝（错误码 {code}）")));
-            }
-            return Err(CoreError::auth(format!("XSTS 授权失败（HTTP {status}）")));
-        }
-        let parsed: XblTokenResponse = serde_json::from_str(&text)
-            .map_err(|_| CoreError::auth("XSTS 响应格式异常，无法取得会话令牌"))?;
-        let uhs = parsed
-            .display_claims
-            .xui
-            .first()
-            .map(|claim| claim.uhs.clone())
-            .ok_or_else(|| CoreError::auth("XSTS 响应缺少用户标识（UHS）"))?;
-        Ok(XstsToken {
-            token: parsed.token,
-            uhs,
-        })
+        let (status, text) = self.post_json(MC_LOGIN_URL, &body).await?;
+        parse_mc_login(status, &text)
     }
 
-    /// 第 5 步：用 XSTS 令牌换取 Minecraft 游戏令牌。
-    pub async fn login_with_xbox(&self, xsts: &XstsToken) -> CoreResult<McAuthResponse> {
-        #[derive(Serialize)]
-        struct McLoginRequest {
-            #[serde(rename = "identityToken")]
-            identity_token: String,
-        }
-        let request = McLoginRequest {
-            identity_token: format!("XBL3.0 x={};{}", xsts.uhs, xsts.token),
-        };
-        let resp = self
-            .http
-            .post(MC_LOGIN_URL)
-            .json(&request)
-            .send()
-            .await
-            .map_err(net_err)?;
-        let status = resp.status();
-        let text = resp.text().await.map_err(net_err)?;
-        if !status.is_success() {
-            return Err(CoreError::auth(format!(
-                "Minecraft 登录失败（HTTP {status}）"
-            )));
-        }
-        let parsed: McAuthResponse = serde_json::from_str(&text)
-            .map_err(|_| CoreError::auth("Minecraft 登录响应格式异常"))?;
-        if parsed.access_token.is_empty() {
-            return Err(CoreError::auth("Minecraft 登录响应缺少访问令牌"));
-        }
-        Ok(parsed)
-    }
-
-    /// 第 6 步：读取 Minecraft 玩家档案。HTTP 404 表示该账号没有
-    /// Java 版档案（通常为未购买 Minecraft）。
+    /// 步骤 6：拉取 Minecraft 玩家档案。
+    ///
+    /// 该账号未购买 Minecraft 时服务端返回 404，此处转为明确错误。
     pub async fn fetch_profile(&self, mc_access_token: &str) -> CoreResult<McProfile> {
         let resp = self
             .http
             .get(MC_PROFILE_URL)
             .bearer_auth(mc_access_token)
             .send()
+            .await?;
+        let status = resp.status().as_u16();
+        let body = resp.text().await?;
+        parse_profile(status, &body)
+    }
+
+    /// 完整登录：设备码 → 轮询 → XBL → XSTS → Minecraft → 档案。
+    pub async fn login_full(&self, device: &DeviceCodeResponse) -> CoreResult<MicrosoftLogin> {
+        let token = self.poll_token(device).await?;
+        self.chain_from_ms_token(&token.access_token, &token.refresh_token)
             .await
-            .map_err(net_err)?;
-        let status = resp.status();
-        if status.as_u16() == 404 {
-            return Err(CoreError::auth(
-                "未购买 Minecraft：该账号没有 Minecraft Java 版档案",
-            ));
-        }
-        let text = resp.text().await.map_err(net_err)?;
-        if !status.is_success() {
-            return Err(CoreError::auth(format!(
-                "读取 Minecraft 档案失败（HTTP {status}）"
-            )));
-        }
-        serde_json::from_str(&text).map_err(|_| CoreError::auth("Minecraft 档案响应格式异常"))
     }
 
-    /// 一次完整登录：等待设备码授权 → XBL → XSTS → Minecraft 令牌 → 档案。
-    pub async fn login(&self, device_code: &DeviceCodeResponse) -> CoreResult<MicrosoftSession> {
-        let token = self.wait_for_token(device_code).await?;
-        self.exchange(&token).await
+    /// 完整续期：刷新令牌 → 新 OAuth 令牌 → XBL → XSTS → Minecraft → 档案。
+    ///
+    /// 刷新响应未携带新的 refresh_token 时沿用旧值。
+    pub async fn refresh_full(&self, refresh_token: &str) -> CoreResult<MicrosoftLogin> {
+        let token = self.refresh_oauth_token(refresh_token).await?;
+        self.chain_from_ms_token(&token.access_token, &token.refresh_token)
+            .await
     }
 
-    /// 用已取得的 OAuth 令牌走 XBL → XSTS → Minecraft → 档案
-    /// （首次登录与刷新令牌之后共用）。
-    pub async fn exchange(&self, token: &TokenResponse) -> CoreResult<MicrosoftSession> {
-        let xbl = self.xbl_authenticate(&token.access_token).await?;
-        let xsts = self.xsts_authorize(&xbl.token).await?;
-        let mc = self.login_with_xbox(&xsts).await?;
-        let profile = self.fetch_profile(&mc.access_token).await?;
-        Ok(MicrosoftSession {
-            expires_at_millis: now_millis() + mc.expires_in.saturating_mul(1000),
-            access_token: mc.access_token,
-            refresh_token: token.refresh_token.clone(),
+    async fn chain_from_ms_token(
+        &self,
+        ms_access_token: &str,
+        refresh_token: &str,
+    ) -> CoreResult<MicrosoftLogin> {
+        let xbl = self.xbl_authenticate(ms_access_token).await?;
+        let xsts = self.xsts_authorize(&xbl.token, &xbl.uhs).await?;
+        let mc_token = self.minecraft_login(&xsts.uhs, &xsts.token).await?;
+        let profile = self.fetch_profile(&mc_token.access_token).await?;
+        Ok(MicrosoftLogin {
             profile,
+            mc_token,
+            refresh_token: refresh_token.to_string(),
+            uhs: xsts.uhs,
         })
     }
 
-    /// 向令牌端点发起一次请求（设备码轮询与刷新共用）。
-    async fn request_token(&self, form_body: String) -> TokenOutcome {
-        let resp = match self
-            .http
-            .post(TOKEN_URL)
-            .header(
-                reqwest::header::CONTENT_TYPE,
-                "application/x-www-form-urlencoded",
+    async fn post_form(&self, url: &str, form: &[(&str, &str)]) -> CoreResult<(u16, String)> {
+        let resp = self.http.post(url).form(form).send().await?;
+        let status = resp.status().as_u16();
+        let body = resp.text().await?;
+        Ok((status, body))
+    }
+
+    async fn post_json<T: Serialize>(&self, url: &str, body: &T) -> CoreResult<(u16, String)> {
+        let resp = self.http.post(url).json(body).send().await?;
+        let status = resp.status().as_u16();
+        let text = resp.text().await?;
+        Ok((status, text))
+    }
+
+    async fn request_token_poll(&self, device: &DeviceCodeResponse) -> TokenPoll {
+        match self
+            .post_form(
+                TOKEN_URL,
+                &[
+                    ("grant_type", GRANT_DEVICE_CODE),
+                    ("device_code", device.device_code.as_str()),
+                    ("client_id", self.client_id.as_str()),
+                    ("tenant", TOKEN_TENANT),
+                ],
             )
-            .body(form_body)
-            .send()
             .await
         {
-            Ok(r) => r,
-            Err(e) => return TokenOutcome::Failed(net_err(e)),
-        };
-        let status = resp.status();
-        let text = match resp.text().await {
-            Ok(t) => t,
-            Err(e) => return TokenOutcome::Failed(net_err(e)),
-        };
-        #[derive(Deserialize)]
-        struct RawToken {
-            #[serde(default)]
-            access_token: String,
-            #[serde(default)]
-            refresh_token: Option<String>,
-            #[serde(default)]
-            expires_in: i64,
-            #[serde(default)]
-            error: String,
+            Ok((status, body)) => parse_token_poll(status, &body),
+            Err(err) => TokenPoll::Retry(err),
         }
-        let raw: RawToken = match serde_json::from_str(&text) {
-            Ok(r) => r,
-            Err(_) => {
-                return TokenOutcome::Failed(CoreError::auth(format!(
-                    "令牌响应解析失败（HTTP {status}）"
+    }
+}
+
+// ---------- 响应解析（纯函数，便于单元测试） ----------
+
+/// 解析设备码响应。
+pub fn parse_device_code(status: u16, body: &str) -> CoreResult<DeviceCodeResponse> {
+    if !(200..300).contains(&status) {
+        let code = serde_json::from_str::<serde_json::Value>(body)
+            .ok()
+            .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(str::to_string));
+        let detail = match code.as_deref() {
+            Some(c) => error_codes::microsoft_oauth_message(c).to_string(),
+            None => format!("HTTP {status}"),
+        };
+        return Err(CoreError::auth(format!("获取设备码失败（{detail}）")));
+    }
+    let model: DeviceCodeResponse = serde_json::from_str(body)
+        .map_err(|e| CoreError::auth(format!("设备码响应解析失败：{e}")))?;
+    if model.device_code.is_empty() || model.user_code.is_empty() {
+        return Err(CoreError::auth("设备码响应缺少 device_code 或 user_code"));
+    }
+    Ok(model)
+}
+
+/// 解析令牌接口的单次轮询结果。
+pub fn parse_token_poll(status: u16, body: &str) -> TokenPoll {
+    let value = match serde_json::from_str::<serde_json::Value>(body) {
+        Ok(v) => v,
+        Err(_) => {
+            // 响应体不是 JSON：5xx 视为临时错误，其余视为失败
+            return if (500..600).contains(&status) {
+                TokenPoll::Retry(CoreError::network(format!(
+                    "令牌接口服务端错误（HTTP {status}）"
+                )))
+            } else {
+                TokenPoll::Failed(CoreError::auth(format!(
+                    "令牌接口返回了无法解析的响应（HTTP {status}）"
+                )));
+            };
+        }
+    };
+    if let Some(error) = value.get("error").and_then(|v| v.as_str()) {
+        return match error {
+            "authorization_pending" => TokenPoll::Pending,
+            "slow_down" => TokenPoll::SlowDown,
+            other => {
+                TokenPoll::Failed(CoreError::auth(error_codes::microsoft_oauth_message(other)))
+            }
+        };
+    }
+    match serde_json::from_value::<TokenResponse>(value) {
+        Ok(token) if !token.access_token.is_empty() => TokenPoll::Success(token),
+        Ok(_) => TokenPoll::Failed(CoreError::auth("令牌接口响应缺少 access_token")),
+        Err(_) => {
+            if (500..600).contains(&status) {
+                TokenPoll::Retry(CoreError::network(format!(
+                    "令牌接口服务端错误（HTTP {status}）"
+                )))
+            } else if (400..500).contains(&status) {
+                TokenPoll::Failed(CoreError::auth(format!(
+                    "令牌接口拒绝了请求（HTTP {status}）"
+                )))
+            } else {
+                TokenPoll::Retry(CoreError::network(format!(
+                    "令牌接口响应异常（HTTP {status}）"
                 )))
             }
-        };
-        if !raw.error.is_empty() {
-            return TokenOutcome::OAuthError(raw.error);
         }
-        if raw.access_token.is_empty() {
-            return TokenOutcome::Failed(CoreError::auth("令牌响应缺少访问令牌"));
-        }
-        TokenOutcome::Done(TokenResponse {
-            access_token: raw.access_token,
-            refresh_token: raw.refresh_token,
-            expires_in: raw.expires_in,
-        })
     }
 }
 
-/// 把 OAuth `error` 字段转成用户可读错误。
-fn oauth_error_to_core(error: &str) -> CoreError {
-    match describe_oauth_error(error) {
-        Some(message) => CoreError::auth(message),
-        None => CoreError::auth(format!("Microsoft 授权失败（{error}），请重试")),
-    }
-}
-
-/// 从错误响应体提取人话错误（不回显原始报文）。
-fn oauth_error_text(text: &str) -> String {
-    #[derive(Deserialize)]
-    struct OAuthErrorBody {
-        #[serde(default)]
-        error: String,
-        #[serde(default)]
-        error_description: String,
-    }
-    match serde_json::from_str::<OAuthErrorBody>(text) {
-        Ok(parsed) => match describe_oauth_error(&parsed.error) {
-            Some(message) => message.to_string(),
-            None if !parsed.error_description.is_empty() => parsed.error_description,
-            None => parsed.error,
-        },
-        Err(_) => "服务返回了无法解析的错误".to_string(),
-    }
-}
-
-/// 手工做 `application/x-www-form-urlencoded` 编码
-/// （不依赖 reqwest 的 form 能力，规则与 RFC 3986 unreserved 一致）。
-fn form_urlencoded(pairs: &[(&str, &str)]) -> String {
-    let mut out = String::new();
-    for (index, (key, value)) in pairs.iter().enumerate() {
-        if index > 0 {
-            out.push('&');
+/// 解析刷新令牌响应；响应未携带新的 refresh_token 时沿用 `old_refresh_token`。
+pub fn parse_refresh_response(
+    status: u16,
+    body: &str,
+    old_refresh_token: &str,
+) -> CoreResult<TokenResponse> {
+    if (200..300).contains(&status) {
+        let mut token: TokenResponse = serde_json::from_str(body)
+            .map_err(|e| CoreError::auth(format!("刷新响应解析失败：{e}")))?;
+        if token.refresh_token.is_empty() {
+            token.refresh_token = old_refresh_token.to_string();
         }
-        push_encoded(&mut out, key);
-        out.push('=');
-        push_encoded(&mut out, value);
+        return Ok(token);
     }
-    out
+    let error_code = serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(str::to_string));
+    match error_code {
+        Some(code) => Err(CoreError::auth(error_codes::microsoft_oauth_message(&code))),
+        None => Err(CoreError::auth(format!(
+            "刷新微软令牌失败（HTTP {status}）{}",
+            error_codes::message_suffix(error_codes::extract_server_message(body).as_deref())
+        ))),
+    }
 }
 
-/// 把单个字符串按 form-urlencoded 规则追加到输出。
-fn push_encoded(out: &mut String, s: &str) {
-    for byte in s.as_bytes() {
-        match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
-                out.push(*byte as char)
-            }
-            _ => out.push_str(&format!("%{byte:02X}")),
+/// 解析 XBL 认证响应。
+pub fn parse_xbl(status: u16, body: &str) -> CoreResult<XboxAuth> {
+    if !(200..300).contains(&status) {
+        return Err(CoreError::auth(format!(
+            "Xbox Live 认证失败（HTTP {status}）{}",
+            error_codes::message_suffix(error_codes::extract_server_message(body).as_deref())
+        )));
+    }
+    let model: XboxTokenResponse = serde_json::from_str(body)
+        .map_err(|e| CoreError::auth(format!("Xbox Live 响应解析失败：{e}")))?;
+    let uhs = model
+        .display_claims
+        .and_then(|claims| claims.xui.into_iter().next())
+        .map(|claim| claim.uhs)
+        .filter(|uhs| !uhs.is_empty())
+        .ok_or_else(|| CoreError::auth("Xbox Live 响应缺少 uhs"))?;
+    if model.token.is_empty() {
+        return Err(CoreError::auth("Xbox Live 响应缺少 Token"));
+    }
+    Ok(XboxAuth {
+        token: model.token,
+        uhs,
+    })
+}
+
+/// 解析 XSTS 授权响应；`XErr` 错误码转换为中文说明。
+///
+/// XSTS 响应缺少 uhs 时回退到 `fallback_uhs`（即 XBL 阶段得到的 uhs）。
+pub fn parse_xsts(status: u16, body: &str, fallback_uhs: &str) -> CoreResult<XboxAuth> {
+    if (200..300).contains(&status) {
+        let model: XboxTokenResponse = serde_json::from_str(body)
+            .map_err(|e| CoreError::auth(format!("XSTS 响应解析失败：{e}")))?;
+        let uhs = model
+            .display_claims
+            .as_ref()
+            .and_then(|claims| claims.xui.first())
+            .map(|claim| claim.uhs.clone())
+            .filter(|uhs| !uhs.is_empty())
+            .unwrap_or_else(|| fallback_uhs.to_string());
+        if model.token.is_empty() {
+            return Err(CoreError::auth("XSTS 响应缺少 Token"));
         }
+        return Ok(XboxAuth {
+            token: model.token,
+            uhs,
+        });
+    }
+    let xerr = serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|v| v.get("XErr").cloned())
+        .and_then(xerr_as_i64);
+    match xerr {
+        Some(code) => Err(CoreError::auth(error_codes::xsts_message(code))),
+        None => Err(CoreError::auth(format!(
+            "XSTS 授权失败（HTTP {status}）{}",
+            error_codes::message_suffix(error_codes::extract_server_message(body).as_deref())
+        ))),
+    }
+}
+
+/// XErr 在响应里可能是数字或字符串。
+fn xerr_as_i64(value: serde_json::Value) -> Option<i64> {
+    match value {
+        serde_json::Value::Number(number) => number.as_i64(),
+        serde_json::Value::String(text) => text.trim().parse().ok(),
+        _ => None,
+    }
+}
+
+/// 解析 Minecraft 服务登录响应。
+pub fn parse_mc_login(status: u16, body: &str) -> CoreResult<McToken> {
+    if (200..300).contains(&status) {
+        return serde_json::from_str(body)
+            .map_err(|e| CoreError::auth(format!("Minecraft 登录响应解析失败：{e}")));
+    }
+    Err(CoreError::auth(mc_login_message(status, body)))
+}
+
+/// 依据状态码与响应体生成 Minecraft 登录失败的用户可读信息（不含令牌）。
+fn mc_login_message(status: u16, body: &str) -> String {
+    if status == 429 {
+        "Minecraft 登录过于频繁，请稍后再试。".to_string()
+    } else if status == 403
+        && body
+            .to_ascii_lowercase()
+            .contains("invalid app registration")
+    {
+        // 403 有两种含义：应用注册无效（client_id 未获 Mojang 认可）与 IP 被禁，
+        // 必须区分，避免误导用户去换网络
+        "启动器的应用注册未被 Minecraft 服务认可（Invalid app registration），与当前网络无关；请检查微软登录配置中的 client_id。".to_string()
+    } else if status == 403 {
+        "Minecraft 服务拒绝了登录请求（当前网络环境可能被限制）。".to_string()
+    } else {
+        format!(
+            "Minecraft 登录失败（HTTP {status}）{}",
+            error_codes::message_suffix(error_codes::extract_server_message(body).as_deref())
+        )
+    }
+}
+
+/// 解析 Minecraft 玩家档案响应；404 → 未购买 Minecraft 的明确错误。
+pub fn parse_profile(status: u16, body: &str) -> CoreResult<McProfile> {
+    match status {
+        200 => serde_json::from_str(body)
+            .map_err(|e| CoreError::auth(format!("Minecraft 档案解析失败：{e}"))),
+        404 => Err(CoreError::auth(
+            "未找到 Minecraft 档案：该微软账号可能尚未购买 Minecraft。",
+        )),
+        401 | 403 => Err(CoreError::auth(
+            "Minecraft 访问令牌无效或已过期，请重新登录。",
+        )),
+        other => Err(CoreError::auth(format!(
+            "获取 Minecraft 档案失败（HTTP {other}）{}",
+            error_codes::message_suffix(error_codes::extract_server_message(body).as_deref())
+        ))),
+    }
+}
+
+// ---------- 令牌刷新器 ----------
+
+/// 微软账号令牌刷新器：刷新令牌 → 完整 XBL/XSTS/Minecraft 链路 → 写回凭据仓。
+#[derive(Clone, Debug)]
+pub struct MicrosoftTokenRefresher {
+    auth: MicrosoftAuth,
+}
+
+impl MicrosoftTokenRefresher {
+    /// 创建刷新器（与 [`MicrosoftAuth`] 共用同一 client_id 配置）。
+    pub fn new(http: reqwest::Client, client_id: impl Into<String>) -> Self {
+        Self {
+            auth: MicrosoftAuth::new(http, client_id),
+        }
+    }
+}
+
+#[async_trait]
+impl TokenRefresh for MicrosoftTokenRefresher {
+    fn kind(&self) -> &'static str {
+        KIND_MICROSOFT
+    }
+
+    fn needs_refresh(&self, account: &AccountRow, now_millis: i64) -> bool {
+        let extra = AccountExtra::parse(&account.extra);
+        match extra.expires_at {
+            Some(expires_at) => expires_at - REFRESH_MARGIN_MILLIS <= now_millis,
+            None => true,
+        }
+    }
+
+    async fn refresh(
+        &self,
+        account: &AccountRow,
+        secrets: &SecretsStore,
+    ) -> CoreResult<Option<i64>> {
+        let refresh_token = secrets
+            .get(&ms_refresh_key(&account.uuid))
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| CoreError::auth("缺少微软刷新令牌，请重新登录该账号"))?;
+        let login = self.auth.refresh_full(&refresh_token).await?;
+        secrets.set(ms_refresh_key(&account.uuid), login.refresh_token.clone())?;
+        secrets.set(
+            ms_access_key(&account.uuid),
+            login.mc_token.access_token.clone(),
+        )?;
+        Ok(Some(now_millis() + login.mc_token.expires_in as i64 * 1000))
     }
 }
 
@@ -620,125 +806,227 @@ fn push_encoded(out: &mut String, s: &str) {
 mod tests {
     use super::*;
 
-    const FIX_DEVICE_CODE: &str = r#"{
-        "device_code": "DAQABAA-device-secret",
-        "user_code": "ABCD1234E",
-        "verification_uri": "https://microsoft.com/link",
-        "verification_uri_complete": "https://microsoft.com/link?otc=ABCD1234E",
+    const DEVICE_CODE_JSON: &str = r#"{
+        "device_code": "FAKE_DEVICE_CODE_XYZ",
+        "user_code": "ABCD-EFGH",
+        "verification_uri": "https://www.microsoft.com/link",
         "expires_in": 900,
         "interval": 5,
-        "message": "To sign in, use a web browser to open the page https://microsoft.com/link"
+        "message": "要登录，请在浏览器中打开该网址并输入代码"
+    }"#;
+
+    const TOKEN_SUCCESS_JSON: &str = r#"{
+        "token_type": "Bearer",
+        "scope": "XboxLive.signin offline_access",
+        "expires_in": 3599,
+        "access_token": "FAKE-MS-ACCESS",
+        "refresh_token": "FAKE-MS-REFRESH"
+    }"#;
+
+    const XBL_JSON: &str = r#"{
+        "IssueInstant": "2026-01-01T00:00:00Z",
+        "NotAfter": "2026-01-02T00:00:00Z",
+        "Token": "FAKE-XBL-TOKEN",
+        "DisplayClaims": { "xui": [ { "uhs": "1234567890" } ] }
+    }"#;
+
+    const XSTS_JSON: &str = r#"{
+        "IssueInstant": "2026-01-01T00:00:00Z",
+        "NotAfter": "2026-01-02T00:00:00Z",
+        "Token": "FAKE-XSTS-TOKEN",
+        "DisplayClaims": { "xui": [ { "uhs": "1234567890" } ] }
+    }"#;
+
+    const MC_TOKEN_JSON: &str = r#"{
+        "username": "uuid-login",
+        "roles": [],
+        "access_token": "FAKE-MC-ACCESS",
+        "token_type": "Bearer",
+        "expires_in": 86400
+    }"#;
+
+    const MC_PROFILE_JSON: &str = r#"{
+        "id": "a1b2c3d4e5f601728a9b0c1d2e3f4a5b",
+        "name": "Steve",
+        "skins": [
+            { "id": "6a6e65e5-76dd-4c3c-a625-162924514568", "state": "ACTIVE",
+              "url": "https://textures.example.com/skin.png", "variant": "CLASSIC" },
+            { "id": "0b0b0b0b-0b0b-0b0b-0b0b-0b0b0b0b0b0b", "state": "INACTIVE",
+              "url": "https://textures.example.com/old.png", "variant": "SLIM" }
+        ],
+        "capes": [
+            { "id": "1c1c1c1c-1c1c-1c1c-1c1c-1c1c1c1c1c1c", "state": "ACTIVE",
+              "url": "https://textures.example.com/cape.png", "alias": "Migrator" }
+        ]
     }"#;
 
     #[test]
-    fn parse_device_code_response() {
-        let dc: DeviceCodeResponse = serde_json::from_str(FIX_DEVICE_CODE).unwrap();
-        assert_eq!(dc.device_code, "DAQABAA-device-secret");
-        assert_eq!(dc.user_code, "ABCD1234E");
-        assert_eq!(dc.verification_uri, "https://microsoft.com/link");
-        assert_eq!(dc.expires_in, 900);
-        assert_eq!(dc.interval, 5);
-        // 未知字段（verification_uri_complete）被宽容忽略
-        let hint = dc.user_hint();
-        assert!(hint.contains("https://microsoft.com/link"));
-        assert!(hint.contains("ABCD1234E"));
-        assert!(!hint.contains("DAQABAA-device-secret"));
+    fn parse_device_code_fixture() {
+        let model = parse_device_code(200, DEVICE_CODE_JSON).unwrap();
+        assert_eq!(model.device_code, "FAKE_DEVICE_CODE_XYZ");
+        assert_eq!(model.user_code, "ABCD-EFGH");
+        assert_eq!(model.verification_uri, "https://www.microsoft.com/link");
+        assert_eq!(model.expires_in, 900);
+        assert_eq!(model.interval, 5);
+        assert!(model.message.is_some());
     }
 
     #[test]
-    fn parse_token_response() {
-        let t: TokenResponse = serde_json::from_str(
-            r#"{"token_type":"Bearer","scope":"XboxLive.signin","expires_in":3600,"access_token":"at-1","refresh_token":"rt-1"}"#,
+    fn device_code_rejects_errors_and_missing_fields() {
+        let err = parse_device_code(400, r#"{"error":"invalid_client"}"#).unwrap_err();
+        assert!(err.to_string().contains("client_id"));
+        assert!(parse_device_code(200, r#"{"user_code":"X"}"#).is_err());
+    }
+
+    #[test]
+    fn token_poll_outcomes() {
+        assert!(matches!(
+            parse_token_poll(400, r#"{"error":"authorization_pending"}"#),
+            TokenPoll::Pending
+        ));
+        assert!(matches!(
+            parse_token_poll(400, r#"{"error":"slow_down"}"#),
+            TokenPoll::SlowDown
+        ));
+        match parse_token_poll(200, TOKEN_SUCCESS_JSON) {
+            TokenPoll::Success(token) => {
+                assert_eq!(token.access_token, "FAKE-MS-ACCESS");
+                assert_eq!(token.refresh_token, "FAKE-MS-REFRESH");
+                assert_eq!(token.expires_in, 3599);
+            }
+            other => panic!("期望 Success，实际 {other:?}"),
+        }
+        match parse_token_poll(400, r#"{"error":"expired_token"}"#) {
+            TokenPoll::Failed(err) => assert!(err.to_string().contains("设备码已过期")),
+            other => panic!("期望 Failed，实际 {other:?}"),
+        }
+        // 响应体不是 JSON 的 5xx → 可重试
+        assert!(matches!(
+            parse_token_poll(503, "gateway timeout"),
+            TokenPoll::Retry(_)
+        ));
+        // 非 JSON 的 4xx → 确定性失败
+        assert!(matches!(
+            parse_token_poll(418, "teapot"),
+            TokenPoll::Failed(_)
+        ));
+    }
+
+    #[test]
+    fn parse_xbl_and_xsts() {
+        let xbl = parse_xbl(200, XBL_JSON).unwrap();
+        assert_eq!(xbl.token, "FAKE-XBL-TOKEN");
+        assert_eq!(xbl.uhs, "1234567890");
+
+        let xsts = parse_xsts(200, XSTS_JSON, "fallback-uhs").unwrap();
+        assert_eq!(xsts.token, "FAKE-XSTS-TOKEN");
+        assert_eq!(xsts.uhs, "1234567890");
+
+        // XSTS 响应缺少 uhs 时回退到 XBL 的 uhs
+        let fallback = parse_xsts(200, r#"{"Token":"T"}"#, "fallback-uhs").unwrap();
+        assert_eq!(fallback.uhs, "fallback-uhs");
+
+        assert!(parse_xbl(401, r#"{"Message":"denied"}"#).is_err());
+    }
+
+    #[test]
+    fn xsts_error_codes_are_human_readable() {
+        for (xerr, keyword) in [
+            (2148916227_i64, "封禁"),
+            (2148916233, "档案"),
+            (2148916238, "儿童"),
+        ] {
+            let body = format!(r#"{{"Identity":"0","XErr":{xerr},"Message":""}}"#);
+            let err = parse_xsts(401, &body, "").unwrap_err();
+            assert!(
+                err.to_string().contains(keyword),
+                "XErr {xerr} 的信息缺少「{keyword}」"
+            );
+        }
+        // XErr 也接受字符串形式
+        let str_body = r#"{"XErr":"2148916233"}"#;
+        assert!(parse_xsts(401, str_body, "")
+            .unwrap_err()
+            .to_string()
+            .contains("档案"));
+        // 未知错误码 → 通用信息，且不回显响应体
+        let err = parse_xsts(401, r#"{"XErr":99999999,"Secret":"FAKE-XSTS"}"#, "").unwrap_err();
+        assert!(!err.to_string().contains("FAKE-XSTS"));
+    }
+
+    #[test]
+    fn mc_login_and_profile() {
+        let token = parse_mc_login(200, MC_TOKEN_JSON).unwrap();
+        assert_eq!(token.access_token, "FAKE-MC-ACCESS");
+        assert_eq!(token.expires_in, 86400);
+
+        let msg = parse_mc_login(
+            403,
+            "Invalid app registration, see https://aka.ms/AppRegInfo",
         )
-        .unwrap();
-        assert_eq!(t.access_token, "at-1");
-        assert_eq!(t.refresh_token.as_deref(), Some("rt-1"));
-        assert_eq!(t.expires_in, 3600);
-        // 缺少 refresh_token 也能解析
-        let t2: TokenResponse =
-            serde_json::from_str(r#"{"access_token":"at-2","expires_in":3600}"#).unwrap();
-        assert!(t2.refresh_token.is_none());
-    }
+        .unwrap_err()
+        .to_string();
+        assert!(msg.contains("应用注册"), "403 应提示应用注册问题：{msg}");
+        assert!(parse_mc_login(429, "{}")
+            .unwrap_err()
+            .to_string()
+            .contains("频繁"));
 
-    #[test]
-    fn parse_xbl_response() {
-        let text = r#"{"IssueInstant":"2026-01-01T00:00:00Z","NotAfter":"2026-01-02T00:00:00Z","Token":"xbl-token-1","DisplayClaims":{"xui":[{"usr":"115","uhs":"uhs-1"}]}}"#;
-        let parsed: XblTokenResponse = serde_json::from_str(text).unwrap();
-        assert_eq!(parsed.token, "xbl-token-1");
-        assert_eq!(parsed.display_claims.xui[0].uhs, "uhs-1");
-        // 缺 Token 时应报错
-        assert!(serde_json::from_str::<XblTokenResponse>("{}").is_err());
-    }
-
-    #[test]
-    fn parse_xsts_error_body() {
-        let text = r#"{"Identity":"0","XErr":2148916233,"Code":2148916233,"Message":""}"#;
-        let parsed: XstsErrorBody = serde_json::from_str(text).unwrap();
-        assert_eq!(parsed.xerr, Some(2148916233));
-        assert!(describe(2148916233).unwrap().contains("儿童"));
-    }
-
-    #[test]
-    fn parse_mc_auth_and_profile() {
-        let mc: McAuthResponse = serde_json::from_str(
-            r#"{"username":"someone","roles":[],"access_token":"mc-token","token_type":"Bearer","expires_in":86400}"#,
-        )
-        .unwrap();
-        assert_eq!(mc.access_token, "mc-token");
-        assert_eq!(mc.expires_in, 86400);
-
-        let profile: McProfile = serde_json::from_str(
-            r#"{
-                "id":"b50ad385829d3141a2167e7d7539ba7f","name":"Notch",
-                "skins":[{"id":"s1","state":"ACTIVE","url":"https://textures.example.com/1.png","variant":"classic"}],
-                "capes":[{"id":"c1","state":"ACTIVE","url":"https://textures.example.com/c.png","alias":"minecon"}]
-            }"#,
-        )
-        .unwrap();
-        assert_eq!(profile.name, "Notch");
-        assert_eq!(profile.skins.len(), 1);
-        assert_eq!(profile.skins[0].variant, "classic");
-        assert_eq!(profile.skins[0].state, "ACTIVE");
+        let profile = parse_profile(200, MC_PROFILE_JSON).unwrap();
+        assert_eq!(profile.name, "Steve");
+        assert_eq!(profile.skins.len(), 2);
         assert_eq!(profile.capes.len(), 1);
-        assert_eq!(profile.capes[0].alias, "minecon");
-        // 空档案（skins / capes 缺省）
-        let empty: McProfile = serde_json::from_str(r#"{"id":"x","name":"y"}"#).unwrap();
-        assert!(empty.skins.is_empty() && empty.capes.is_empty());
+        assert_eq!(
+            profile.active_skin().and_then(|s| s.variant.as_deref()),
+            Some("CLASSIC")
+        );
+        assert_eq!(
+            profile.active_cape().and_then(|c| c.alias.as_deref()),
+            Some("Migrator")
+        );
+
+        assert!(parse_profile(404, "{}")
+            .unwrap_err()
+            .to_string()
+            .contains("未购买"));
+        assert!(parse_profile(401, "{}")
+            .unwrap_err()
+            .to_string()
+            .contains("重新登录"));
     }
 
     #[test]
-    fn form_encoding() {
-        let encoded = form_urlencoded(&[
-            ("grant_type", DEVICE_CODE_GRANT_TYPE),
-            ("client_id", "00000000-0000-0000-0000-000000000000"),
-            ("scope", OAUTH_SCOPE),
-        ]);
-        assert_eq!(
-            encoded,
-            "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code\
-             &client_id=00000000-0000-0000-0000-000000000000\
-             &scope=XboxLive.signin%20offline_access"
-        );
+    fn refresh_keeps_old_token_when_missing() {
+        let token = parse_refresh_response(
+            200,
+            r#"{"access_token":"NEW-AT","expires_in":100}"#,
+            "OLD-RT",
+        )
+        .unwrap();
+        assert_eq!(token.access_token, "NEW-AT");
+        assert_eq!(token.refresh_token, "OLD-RT");
+
+        let err =
+            parse_refresh_response(400, r#"{"error":"invalid_grant"}"#, "OLD-RT").unwrap_err();
+        assert!(err.to_string().contains("重新登录"));
+        // 错误信息不得回显旧刷新令牌
+        assert!(!err.to_string().contains("OLD-RT"));
     }
 
     #[test]
-    fn oauth_error_text_prefers_known_mapping() {
-        assert_eq!(
-            oauth_error_text(r#"{"error":"authorization_pending","error_description":"wait"}"#),
-            describe_oauth_error("authorization_pending").unwrap()
-        );
-        assert_eq!(
-            oauth_error_text(r#"{"error":"weird_error","error_description":"详细原因"}"#),
-            "详细原因"
-        );
-        assert!(oauth_error_text("not-json").contains("无法解析"));
-    }
+    fn debug_outputs_never_contain_tokens() {
+        let token: TokenResponse = serde_json::from_str(TOKEN_SUCCESS_JSON).unwrap();
+        let debug = format!("{token:?}");
+        assert!(!debug.contains("FAKE-MS-ACCESS"));
+        assert!(!debug.contains("FAKE-MS-REFRESH"));
+        assert!(debug.contains("3599"));
 
-    #[test]
-    fn empty_client_id_rejected() {
-        let http = reqwest::Client::new();
-        assert!(MicrosoftAuth::new(&http, "").is_err());
-        assert!(MicrosoftAuth::new(&http, "   ").is_err());
-        assert!(MicrosoftAuth::new(&http, "some-client-id").is_ok());
+        let xsts = parse_xsts(200, XSTS_JSON, "").unwrap();
+        assert!(!format!("{xsts:?}").contains("FAKE-XSTS-TOKEN"));
+        assert!(format!("{xsts:?}").contains("1234567890")); // uhs 可展示
+
+        let device = parse_device_code(200, DEVICE_CODE_JSON).unwrap();
+        assert!(!format!("{device:?}").contains("FAKE_DEVICE_CODE_XYZ"));
+        assert!(format!("{device:?}").contains("ABCD-EFGH"));
     }
 }
