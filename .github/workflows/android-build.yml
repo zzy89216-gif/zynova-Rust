@@ -48,6 +48,13 @@ jobs:
       - name: 安装 cargo-apk
         run: cargo install cargo-apk --locked
 
+      - name: 生成 CI 调试签名 keystore（不入库）
+        run: |
+          keytool -genkeypair -keystore crates/zynova-android/keystore.jks \
+            -storepass android -keypass android -alias androiddebugkey \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=ZyNova Rust CI,O=ZyNova,C=CN"
+
       - name: 构建 APK
         run: |
           cd crates/zynova-android

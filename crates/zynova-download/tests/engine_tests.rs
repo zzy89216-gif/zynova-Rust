@@ -201,7 +201,7 @@ async fn cancel_stops_and_cleans_part() {
         MockOptions {
             supports_range: true,
             close_after_bytes: None,
-            chunk_delay_ms: 30,
+            chunk_delay_ms: 60,
         },
     );
     let dir = tmp_dir("cancel");
@@ -213,7 +213,8 @@ async fn cancel_stops_and_cleans_part() {
         matches!(e, DownloadEvent::Started { .. })
     })
     .await;
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    // 下载总耗时约 1 秒（4 段并行，每段 16 块 × 60ms），这里只等 150ms 再取消
+    tokio::time::sleep(Duration::from_millis(150)).await;
     assert!(engine.cancel(id));
     wait_event(&mut rx, Duration::from_secs(30), |e| {
         matches!(e, DownloadEvent::Canceled { .. })
@@ -235,7 +236,7 @@ async fn pause_then_resume_completes() {
         MockOptions {
             supports_range: true,
             close_after_bytes: None,
-            chunk_delay_ms: 25,
+            chunk_delay_ms: 60,
         },
     );
     let dir = tmp_dir("pause");
@@ -247,7 +248,8 @@ async fn pause_then_resume_completes() {
         matches!(e, DownloadEvent::Started { .. })
     })
     .await;
-    tokio::time::sleep(Duration::from_millis(400)).await;
+    // 下载总耗时约 480ms（4 段并行，每段 8 块 × 60ms），150ms 时仍在下载
+    tokio::time::sleep(Duration::from_millis(150)).await;
     assert!(engine.pause(id));
     wait_event(&mut rx, Duration::from_secs(30), |e| {
         matches!(e, DownloadEvent::Paused { .. })
@@ -272,7 +274,7 @@ async fn priority_order_respected() {
         MockOptions {
             supports_range: true,
             close_after_bytes: None,
-            chunk_delay_ms: 30,
+            chunk_delay_ms: 60,
         },
     );
     let dir = tmp_dir("priority");
@@ -282,7 +284,7 @@ async fn priority_order_respected() {
         TaskSpec::new("慢任务", server.url.clone(), dir.join("a.bin"))
             .with_priority(Priority::Normal),
     );
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
     let low_id = engine.enqueue(
         TaskSpec::new("低优先级", server.url.clone(), dir.join("b.bin"))
             .with_priority(Priority::Low),

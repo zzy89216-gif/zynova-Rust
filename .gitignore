@@ -42,3 +42,6 @@ Cargo.lock
 # zynova local artifacts
 *.part
 *.part.meta.json
+
+# CI 生成的调试签名
+keystore.jks

@@ -37,6 +37,12 @@ target_sdk_version = 34
 [package.metadata.android.application]
 label = "ZyNova Rust"
 
+# CI 用自建调试签名（keystore.jks 由 workflow 现场生成、不入库）。
+# 正式发布可改为配置 Actions Secret 注入的 keystore。
+[package.metadata.android.signing.release]
+path = "keystore.jks"
+password = "android"
+
 [[package.metadata.android.uses_permission]]
 name = "android.permission.INTERNET"
 
