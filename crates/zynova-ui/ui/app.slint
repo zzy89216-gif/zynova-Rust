@@ -71,6 +71,7 @@ export component AppWindow inherits Window {
     in property <[LogLine]> log-lines;
     in property <string> logs-title;
     in-out property <string> ai-input;
+    in-out property <int> task-index: 0;
     in property <[string]> task-ids;
     in-out property <string> ai-base-url;
     in-out property <string> ai-api-key;
@@ -248,9 +249,9 @@ export component AppWindow inherits Window {
                 speed: root.task-speed;
                 state: root.task-state;
                 segments: root.task-segments;
-                pause => { root.download-pause(0); }
-                resume => { root.download-resume(0); }
-                cancel => { root.download-cancel(0); }
+                pause => { root.download-pause(root.task-index); }
+                resume => { root.download-resume(root.task-index); }
+                cancel => { root.download-cancel(root.task-index); }
                 open-page(i) => { root.navigate(i); }
             }
             if Nav.current == PageKind.logs : LogsPage {

@@ -335,6 +335,12 @@ fn spawn_event_pump(ctx: Arc<AppContext>, ui: slint::Weak<AppWindow>) {
                             let _ = zynova_platform::current()
                                 .notify("下载完成", "任务已完成，可在下载中心查看");
                         }
+                        Ok(DownloadEvent::Failed { .. })
+                        | Ok(DownloadEvent::Canceled { .. })
+                        | Ok(DownloadEvent::Paused { .. }) => {
+                            dirty = true;
+                            history_dirty = true;
+                        }
                         Ok(_) => dirty = true,
                         Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => dirty = true,
                         Err(_) => break,
@@ -563,10 +569,12 @@ fn fill_task_detail(ui: &AppWindow, index: i32) {
     let Some(ctx) = global_ctx() else {
         return;
     };
-    let tasks = ctx.engine.list();
-    let Some(t) = tasks.get(index.max(0) as usize) else {
+    // 与下载列表使用同一快照顺序（运行中 → 暂停 → 排队），索引才对得上。
+    let snap = ctx.engine.snapshot(MAX_TASK_ROWS);
+    let Some(t) = snap.tasks.get(index.max(0) as usize) else {
         return;
     };
+    ui.set_task_index(index.max(0));
     ui.set_task_name(t.name.clone().into());
     ui.set_task_progress(
         t.total
