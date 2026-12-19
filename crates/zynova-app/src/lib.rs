@@ -268,6 +268,7 @@ pub fn run() {
             if shutdown.is_cancelled() {
                 break;
             }
+            let ui_weak = ui_weak.clone();
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(ui) = ui_weak.upgrade() {
                     refresh_downloads(&ui);
