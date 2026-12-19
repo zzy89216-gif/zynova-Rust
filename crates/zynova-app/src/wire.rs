@@ -996,7 +996,7 @@ async fn run_settings_debounce(
                     }
                 }
                 if refresh_rows {
-                    ui_call(&ui, |ui| crate::refresh_settings(ui));
+                    ui_call(&ui, crate::refresh_settings);
                 }
             }
         }
