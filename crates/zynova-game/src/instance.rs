@@ -276,16 +276,26 @@ mod tests {
     use super::*;
 
     fn tmp_root(tag: &str) -> PathBuf {
-        let dir = std::env::temp_dir().join(format!("zynova-game-inst-{tag}-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("zynova-game-inst-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         dir
     }
 
-    fn manager(tag: &str) -> (InstanceManager, PathBuf) {
+    /// 临时根目录守卫：Drop 时清理，避免测试残留。
+    struct TempRootGuard(PathBuf);
+
+    impl Drop for TempRootGuard {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn manager(tag: &str) -> (InstanceManager, TempRootGuard) {
         let root = tmp_root(tag);
         std::fs::create_dir_all(&root).unwrap();
         let db = Arc::new(Database::open_in_memory().unwrap());
-        (InstanceManager::new(db, root.clone()), root)
+        (InstanceManager::new(db, root.clone()), TempRootGuard(root))
     }
 
     #[tokio::test]
@@ -329,7 +339,7 @@ mod tests {
             })
             .await
             .unwrap();
-        let dir = root.join("测试实例");
+        let dir = root.0.join("测试实例");
         for sub in INSTANCE_SUBDIRS {
             assert!(dir.join(sub).is_dir(), "缺少子目录 {sub}");
         }
@@ -385,9 +395,12 @@ mod tests {
             .await
             .unwrap();
         // 删掉配置文件 → 默认配置
-        let dir = root.join("x");
+        let dir = root.0.join("x");
         std::fs::remove_file(dir.join(CONFIG_FILE)).unwrap();
-        assert_eq!(mgr.load_config(&row.id).await.unwrap(), InstanceConfig::default());
+        assert_eq!(
+            mgr.load_config(&row.id).await.unwrap(),
+            InstanceConfig::default()
+        );
         // 写坏 JSON → 明确错误
         std::fs::write(dir.join(CONFIG_FILE), "{bad json").unwrap();
         assert!(mgr.load_config(&row.id).await.is_err());
@@ -407,9 +420,9 @@ mod tests {
             })
             .await
             .unwrap();
-        assert!(root.join("tmp").is_dir());
+        assert!(root.0.join("tmp").is_dir());
         mgr.delete(&row.id).await.unwrap();
-        assert!(!root.join("tmp").exists());
+        assert!(!root.0.join("tmp").exists());
         assert!(mgr.list().unwrap().is_empty());
         // 再删一次：目录已不存在也不应报错
         mgr.delete(&row.id).await.unwrap_err();
@@ -436,7 +449,7 @@ mod tests {
             .unwrap();
         // 目录建在清洗后的名字下，而不是实例根之外
         let dir = mgr.instance_dir(&row.id).unwrap();
-        assert!(dir.starts_with(&root));
+        assert!(dir.starts_with(&root.0));
         assert!(dir.is_dir());
     }
 
@@ -469,7 +482,10 @@ mod tests {
         assert_eq!(InstanceManager::sanitize_dir_name("."), "_");
         assert_eq!(InstanceManager::sanitize_dir_name("///"), "___");
         assert_eq!(InstanceManager::sanitize_dir_name("  "), "instance");
-        assert_eq!(InstanceManager::sanitize_dir_name("a/b\\c:d*e"), "a_b_c_d_e");
+        assert_eq!(
+            InstanceManager::sanitize_dir_name("a/b\\c:d*e"),
+            "a_b_c_d_e"
+        );
         assert_eq!(InstanceManager::sanitize_dir_name("测试-01"), "测试-01");
         assert_eq!(InstanceManager::sanitize_dir_name("name."), "name");
     }

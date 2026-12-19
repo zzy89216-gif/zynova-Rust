@@ -143,7 +143,7 @@ mod tests {
     fn rule(action: RuleAction, name: Option<&str>, arch: Option<&str>) -> Rule {
         Rule {
             action,
-            os: (!name.is_none() || !arch.is_none()).then_some(OsSpec {
+            os: (name.is_some() || arch.is_some()).then_some(OsSpec {
                 name: name.map(String::from),
                 arch: arch.map(String::from),
             }),
@@ -164,8 +164,9 @@ mod tests {
         let allow_linux = vec![rule(RuleAction::Allow, Some("linux"), None)];
         assert!(evaluate(&allow_linux, &linux, &Features::new()));
         assert!(!evaluate(&allow_linux, &win, &Features::new()));
-        // 未命中任何规则 → 默认拒绝
-        assert!(!evaluate(&allow_linux, &win, &Features::new()));
+        // 未命中任何规则 → 默认拒绝（osx 上下文同样被拒）
+        let osx = OsContext::new("osx", "x86_64");
+        assert!(!evaluate(&allow_linux, &osx, &Features::new()));
     }
 
     #[test]

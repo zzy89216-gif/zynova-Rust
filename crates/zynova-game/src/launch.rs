@@ -1,0 +1,565 @@
+//! 启动命令构建与真实进程启动。
+//!
+//! [`build_launch_command`] 是纯函数：版本 JSON + [`LaunchContext`] +
+//! [`LaunchOptions`] → 完整命令向量，形如
+//! `java <JVM 参数> <mainClass> <游戏参数>`：
+//!
+//! 1. 版本 JSON 的 JVM 参数（规则过滤 + `${…}` 变量替换）；
+//! 2. `-Xms` / `-Xmx`（内存）、`-Djava.library.path=<natives>`、
+//!    `-Dminecraft.launcher.brand/version`、`-cp <classpath>`；
+//! 3. 用户附加 JVM 参数（追加在最后，便于覆盖默认值）；
+//! 4. `mainClass`；
+//! 5. 游戏参数：固定标准块（`--username --version --gameDir --assetsDir
+//!    --assetIndex --uuid --accessToken --clientId --xuid --userType
+//!    --versionType`）+ 版本 JSON 里的额外参数（标准键值对会被去重跳过）；
+//!    老版本没有 `arguments` 时改用 `minecraftArguments` 替换占位符。
+//!
+//! [`spawn`] 用 `tokio::process` 真实启动进程（stdout / stderr 行级 pipe
+//! 到 tracing 并返回退出状态），面向桌面平台；**Android 平台的游戏进程由
+//! 原生桥接层负责启动**，桥接层可以直接复用本模块构建出的命令向量。
+
+use std::path::{Path, PathBuf};
+use std::process::Stdio;
+
+use tokio::io::{AsyncBufReadExt, BufReader};
+use zynova_core::{CoreError, CoreResult};
+
+use crate::rules::{evaluate, Features, OsContext};
+use crate::version_json::VersionJson;
+
+/// 启动器品牌名（`-Dminecraft.launcher.brand` 与 `${launcher_name}`）。
+pub const LAUNCHER_BRAND: &str = "ZyNova";
+
+/// 标准游戏参数的旗标列表：版本 JSON 里与这些旗标重复的键值对
+/// 会被固定标准块取代。
+const STANDARD_GAME_FLAGS: &[&str] = &[
+    "--username",
+    "--version",
+    "--gameDir",
+    "--assetsDir",
+    "--assetIndex",
+    "--uuid",
+    "--accessToken",
+    "--clientId",
+    "--xuid",
+    "--userType",
+    "--versionType",
+];
+
+/// 启动所需的账号与环境上下文。
+#[derive(Debug, Clone)]
+pub struct LaunchContext {
+    /// 玩家名。
+    pub username: String,
+    /// 玩家 UUID（离线 / 正版均由上层提供）。
+    pub uuid: String,
+    /// 访问令牌（离线模式可传占位值 `0`）。
+    pub access_token: String,
+    /// 资产目录（assets）。
+    pub assets_dir: PathBuf,
+    /// 游戏目录（实例的 `.minecraft`）。
+    pub game_dir: PathBuf,
+    /// 版本名（留空时用版本 JSON 的 `id`）。
+    pub version: String,
+    /// 用户类型（msa / legacy / mojang）。
+    pub user_type: String,
+    /// 客户端 ID（没有可传空串）。
+    pub client_id: String,
+    /// Xbox XUID（没有可传空串）。
+    pub xuid: String,
+}
+
+/// 启动选项（JVM 内存、目录、classpath 等）。
+#[derive(Debug, Clone)]
+pub struct LaunchOptions {
+    /// java 可执行文件路径。
+    pub java_bin: PathBuf,
+    /// 最大堆内存（MB）；0 表示不设置 `-Xms` / `-Xmx`。
+    pub memory_mb: u32,
+    /// natives 解包目录（`-Djava.library.path`）。
+    pub natives_dir: PathBuf,
+    /// 库根目录（`${library_directory}`）。
+    pub libraries_dir: PathBuf,
+    /// 完整 classpath 条目（含客户端 jar；可用 [`crate::libraries::classpath_entries`] 组装）。
+    pub classpath: Vec<PathBuf>,
+    /// 用户附加 JVM 参数（追加在版本参数之后，便于覆盖）。
+    pub extra_jvm_args: Vec<String>,
+    /// 规则求值用的平台上下文。
+    pub os: OsContext,
+    /// 规则求值用的特性开关。
+    pub features: Features,
+    /// 自定义窗口分辨率（供 `${resolution_width}` / `${resolution_height}`）。
+    pub resolution: Option<(u32, u32)>,
+}
+
+impl LaunchOptions {
+    /// 以当前平台上下文构造默认选项（2048 MB 内存）。
+    pub fn new(java_bin: PathBuf) -> Self {
+        Self {
+            java_bin,
+            memory_mb: 2048,
+            natives_dir: PathBuf::new(),
+            libraries_dir: PathBuf::new(),
+            classpath: Vec::new(),
+            extra_jvm_args: Vec::new(),
+            os: OsContext::current(),
+            features: Features::new(),
+            resolution: None,
+        }
+    }
+}
+
+/// classpath 分隔符（Unix `:`，Windows `;`）。
+pub fn path_separator() -> &'static str {
+    if cfg!(windows) {
+        ";"
+    } else {
+        ":"
+    }
+}
+
+/// 构建完整的启动命令向量（纯函数）。
+pub fn build_launch_command(
+    version: &VersionJson,
+    ctx: &LaunchContext,
+    opts: &LaunchOptions,
+) -> CoreResult<Vec<String>> {
+    if version.main_class.trim().is_empty() {
+        return Err(CoreError::game(format!(
+            "版本 {} 缺少 mainClass，无法构建启动命令",
+            version.id
+        )));
+    }
+    let classpath = opts
+        .classpath
+        .iter()
+        .map(|p| p.display().to_string())
+        .collect::<Vec<_>>()
+        .join(path_separator());
+    let version_name = if ctx.version.trim().is_empty() {
+        version.id.clone()
+    } else {
+        ctx.version.clone()
+    };
+
+    let mut cmd: Vec<String> = Vec::with_capacity(32);
+    cmd.push(opts.java_bin.display().to_string());
+
+    // 1) 版本 JSON 的 JVM 参数（规则过滤 + 变量替换）
+    for arg in version.jvm_arguments() {
+        if !evaluate(arg.rules(), &opts.os, &opts.features) {
+            continue;
+        }
+        for raw in arg.values() {
+            let resolved =
+                |name: &str| jvm_var(name, version, ctx, opts, &classpath, &version_name);
+            cmd.push(substitute_vars(raw, &resolved));
+        }
+    }
+    // 2) 内存
+    if opts.memory_mb > 0 {
+        cmd.push(format!("-Xms{}M", opts.memory_mb));
+        cmd.push(format!("-Xmx{}M", opts.memory_mb));
+    }
+    // 3) natives 与启动器标识
+    cmd.push(format!(
+        "-Djava.library.path={}",
+        opts.natives_dir.display()
+    ));
+    cmd.push(format!("-Dminecraft.launcher.brand={LAUNCHER_BRAND}"));
+    cmd.push(format!(
+        "-Dminecraft.launcher.version={}",
+        env!("CARGO_PKG_VERSION")
+    ));
+    // 4) classpath
+    cmd.push("-cp".to_string());
+    cmd.push(classpath);
+    // 5) 用户附加 JVM 参数
+    cmd.extend(opts.extra_jvm_args.iter().cloned());
+    // 6) 主类
+    cmd.push(version.main_class.trim().to_string());
+    // 7) 游戏参数
+    cmd.extend(game_args(version, ctx, opts, &version_name));
+    Ok(cmd)
+}
+
+/// 固定标准游戏参数块（1.13+ 版本 JSON 之外兜底；老版本改用
+/// `minecraftArguments`）。
+pub fn canonical_game_args(
+    version: &VersionJson,
+    ctx: &LaunchContext,
+    version_name: &str,
+) -> Vec<String> {
+    vec![
+        "--username".to_string(),
+        ctx.username.clone(),
+        "--version".to_string(),
+        version_name.to_string(),
+        "--gameDir".to_string(),
+        ctx.game_dir.display().to_string(),
+        "--assetsDir".to_string(),
+        ctx.assets_dir.display().to_string(),
+        "--assetIndex".to_string(),
+        version.asset_index_id().to_string(),
+        "--uuid".to_string(),
+        ctx.uuid.clone(),
+        "--accessToken".to_string(),
+        ctx.access_token.clone(),
+        "--clientId".to_string(),
+        ctx.client_id.clone(),
+        "--xuid".to_string(),
+        ctx.xuid.clone(),
+        "--userType".to_string(),
+        ctx.user_type.clone(),
+        "--versionType".to_string(),
+        version.kind.clone(),
+    ]
+}
+
+/// 游戏参数段：标准块 + 版本 JSON 的额外参数（老版本用 minecraftArguments）。
+fn game_args(
+    version: &VersionJson,
+    ctx: &LaunchContext,
+    opts: &LaunchOptions,
+    version_name: &str,
+) -> Vec<String> {
+    let resolve = |name: &str| game_var(name, version, ctx, opts, version_name);
+    let json_args = version.game_arguments();
+    if json_args.is_empty() {
+        // 老版本：替换 minecraftArguments 里的占位符
+        return match version.minecraft_arguments.as_deref() {
+            Some(legacy) => legacy
+                .split_whitespace()
+                .map(|token| substitute_vars(token, &resolve))
+                .collect(),
+            None => canonical_game_args(version, ctx, version_name),
+        };
+    }
+    let mut out = canonical_game_args(version, ctx, version_name);
+    let mut skip_next = false;
+    for arg in json_args {
+        if !evaluate(arg.rules(), &opts.os, &opts.features) {
+            continue;
+        }
+        for raw in arg.values() {
+            let token = substitute_vars(raw, &resolve);
+            if skip_next {
+                // 上一轮丢弃了标准旗标，其值一并跳过（由标准块提供）
+                skip_next = false;
+                continue;
+            }
+            if STANDARD_GAME_FLAGS.contains(&token.as_str()) {
+                skip_next = true;
+                continue;
+            }
+            out.push(token);
+        }
+    }
+    out
+}
+
+/// 游戏参数侧的变量表。
+fn game_var(
+    name: &str,
+    version: &VersionJson,
+    ctx: &LaunchContext,
+    opts: &LaunchOptions,
+    version_name: &str,
+) -> Option<String> {
+    match name {
+        "auth_player_name" => Some(ctx.username.clone()),
+        // ${auth_uuid} 按原版语义不带连字符
+        "auth_uuid" => Some(ctx.uuid.replace('-', "")),
+        "auth_access_token" | "auth_session" | "auth_token" => Some(ctx.access_token.clone()),
+        "auth_xuid" => Some(ctx.xuid.clone()),
+        "clientid" | "client_id" => Some(ctx.client_id.clone()),
+        "user_type" => Some(ctx.user_type.clone()),
+        "user_properties" => Some("{}".to_string()),
+        "version_name" => Some(version_name.to_string()),
+        "version_type" => Some(version.kind.clone()),
+        "game_directory" => Some(ctx.game_dir.display().to_string()),
+        "assets_root" | "game_assets" => Some(ctx.assets_dir.display().to_string()),
+        "assets_index_name" => Some(version.asset_index_id().to_string()),
+        "launcher_name" => Some(LAUNCHER_BRAND.to_string()),
+        "launcher_version" => Some(env!("CARGO_PKG_VERSION").to_string()),
+        "resolution_width" => opts.resolution.map(|(w, _)| w.to_string()),
+        "resolution_height" => opts.resolution.map(|(_, h)| h.to_string()),
+        _ => None,
+    }
+}
+
+/// JVM 参数侧的变量表（在游戏变量表之上追加 JVM 专属条目）。
+fn jvm_var(
+    name: &str,
+    version: &VersionJson,
+    ctx: &LaunchContext,
+    opts: &LaunchOptions,
+    classpath: &str,
+    version_name: &str,
+) -> Option<String> {
+    match name {
+        "natives_directory" => Some(opts.natives_dir.display().to_string()),
+        "classpath" | "cp" => Some(classpath.to_string()),
+        "classpath_separator" => Some(path_separator().to_string()),
+        "library_directory" => Some(opts.libraries_dir.display().to_string()),
+        _ => game_var(name, version, ctx, opts, version_name),
+    }
+}
+
+/// 把文本中的 `${…}` 占位符替换为 `resolve` 给出的值；
+/// 未识别的占位符原样保留。
+fn substitute_vars(text: &str, resolve: &dyn Fn(&str) -> Option<String>) -> String {
+    let bytes = text.as_bytes();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0usize;
+    while i < bytes.len() {
+        if bytes[i] == b'$' && i + 1 < bytes.len() && bytes[i + 1] == b'{' {
+            if let Some(end_rel) = text[i + 2..].find('}') {
+                let name = &text[i + 2..i + 2 + end_rel];
+                if let Some(value) = resolve(name) {
+                    out.push_str(&value);
+                    i += 2 + end_rel + 1;
+                    continue;
+                }
+            }
+        }
+        match text[i..].chars().next() {
+            Some(ch) => {
+                out.push(ch);
+                i += ch.len_utf8();
+            }
+            None => break,
+        }
+    }
+    out
+}
+
+/// 真实启动游戏进程（桌面平台）。
+///
+/// stdout / stderr 按行 pipe 到 tracing（`zynova_game::launch` target），
+/// 返回进程退出状态。**Android 平台上游戏进程由原生桥接层负责启动**，
+/// 不走本函数；桥接层可复用 [`build_launch_command`] 的输出。
+pub async fn spawn(command: &[String], working_dir: &Path) -> CoreResult<std::process::ExitStatus> {
+    let Some((program, args)) = command.split_first() else {
+        return Err(CoreError::game("启动命令为空"));
+    };
+    let mut cmd = tokio::process::Command::new(program);
+    cmd.args(args)
+        .current_dir(working_dir)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    tracing::info!(
+        target: "zynova_game::launch",
+        "启动游戏进程: {program} {}",
+        args.join(" ")
+    );
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| CoreError::game(format!("启动游戏进程失败: {e}")))?;
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let out_task = tokio::spawn(pipe_to_tracing(stdout, "stdout"));
+    let err_task = tokio::spawn(pipe_to_tracing(stderr, "stderr"));
+    let status = child
+        .wait()
+        .await
+        .map_err(|e| CoreError::game(format!("等待游戏进程退出失败: {e}")))?;
+    let _ = tokio::join!(out_task, err_task);
+    Ok(status)
+}
+
+/// 把子进程输出按行写入 tracing。
+async fn pipe_to_tracing<S>(stream: Option<S>, label: &'static str)
+where
+    S: tokio::io::AsyncRead + Unpin + Send + 'static,
+{
+    let Some(stream) = stream else {
+        return;
+    };
+    let mut lines = BufReader::new(stream).lines();
+    while let Ok(Some(line)) = lines.next_line().await {
+        tracing::info!(target: "zynova_game::launch", "[MC-{label}] {line}");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_fixtures;
+    use crate::version_json::parse_version_json;
+
+    fn ctx() -> LaunchContext {
+        LaunchContext {
+            username: "Steve".to_string(),
+            uuid: "b0be9f0a-3a1e-4b7e-9c8d-1234567890ab".to_string(),
+            access_token: "token123".to_string(),
+            assets_dir: PathBuf::from("/data/zynova/games/assets"),
+            game_dir: PathBuf::from("/data/zynova/games/instances/test/.minecraft"),
+            version: "1.20.1".to_string(),
+            user_type: "msa".to_string(),
+            client_id: "client-id-1".to_string(),
+            xuid: "xuid258".to_string(),
+        }
+    }
+
+    fn opts() -> LaunchOptions {
+        LaunchOptions {
+            java_bin: PathBuf::from("/usr/bin/java"),
+            memory_mb: 4096,
+            natives_dir: PathBuf::from("/data/zynova/games/instances/test/natives"),
+            libraries_dir: PathBuf::from("/data/zynova/games/libraries"),
+            classpath: vec![
+                PathBuf::from(
+                    "/data/zynova/games/libraries/com/mojang/logging/1.1.1/logging-1.1.1.jar",
+                ),
+                PathBuf::from("/data/zynova/games/versions/1.20.1/1.20.1.jar"),
+            ],
+            extra_jvm_args: vec!["-Dtest.flag=1".to_string()],
+            os: OsContext::new("linux", "x86_64"),
+            features: Features::new(),
+            resolution: None,
+        }
+    }
+
+    #[test]
+    fn golden_launch_command_1_20_1() {
+        let version = parse_version_json(test_fixtures::VERSION_1_20_1).unwrap();
+        let cmd = build_launch_command(&version, &ctx(), &opts()).unwrap();
+        let brand = format!("-Dminecraft.launcher.brand={LAUNCHER_BRAND}");
+        let launcher_version =
+            format!("-Dminecraft.launcher.version={}", env!("CARGO_PKG_VERSION"));
+        let expected = vec![
+            "/usr/bin/java".to_string(),
+            // osx 专属与 demo 专属 JVM 参数被规则过滤掉；linux 规则命中
+            "-Xss1M".to_string(),
+            "-Djava.net.preferIPv6Addresses=system".to_string(),
+            "-DignoreList=bootstraplauncher,securejarhandler,client-extra".to_string(),
+            "-DlibraryDirectory=/data/zynova/games/libraries".to_string(),
+            // 未知占位符原样保留
+            "-Dsplashscreen_version=${splashscreen_version}".to_string(),
+            "-Xms4096M".to_string(),
+            "-Xmx4096M".to_string(),
+            "-Djava.library.path=/data/zynova/games/instances/test/natives".to_string(),
+            brand,
+            launcher_version,
+            "-cp".to_string(),
+            "/data/zynova/games/libraries/com/mojang/logging/1.1.1/logging-1.1.1.jar:/data/zynova/games/versions/1.20.1/1.20.1.jar".to_string(),
+            "-Dtest.flag=1".to_string(),
+            "net.minecraft.client.main.Main".to_string(),
+            // 标准游戏参数块
+            "--username".to_string(),
+            "Steve".to_string(),
+            "--version".to_string(),
+            "1.20.1".to_string(),
+            "--gameDir".to_string(),
+            "/data/zynova/games/instances/test/.minecraft".to_string(),
+            "--assetsDir".to_string(),
+            "/data/zynova/games/assets".to_string(),
+            "--assetIndex".to_string(),
+            "5".to_string(),
+            "--uuid".to_string(),
+            "b0be9f0a-3a1e-4b7e-9c8d-1234567890ab".to_string(),
+            "--accessToken".to_string(),
+            "token123".to_string(),
+            "--clientId".to_string(),
+            "client-id-1".to_string(),
+            "--xuid".to_string(),
+            "xuid258".to_string(),
+            "--userType".to_string(),
+            "msa".to_string(),
+            "--versionType".to_string(),
+            "release".to_string(),
+        ];
+        assert_eq!(cmd, expected);
+    }
+
+    #[test]
+    fn custom_resolution_appends_extra_game_args() {
+        let version = parse_version_json(test_fixtures::VERSION_1_20_1).unwrap();
+        let mut o = opts();
+        o.features.insert("has_custom_resolution".into(), true);
+        o.resolution = Some((1280, 720));
+        let cmd = build_launch_command(&version, &ctx(), &o).unwrap();
+        let tail: Vec<String> = cmd[cmd.len() - 4..].to_vec();
+        assert_eq!(tail, vec!["--width", "1280", "--height", "720"]);
+        // demo 特性未开启：--demo 不应出现
+        assert!(!cmd.iter().any(|a| a == "--demo"));
+    }
+
+    #[test]
+    fn legacy_minecraft_arguments_are_substituted() {
+        let version = parse_version_json(test_fixtures::VERSION_LEGACY).unwrap();
+        let mut c = ctx();
+        c.version = "1.8.9".to_string();
+        let cmd = build_launch_command(&version, &c, &opts()).unwrap();
+        // 找到 mainClass 之后的部分
+        let pos = cmd
+            .iter()
+            .position(|a| a == "net.minecraft.client.main.Main")
+            .unwrap();
+        let game = &cmd[pos + 1..];
+        assert!(game.contains(&"Steve".to_string()));
+        assert!(game.contains(&"1.8.9".to_string()));
+        // ${auth_uuid} 不带连字符
+        assert!(game.contains(&"b0be9f0a3a1e4b7e9c8d1234567890ab".to_string()));
+        assert!(game.contains(&"--versionType".to_string()));
+        // 标准块不会与 legacy 参数重复出现
+        assert_eq!(game.iter().filter(|a| *a == "--username").count(), 1);
+    }
+
+    #[test]
+    fn version_falls_back_to_json_id_and_missing_main_class_errors() {
+        let version = parse_version_json(test_fixtures::VERSION_1_20_1).unwrap();
+        let mut c = ctx();
+        c.version = String::new();
+        let cmd = build_launch_command(&version, &c, &opts()).unwrap();
+        assert!(cmd.contains(&"--version".to_string()));
+        let pos = cmd.iter().position(|a| a == "--version").unwrap();
+        assert_eq!(cmd[pos + 1], "1.20.1");
+
+        let broken = parse_version_json(r#"{"id":"broken","mainClass":""}"#).unwrap();
+        assert!(build_launch_command(&broken, &ctx(), &opts()).is_err());
+    }
+
+    #[test]
+    fn substitute_vars_basics() {
+        let version = parse_version_json(test_fixtures::VERSION_1_20_1).unwrap();
+        let c = ctx();
+        let o = opts();
+        let resolve = |name: &str| game_var(name, &version, &c, &o, "1.20.1");
+        assert_eq!(
+            substitute_vars(
+                "hi ${auth_player_name} v${version_name} ${unknown} 100%",
+                &resolve
+            ),
+            "hi Steve v1.20.1 ${unknown} 100%"
+        );
+        // 中文与嵌套大括号安全
+        assert_eq!(
+            substitute_vars("玩家${auth_player_name}呢", &resolve),
+            "玩家Steve呢"
+        );
+        assert_eq!(substitute_vars("${", &resolve), "${");
+    }
+
+    #[tokio::test]
+    async fn empty_command_rejected_by_spawn() {
+        // 空命令在起进程之前就被拒绝
+        let tmp = std::env::temp_dir().join(format!("zynova-game-empty-{}", std::process::id()));
+        std::fs::create_dir_all(&tmp).unwrap();
+        let err = spawn(&[], &tmp).await.unwrap_err();
+        assert!(err.to_string().contains("启动命令为空"));
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[tokio::test]
+    #[cfg(unix)]
+    async fn spawn_echo_process() {
+        let tmp = std::env::temp_dir().join(format!("zynova-game-spawn-{}", std::process::id()));
+        std::fs::create_dir_all(&tmp).unwrap();
+        let command = vec!["/bin/echo".to_string(), "zynova-spawn-ok".to_string()];
+        let status = spawn(&command, &tmp).await.unwrap();
+        assert!(status.success());
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+}

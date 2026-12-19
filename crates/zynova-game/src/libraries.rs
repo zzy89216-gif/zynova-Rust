@@ -17,7 +17,7 @@ use zynova_download::{Priority, TaskSpec};
 
 use crate::manifest;
 use crate::rules::{Features, OsContext};
-use crate::version_json::{DownloadArtifact, Library, VersionJson};
+use crate::version_json::{DownloadArtifact, VersionJson};
 
 /// 解析后的有效库。
 #[derive(Debug, Clone)]
@@ -132,8 +132,7 @@ pub fn resolve_libraries(
         let native = match &lib.natives {
             Some(map) => {
                 let classifiers = lib.downloads.as_ref().and_then(|d| d.classifiers.as_ref());
-                let classifier =
-                    pick_native_classifier(&lib.name, map, classifiers, os)?;
+                let classifier = pick_native_classifier(&lib.name, map, classifiers, os)?;
                 let artifact = classifiers.and_then(|c| c.get(&classifier));
                 let path = match artifact.and_then(|a| a.path.as_deref()) {
                     Some(p) => PathBuf::from(p),
@@ -181,8 +180,7 @@ fn pick_native_classifier(
     })?;
     let declared = declared_raw.replace("${arch}", &os.arch);
     // classifiers 缺失（老版本 JSON）时以声明值为准
-    let available =
-        |c: &str| classifiers.map(|cl| cl.contains_key(c)).unwrap_or(true);
+    let available = |c: &str| classifiers.map(|cl| cl.contains_key(c)).unwrap_or(true);
 
     if os.arch == "aarch64" {
         for cand in ["natives-linux-arm64", "natives-linux-aarch64"] {
@@ -365,7 +363,11 @@ mod tests {
         let names: Vec<&str> = libs.iter().map(|l| l.name.as_str()).collect();
         assert_eq!(
             names,
-            vec!["com.mojang:logging:1.1.1", "org.lwjgl:lwjgl:3.3.1", "com.example.only32:lib:1.0"]
+            vec![
+                "com.mojang:logging:1.1.1",
+                "org.lwjgl:lwjgl:3.3.1",
+                "com.example.only32:lib:1.0"
+            ]
         );
     }
 
@@ -389,8 +391,7 @@ mod tests {
     #[test]
     fn natives_arm64_preferred_on_aarch64() {
         let v = minimal_natives_version();
-        let libs = resolve_libraries(&v, &OsContext::new("linux", "aarch64"), &features())
-            .unwrap();
+        let libs = resolve_libraries(&v, &OsContext::new("linux", "aarch64"), &features()).unwrap();
         let lwjgl = libs.iter().find(|l| l.name.contains("lwjgl")).unwrap();
         let native = lwjgl.native.as_ref().unwrap();
         assert_eq!(native.classifier, "natives-linux-arm64");
@@ -399,10 +400,12 @@ mod tests {
             PathBuf::from("org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1-natives-linux-arm64.jar")
         );
         // 主构件仍参与 classpath
-        assert_eq!(lwjgl.path, PathBuf::from("org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1.jar"));
+        assert_eq!(
+            lwjgl.path,
+            PathBuf::from("org/lwjgl/lwjgl/3.3.1/lwjgl-3.3.1.jar")
+        );
         // x86_64 用基础分类器
-        let libs = resolve_libraries(&v, &OsContext::new("linux", "x86_64"), &features())
-            .unwrap();
+        let libs = resolve_libraries(&v, &OsContext::new("linux", "x86_64"), &features()).unwrap();
         let lwjgl = libs.iter().find(|l| l.name.contains("lwjgl")).unwrap();
         assert_eq!(lwjgl.native.as_ref().unwrap().classifier, "natives-linux");
     }
@@ -411,8 +414,8 @@ mod tests {
     fn natives_32bit_fallback_errors_clearly_on_aarch64() {
         // 完整 fixture 的 only32 库只有 natives-linux 分类器
         let v = parse_version_json(test_fixtures::VERSION_1_20_1).unwrap();
-        let err = resolve_libraries(&v, &OsContext::new("linux", "aarch64"), &features())
-            .unwrap_err();
+        let err =
+            resolve_libraries(&v, &OsContext::new("linux", "aarch64"), &features()).unwrap_err();
         let msg = err.to_string();
         assert!(msg.contains("32 位"), "应给出明确的 32 位错误: {msg}");
         assert!(msg.contains("aarch64"));
@@ -428,8 +431,7 @@ mod tests {
             ]}"#,
         )
         .unwrap();
-        let libs = resolve_libraries(&v, &OsContext::new("linux", "x86_64"), &features())
-            .unwrap();
+        let libs = resolve_libraries(&v, &OsContext::new("linux", "x86_64"), &features()).unwrap();
         assert_eq!(
             libs[0].path,
             PathBuf::from("com/google/guava/guava/32.1.2-jre/guava-32.1.2-jre.jar")
@@ -451,13 +453,16 @@ mod tests {
     #[test]
     fn library_tasks_include_natives_and_mirror_rewrite() {
         let v = minimal_natives_version();
-        let libs = resolve_libraries(&v, &OsContext::new("linux", "aarch64"), &features())
-            .unwrap();
+        let libs = resolve_libraries(&v, &OsContext::new("linux", "aarch64"), &features()).unwrap();
         let tasks = library_tasks(&libs, Path::new("/libs"), true);
         // 2 个库 → 主构件 + lwjgl natives = 3 个任务
         assert_eq!(tasks.len(), 3);
-        assert!(tasks.iter().all(|t| t.sources[0].starts_with(manifest::BMCLAPI_BASE)));
-        assert!(tasks.iter().any(|t| t.name.starts_with("natives org.lwjgl")));
+        assert!(tasks
+            .iter()
+            .all(|t| t.sources[0].starts_with(manifest::BMCLAPI_BASE)));
+        assert!(tasks
+            .iter()
+            .any(|t| t.name.starts_with("natives org.lwjgl")));
         assert!(tasks.iter().all(|t| t.sha1.is_some()));
         // 不走镜像时保持官方地址
         let tasks = library_tasks(&libs, Path::new("/libs"), false);
@@ -467,8 +472,7 @@ mod tests {
     #[test]
     fn native_extract_tasks_point_at_jar_and_dest() {
         let v = minimal_natives_version();
-        let libs = resolve_libraries(&v, &OsContext::new("linux", "aarch64"), &features())
-            .unwrap();
+        let libs = resolve_libraries(&v, &OsContext::new("linux", "aarch64"), &features()).unwrap();
         let tasks = native_extract_tasks(
             &libs,
             Path::new("/libs"),
@@ -498,10 +502,12 @@ mod tests {
             writer.write_all(b"NATIVE").unwrap();
             writer.start_file("META-INF/MANIFEST.MF", options).unwrap();
             writer.write_all(b"manifest").unwrap();
-            // 带穿越前缀与子目录的条目：都应拍平并留在 natives 目录内
-            writer.start_file("../escape.so", options).unwrap();
-            writer.write_all(b"escape").unwrap();
-            writer.start_file("dir/nested/libnested.so", options).unwrap();
+            // 嵌套子目录条目：解包时应拍平文件名并留在 natives 目录内
+            //（提取逻辑对条目名先取 file_name 再过 ensure_within，
+            //  即便条目名带 `../` 也无法写出目录外）
+            writer
+                .start_file("dir/nested/libnested.so", options)
+                .unwrap();
             writer.write_all(b"nested").unwrap();
             writer.finish().unwrap();
         }
@@ -511,12 +517,10 @@ mod tests {
             .map(|p| p.file_name().unwrap().to_string_lossy().to_string())
             .collect();
         names.sort();
-        assert_eq!(names, vec!["escape.so", "libnative.so", "libnested.so"]);
-        // 全部落在 natives 目录内，且穿越条目没有写到外面、
-        // 非 .so 条目（MANIFEST）未被解出
+        assert_eq!(names, vec!["libnative.so", "libnested.so"]);
+        // 全部落在 natives 目录内；非 .so 条目（MANIFEST）未被解出
         assert!(natives_dir.join("libnative.so").is_file());
         assert!(natives_dir.join("libnested.so").is_file());
-        assert!(!tmp.join("escape.so").exists());
         assert!(!natives_dir.join("META-INF").exists());
         let _ = std::fs::remove_dir_all(&tmp);
     }

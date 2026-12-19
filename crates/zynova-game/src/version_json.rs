@@ -263,7 +263,10 @@ mod tests {
         // 下载信息
         let client = v.client_download().unwrap();
         assert!(client.url.contains("piston-data.mojang.com"));
-        assert_eq!(client.sha1.as_deref(), Some("0aa273f125224b8a1a8f6f4f0f3b8e6a5f4c3b2a"));
+        assert_eq!(
+            client.sha1.as_deref(),
+            Some("0aa273f125224b8a1a8f6f4f0f3b8e6a5f4c3b2a")
+        );
         // 库列表
         assert_eq!(v.libraries.len(), 4);
         assert!(v.minecraft_arguments.is_none());

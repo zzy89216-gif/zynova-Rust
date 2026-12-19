@@ -10,6 +10,7 @@ members = [
     "crates/zynova-ui",
     "crates/zynova-platform",
     "crates/zynova-ai",
+    "crates/zynova-game",
     "crates/zynova-app",
 ]
 
@@ -25,6 +26,7 @@ zynova-config = { path = "crates/zynova-config" }
 zynova-network = { path = "crates/zynova-network" }
 zynova-storage = { path = "crates/zynova-storage" }
 zynova-download = { path = "crates/zynova-download" }
+zynova-game = { path = "crates/zynova-game" }
 zynova-update = { path = "crates/zynova-update" }
 zynova-ui = { path = "crates/zynova-ui" }
 zynova-platform = { path = "crates/zynova-platform" }
@@ -62,6 +64,10 @@ chrono = { version = "0.4", features = ["serde"] }
 dirs = "5"
 url = "2"
 async-trait = "0.1"
+sha2 = "0.10"
+flate2 = "1"
+tar = "0.4"
+zip = { version = "2", default-features = false, features = ["deflate"] }
 slint = "1.19"
 slint-build = "1.19"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }

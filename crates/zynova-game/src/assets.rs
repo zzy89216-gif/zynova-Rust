@@ -61,7 +61,11 @@ pub fn asset_object_path(hash: &str) -> CoreResult<PathBuf> {
 /// 资产对象的下载地址（按需走 BMCLAPI 镜像）。
 pub fn asset_url(hash: &str, use_mirror: bool) -> CoreResult<String> {
     let hash = normalize_hash(hash)?;
-    let base = if use_mirror { ASSETS_MIRROR } else { ASSETS_BASE };
+    let base = if use_mirror {
+        ASSETS_MIRROR
+    } else {
+        ASSETS_BASE
+    };
     Ok(format!("{base}/{}/{}", &hash[..2], hash))
 }
 
@@ -69,7 +73,11 @@ pub fn asset_url(hash: &str, use_mirror: bool) -> CoreResult<String> {
 ///
 /// 同一哈希去重（多个逻辑路径共享同一对象）；任务名携带首个逻辑路径，
 /// 便于排查。地址按需走 BMCLAPI 镜像。
-pub fn asset_tasks(index: &AssetIndex, assets_dir: &Path, use_mirror: bool) -> CoreResult<Vec<TaskSpec>> {
+pub fn asset_tasks(
+    index: &AssetIndex,
+    assets_dir: &Path,
+    use_mirror: bool,
+) -> CoreResult<Vec<TaskSpec>> {
     let mut seen = BTreeSet::new();
     let mut tasks = Vec::new();
     for (logical_path, obj) in &index.objects {
@@ -173,9 +181,14 @@ mod tests {
             .unwrap();
         assert_eq!(
             click.dest,
-            PathBuf::from("/data/zynova/games/assets/objects/9e/9ea1b80ddb116f0355d5f9107ba8c6c4d20b44f5")
+            PathBuf::from(
+                "/data/zynova/games/assets/objects/9e/9ea1b80ddb116f0355d5f9107ba8c6c4d20b44f5"
+            )
         );
-        assert_eq!(click.sha1.as_deref(), Some("9ea1b80ddb116f0355d5f9107ba8c6c4d20b44f5"));
+        assert_eq!(
+            click.sha1.as_deref(),
+            Some("9ea1b80ddb116f0355d5f9107ba8c6c4d20b44f5")
+        );
         assert_eq!(click.expected_size, Some(3784));
         assert_eq!(click.tag.as_deref(), Some("mc-assets"));
         assert!(click.sources[0].starts_with("https://resources.download.minecraft.net/"));
@@ -188,7 +201,10 @@ mod tests {
         let official = asset_index_task(info, Path::new("/assets"), false).unwrap();
         assert_eq!(official.dest, PathBuf::from("/assets/indexes/5.json"));
         assert!(official.sources[0].starts_with("https://piston-meta.mojang.com/"));
-        assert_eq!(official.sha1.as_deref(), Some("4046abb2677b6e2d1c2a2b7d0e4f5f6a7b8c9d0e"));
+        assert_eq!(
+            official.sha1.as_deref(),
+            Some("4046abb2677b6e2d1c2a2b7d0e4f5f6a7b8c9d0e")
+        );
 
         let mirrored = asset_index_task(info, Path::new("/assets"), true).unwrap();
         assert!(mirrored.sources[0].starts_with(manifest::BMCLAPI_BASE));

@@ -15,7 +15,8 @@ pub const OFFICIAL_MANIFEST_URL: &str =
 pub const BMCLAPI_BASE: &str = "https://bmclapi2.bangbang93.com";
 
 /// BMCLAPI 版本清单地址。
-pub const BMCLAPI_MANIFEST_URL: &str = "https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json";
+pub const BMCLAPI_MANIFEST_URL: &str =
+    "https://bmclapi2.bangbang93.com/mc/game/version_manifest_v2.json";
 
 /// BMCLAPI 库（maven）镜像前缀，对应 `libraries.minecraft.net` 等库源。
 pub const BMCLAPI_LIBRARIES: &str = "https://bmclapi2.bangbang93.com/libraries";
@@ -196,16 +197,25 @@ mod tests {
     fn mirror_rewrite_rules() {
         // 版本元数据（piston-meta / launchermeta）
         assert_eq!(
-            mirror_url("https://piston-meta.mojang.com/v1/packages/aa/1.20.1.json", true),
+            mirror_url(
+                "https://piston-meta.mojang.com/v1/packages/aa/1.20.1.json",
+                true
+            ),
             format!("{BMCLAPI_BASE}/v1/packages/aa/1.20.1.json")
         );
         assert_eq!(
-            mirror_url("https://launchermeta.mojang.com/v1/packages/bb/x.json", true),
+            mirror_url(
+                "https://launchermeta.mojang.com/v1/packages/bb/x.json",
+                true
+            ),
             format!("{BMCLAPI_BASE}/v1/packages/bb/x.json")
         );
         // 客户端 jar（piston-data）
         assert_eq!(
-            mirror_url("https://piston-data.mojang.com/v1/objects/cc/client.jar", true),
+            mirror_url(
+                "https://piston-data.mojang.com/v1/objects/cc/client.jar",
+                true
+            ),
             format!("{BMCLAPI_BASE}/v1/objects/cc/client.jar")
         );
         // 库

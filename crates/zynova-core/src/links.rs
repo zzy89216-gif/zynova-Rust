@@ -2,6 +2,13 @@
 
 // ---- 本项目 ----
 
+/// Android 应用包名（区别于上游 ZalithLauncher / ZyNova）。
+pub const ANDROID_PACKAGE: &str = "com.zzy89216.zynovarust";
+/// 应用显示名。
+pub const APP_NAME: &str = "ZyNova Rust";
+/// 公共存储里的根目录名（/sdcard/zynova-Rust）。
+pub const PUBLIC_DIR_NAME: &str = "zynova-Rust";
+
 pub const REPO_URL: &str = "https://github.com/zzy89216-gif/zynova-Rust";
 pub const RELEASES_API: &str = "https://api.github.com/repos/zzy89216-gif/zynova-Rust/releases";
 pub const RELEASES_LATEST_API: &str =

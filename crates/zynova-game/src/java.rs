@@ -149,7 +149,9 @@ async fn scan_children(root: &Path, depth: usize) -> Vec<JavaRuntime> {
                 path: candidate,
                 major,
             }),
-            Err(e) => tracing::warn!(target: "zynova_game::java", "跳过无法识别的 Java {}: {e}", candidate.display()),
+            Err(e) => {
+                tracing::warn!(target: "zynova_game::java", "跳过无法识别的 Java {}: {e}", candidate.display())
+            }
         }
     }
     found
@@ -355,15 +357,25 @@ mod tests {
     #[test]
     fn parse_java_version_outputs() {
         assert_eq!(
-            parse_java_version_output("openjdk version \"17.0.9\" 2023-10-17\nOpenJDK Runtime Environment"),
+            parse_java_version_output(
+                "openjdk version \"17.0.9\" 2023-10-17\nOpenJDK Runtime Environment"
+            ),
             Some(17)
         );
         assert_eq!(
-            parse_java_version_output("java version \"1.8.0_392\"\nJava(TM) SE Runtime Environment"),
+            parse_java_version_output(
+                "java version \"1.8.0_392\"\nJava(TM) SE Runtime Environment"
+            ),
             Some(8)
         );
-        assert_eq!(parse_java_version_output("openjdk version \"21\" 2023-09-19"), Some(21));
-        assert_eq!(parse_java_version_output("openjdk version \"21.0.3-ea\""), Some(21));
+        assert_eq!(
+            parse_java_version_output("openjdk version \"21\" 2023-09-19"),
+            Some(21)
+        );
+        assert_eq!(
+            parse_java_version_output("openjdk version \"21.0.3-ea\""),
+            Some(21)
+        );
         assert_eq!(parse_java_version_output("no quotes here"), None);
     }
 
@@ -408,7 +420,10 @@ mod tests {
             plan.task.dest,
             jres.join("OpenJDK17U-jre_aarch64_linux_hotspot_17.0.9_9.tar.gz")
         );
-        assert_eq!(plan.sha256, "3d9aa2a1a1a2b2b3c3c4d4d5e5e6f6f7a7b8c8d9e0f1a2b3c4d5e6f7a8b9c0d1");
+        assert_eq!(
+            plan.sha256,
+            "3d9aa2a1a1a2b2b3c3c4d4d5e5e6f6f7a7b8c8d9e0f1a2b3c4d5e6f7a8b9c0d1"
+        );
         assert_eq!(plan.task.expected_size, Some(45_000_000));
         assert_eq!(plan.task.tag.as_deref(), Some("jre"));
         assert_eq!(plan.dest_dir, jres);
@@ -422,14 +437,17 @@ mod tests {
 
     #[test]
     fn verify_sha256_roundtrip() {
-        use sha2::Digest;
         let tmp = std::env::temp_dir().join(format!("zynova-game-sha-{}", std::process::id()));
         std::fs::create_dir_all(&tmp).unwrap();
         let file = tmp.join("data.bin");
         std::fs::write(&file, b"zynova").unwrap();
         let mut hasher = Sha256::new();
         hasher.update(b"zynova");
-        let hex: String = hasher.finalize().iter().map(|b| format!("{b:02x}")).collect();
+        let hex: String = hasher
+            .finalize()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
         assert!(verify_sha256(&file, &hex).is_ok());
         assert!(verify_sha256(&file, &hex.to_uppercase()).is_ok());
         assert!(verify_sha256(&file, "deadbeef").is_err());
@@ -445,8 +463,11 @@ mod tests {
         let bin = root.join("temurin-17").join("bin");
         std::fs::create_dir_all(&bin).unwrap();
         let java = bin.join("java");
-        std::fs::write(&java, "#!/bin/sh\necho 'openjdk version \"17.0.9\" 2023-10-17' >&2\nexit 0\n")
-            .unwrap();
+        std::fs::write(
+            &java,
+            "#!/bin/sh\necho 'openjdk version \"17.0.9\" 2023-10-17' >&2\nexit 0\n",
+        )
+        .unwrap();
         std::fs::set_permissions(&java, std::fs::Permissions::from_mode(0o755)).unwrap();
         // 一个探测失败的假 JRE（脚本退出码非 0）
         let bad_bin = root.join("broken").join("bin");
@@ -466,7 +487,8 @@ mod tests {
 
     #[tokio::test]
     async fn detect_timeout_and_missing_binary_error() {
-        let missing = std::env::temp_dir().join(format!("zynova-game-missing-{}", std::process::id()));
+        let missing =
+            std::env::temp_dir().join(format!("zynova-game-missing-{}", std::process::id()));
         assert!(detect_major_version(&missing).await.is_err());
     }
 }
