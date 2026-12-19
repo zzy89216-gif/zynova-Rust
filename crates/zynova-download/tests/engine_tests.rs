@@ -326,7 +326,7 @@ async fn paused_task_restored_from_history() {
     db.set_download_status(&id.to_string(), "paused", None, None, 2)
         .unwrap();
     let client = Arc::new(HttpClient::new("zynova-download-test").unwrap());
-    let engine = DownloadEngine::new(client, db, test_cfg(1)).await;
+    let engine = DownloadEngine::new(client, db, test_cfg(1));
     let list = engine.list();
     assert_eq!(list.len(), 1);
     assert_eq!(list[0].id, id);
