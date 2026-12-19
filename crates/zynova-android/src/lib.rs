@@ -17,11 +17,9 @@ fn android_main(app: AndroidApp) {
     //   vm_as_ptr -> JavaVM，activity_as_ptr -> Activity。
     let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) }.expect("无法获取 JVM");
     let activity_obj = unsafe { jni::objects::JObject::from_raw(app.activity_as_ptr().cast()) };
-    let env = vm
+    let mut env = vm
         .attach_current_thread_permanently()
-        .expect("无法附着 JVM 线程")
-        .get_env()
-        .expect("无法获取 JNIEnv");
+        .expect("无法附着 JVM 线程");
     let activity_ref = env
         .new_global_ref(&activity_obj)
         .expect("无法创建 Activity 全局引用");
