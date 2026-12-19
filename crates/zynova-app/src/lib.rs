@@ -153,7 +153,7 @@ fn init_services() -> CoreResult<AppContext> {
         conversations,
         manifest: parking_lot::Mutex::new(None),
         installed_cache: parking_lot::Mutex::new(None),
-        settings_tx: settings_tx,
+        settings_tx,
         settings_rx: parking_lot::Mutex::new(Some(settings_rx)),
         version_filter: parking_lot::Mutex::new(String::new()),
         version_search_gen: std::sync::atomic::AtomicU64::new(0),
