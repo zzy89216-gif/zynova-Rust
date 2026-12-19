@@ -1,0 +1,24 @@
+[package]
+name = "zynova-ai"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ZyNova Rust AI 模块：OpenAI 兼容协议、SSE 流式、工具调用与 Agent 循环"
+
+[dependencies]
+zynova-core = { workspace = true }
+zynova-storage = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+async-trait = { workspace = true }
+parking_lot = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }
+
+[lints]
+workspace = true
