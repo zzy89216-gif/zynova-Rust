@@ -19,9 +19,9 @@ chrono = { workspace = true }
 sha2 = { workspace = true }
 uuid = { workspace = true }
 zip = { workspace = true }
-# 新增普通依赖（报告说明）：JRE 的 tar.gz 归档需要 gzip 解流 + tar 解包
-flate2 = "1"
-tar = "0.4"
+# JRE 的 tar.gz 归档需要 gzip 解流 + tar 解包（工作区共享依赖）
+flate2 = { workspace = true }
+tar = { workspace = true }
 
 [lints]
 workspace = true

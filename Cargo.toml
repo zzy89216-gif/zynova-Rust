@@ -28,9 +28,6 @@ zynova-config = { path = "crates/zynova-config" }
 zynova-network = { path = "crates/zynova-network" }
 zynova-storage = { path = "crates/zynova-storage" }
 zynova-download = { path = "crates/zynova-download" }
-zynova-game = { path = "crates/zynova-game" }
-zynova-mods = { path = "crates/zynova-mods" }
-zynova-auth = { path = "crates/zynova-auth" }
 zynova-update = { path = "crates/zynova-update" }
 zynova-ui = { path = "crates/zynova-ui" }
 zynova-platform = { path = "crates/zynova-platform" }
