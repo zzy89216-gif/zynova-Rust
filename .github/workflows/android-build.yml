@@ -3,6 +3,10 @@ name: Android Build
 on:
   workflow_dispatch:
 
+concurrency:
+  group: android-build
+  cancel-in-progress: true
+
 jobs:
   apk:
     name: 构建 ARM64 APK

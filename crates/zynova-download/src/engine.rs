@@ -181,6 +181,43 @@ impl DownloadEngine {
         id
     }
 
+    /// 批量入队：一次事务写库（安装版本时一次几百到上千个任务），
+    /// 避免逐条自动提交；其余行为与 [`Self::enqueue`] 等价。
+    pub fn enqueue_many(&self, specs: Vec<TaskSpec>) -> Vec<TaskId> {
+        if specs.is_empty() {
+            return Vec::new();
+        }
+        let now = now_millis();
+        {
+            let mut inner = self.inner.lock();
+            for spec in &specs {
+                inner.queue.push(QueueEntry {
+                    spec: spec.clone(),
+                    seq: self.seq.fetch_add(1, Ordering::Relaxed),
+                });
+            }
+        }
+        let rows: Vec<zynova_storage::DownloadStart> = specs
+            .iter()
+            .map(|spec| zynova_storage::DownloadStart {
+                id: spec.id.to_string(),
+                name: spec.name.clone(),
+                url: spec.sources.first().cloned().unwrap_or_default(),
+                dest: spec.dest.display().to_string(),
+                size: spec.expected_size,
+                sha1: spec.sha1.clone(),
+                created_at: now,
+            })
+            .collect();
+        let _ = self.db.record_downloads_started(&rows);
+        let ids: Vec<TaskId> = specs.iter().map(|s| s.id).collect();
+        for spec in specs {
+            let _ = self.event_tx.send(DownloadEvent::Queued { id: spec.id });
+        }
+        self.notify.notify_one();
+        ids
+    }
+
     /// 暂停任务（队列内直接摘除；运行中的在数据块边界停下）。
     pub fn pause(&self, id: TaskId) -> bool {
         let mut inner = self.inner.lock();

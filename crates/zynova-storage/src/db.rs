@@ -19,6 +19,17 @@ pub struct DownloadRow {
     pub error: Option<String>,
 }
 
+/// 批量记录下载任务时的单条输入（见 [`Database::record_downloads_started`]）。
+pub struct DownloadStart {
+    pub id: String,
+    pub name: String,
+    pub url: String,
+    pub dest: String,
+    pub size: Option<u64>,
+    pub sha1: Option<String>,
+    pub created_at: i64,
+}
+
 /// 游戏实例行。
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct InstanceRow {
@@ -253,6 +264,38 @@ impl Database {
             ],
         )
         .map_err(sql_err)?;
+        Ok(())
+    }
+
+    /// 批量记录下载任务（单事务）：安装版本时会一次入队上千个库/资产任务，
+    /// 逐条自动提交会带来成百上千次事务开销。
+    pub fn record_downloads_started(&self, items: &[DownloadStart]) -> CoreResult<()> {
+        if items.is_empty() {
+            return Ok(());
+        }
+        let mut conn = self.conn.lock();
+        let tx = conn.transaction().map_err(sql_err)?;
+        {
+            let mut stmt = tx
+                .prepare(
+                    "INSERT OR REPLACE INTO download_history(id, name, url, dest, size, sha1, status, error, created_at, updated_at)
+                     VALUES(?1, ?2, ?3, ?4, ?5, ?6, 'queued', NULL, ?7, ?7)",
+                )
+                .map_err(sql_err)?;
+            for it in items {
+                stmt.execute(rusqlite::params![
+                    it.id.as_str(),
+                    it.name.as_str(),
+                    it.url.as_str(),
+                    it.dest.as_str(),
+                    it.size.map(|s| s as i64),
+                    it.sha1.as_deref(),
+                    it.created_at
+                ])
+                .map_err(sql_err)?;
+            }
+        }
+        tx.commit().map_err(sql_err)?;
         Ok(())
     }
 

@@ -364,9 +364,7 @@ async fn do_install_version(ctx: Arc<AppContext>, id: String) -> CoreResult<()> 
     let features = Features::new();
     let resolved = zynova_game::libraries::resolve_libraries(&version, &os, &features)?;
     let libdir = libraries_dir(&ctx);
-    for spec in zynova_game::libraries::library_tasks(&resolved, &libdir, use_mirror) {
-        ctx.engine.enqueue(spec);
-    }
+    let mut batch = zynova_game::libraries::library_tasks(&resolved, &libdir, use_mirror);
 
     // 资产索引 + 资产对象
     if let Some(ai) = version
@@ -383,10 +381,14 @@ async fn do_install_version(ctx: Arc<AppContext>, id: String) -> CoreResult<()> 
         tokio::fs::create_dir_all(&idx_dir).await?;
         tokio::fs::write(idx_dir.join(format!("{}.json", ai.id)), &idx_text).await?;
         let index = zynova_game::assets::parse_asset_index(&idx_text)?;
-        for spec in zynova_game::assets::asset_tasks(&index, &assets_dir(&ctx), use_mirror)? {
-            ctx.engine.enqueue(spec);
-        }
+        batch.extend(zynova_game::assets::asset_tasks(
+            &index,
+            &assets_dir(&ctx),
+            use_mirror,
+        )?);
     }
+    // 库 + 资产一次性批量入队（单事务写库，避免上千次逐条提交）
+    ctx.engine.enqueue_many(batch);
 
     // 自动创建实例（同名已存在则跳过）
     let exists = ctx
