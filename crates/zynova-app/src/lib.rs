@@ -10,7 +10,7 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use slint::{ComponentHandle, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use tokio_util::sync::CancellationToken;
 use zynova_config::{ConfigManager, SecretsStore};
 use zynova_core::{CoreError, CoreResult, Paths};
@@ -62,9 +62,10 @@ fn init_services() -> CoreResult<AppContext> {
     let paths = init_paths(None)?;
     paths.ensure_layout()?;
 
-    let config = Arc::new(ConfigManager::load_or_create(
-        paths.config_dir().join("config.toml"),
-    )?);
+    let config = Arc::new(
+        ConfigManager::load_or_create(paths.config_dir().join("config.toml"))
+            .map_err(|e| CoreError::Config(e.to_string()))?,
+    );
     let secrets = Arc::new(SecretsStore::load(paths.data_dir().join("secrets.toml")));
     let db = Arc::new(Database::open(&paths.data_dir().join("zynova.db"))?);
 
@@ -208,6 +209,7 @@ fn spawn_event_pump(ctx: Arc<AppContext>, ui: slint::Weak<AppWindow>) {
                 Ok(DownloadEvent::Completed { .. }) => {
                     let _ = zynova_platform::current()
                         .notify("下载完成", "任务已完成，可在下载中心查看");
+                    let ui = ui.clone();
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(ui) = ui.upgrade() {
                             refresh_downloads(&ui);
@@ -215,6 +217,7 @@ fn spawn_event_pump(ctx: Arc<AppContext>, ui: slint::Weak<AppWindow>) {
                     });
                 }
                 Ok(_) => {
+                    let ui = ui.clone();
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(ui) = ui.upgrade() {
                             refresh_downloads(&ui);
