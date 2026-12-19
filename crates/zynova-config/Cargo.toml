@@ -1,0 +1,19 @@
+[package]
+name = "zynova-config"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "ZyNova Rust 配置系统：TOML 配置、版本迁移、原子写入、独立凭据存储"
+
+[dependencies]
+zynova-core = { workspace = true }
+serde = { workspace = true }
+toml = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+parking_lot = { workspace = true }
+chrono = { workspace = true }
+
+[lints]
+workspace = true
