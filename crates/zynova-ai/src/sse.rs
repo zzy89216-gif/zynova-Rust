@@ -101,7 +101,7 @@ mod tests {
     #[test]
     fn events_across_chunk_boundaries() {
         let mut p = SseParser::new();
-        assert!(p.push(b"data: {\"a\"").is_empty());
+        assert!(p.push(b"data: {\"a").is_empty());
         let events = p.push(b"\": 1}\n\ndata: [DONE]\n\n");
         assert_eq!(events, vec![r#"{"a": 1}"#, "[DONE]"]);
     }
