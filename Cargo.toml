@@ -19,7 +19,6 @@ repository = "https://github.com/zzy89216-gif/zynova-Rust"
 
 [workspace.dependencies]
 zynova-core = { path = "crates/zynova-core" }
-zynova-config = { path = "crates/zynova-config" }
 zynova-network = { path = "crates/zynova-network" }
 zynova-storage = { path = "crates/zynova-storage" }
 zynova-download = { path = "crates/zynova-download" }

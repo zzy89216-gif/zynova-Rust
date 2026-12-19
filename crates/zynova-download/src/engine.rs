@@ -92,7 +92,7 @@ struct RunningTask {
     progress: Arc<Mutex<Progress>>,
 }
 
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 struct PausedEntry {
     spec: TaskSpec,
     progress: Progress,
@@ -652,7 +652,7 @@ impl DownloadEngine {
             let part = part.clone();
             let token = token.clone();
             handles.push(tokio::spawn(async move {
-                download_segment(client, url, seg, counter, part, token, whole_file).await
+                download_segment(client, url, seg, counter, part, token.clone(), whole_file).await
             }));
         }
 
@@ -900,7 +900,7 @@ async fn download_segment(
     seg: SegState,
     counter: Arc<AtomicU64>,
     part: PathBuf,
-    token: Arc<CancellationToken>,
+    token: CancellationToken,
     whole_file: bool,
 ) -> CoreResult<()> {
     let seg_len = seg.end.map(|e| e + 1 - seg.start);
@@ -921,7 +921,7 @@ async fn download_segment(
         Some(end) => format!("bytes={pos_before}-{end}"),
         None => format!("bytes={pos_before}-"),
     };
-    let resp = tokio::select! {
+    let mut resp = tokio::select! {
         _ = token.cancelled() => return Err(CoreError::Canceled),
         r = client
             .raw()

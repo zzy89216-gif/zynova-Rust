@@ -13,3 +13,4 @@ pub mod util;
 pub use error::{CoreError, CoreResult};
 pub use event::{Event, EventBus, NotifyLevel};
 pub use paths::Paths;
+pub use util::{human_size, human_speed, now_millis};
