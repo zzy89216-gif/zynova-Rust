@@ -7,6 +7,8 @@
 //! 4. 实现页面回调：已接线的是真实能力；未接线的能力明确提示"尚未接入"，
 //!    绝不假装成功。
 
+use std::cell::RefCell;
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -35,7 +37,13 @@ pub struct AppContext {
     pub modrinth: zynova_mods::modrinth::ModrinthClient,
     pub curseforge: parking_lot::Mutex<Arc<zynova_mods::curseforge::CurseForgeClient>>,
     pub conversations: zynova_ai::ConversationStore,
-    pub manifest: parking_lot::Mutex<Option<zynova_game::VersionManifest>>,
+    pub manifest: parking_lot::Mutex<Option<Arc<zynova_game::VersionManifest>>>,
+    /// 已安装版本缓存（版本目录扫描结果）；安装/启动时失效重扫，搜索不再碰磁盘。
+    pub installed_cache: parking_lot::Mutex<Option<HashSet<String>>>,
+    /// 设置变更队列：UI 线程只入队，后台合并延迟写入（避免按每个按键写盘）。
+    pub settings_tx: tokio::sync::mpsc::UnboundedSender<(String, String)>,
+    pub settings_rx:
+        parking_lot::Mutex<Option<tokio::sync::mpsc::UnboundedReceiver<(String, String)>>>,
     pub version_filter: parking_lot::Mutex<String>,
     pub installing: parking_lot::Mutex<std::collections::HashSet<String>>,
     pub ai_conversation: parking_lot::Mutex<Option<String>>,
@@ -122,6 +130,7 @@ fn init_services() -> CoreResult<AppContext> {
     }
     let conversations = zynova_ai::ConversationStore::new(db.clone());
     let files_path = paths.games_dir();
+    let (settings_tx, settings_rx) = tokio::sync::mpsc::unbounded_channel();
 
     Ok(AppContext {
         config,
@@ -138,6 +147,9 @@ fn init_services() -> CoreResult<AppContext> {
         curseforge: parking_lot::Mutex::new(Arc::new(cf_client)),
         conversations,
         manifest: parking_lot::Mutex::new(None),
+        installed_cache: parking_lot::Mutex::new(None),
+        settings_tx: settings_tx,
+        settings_rx: parking_lot::Mutex::new(Some(settings_rx)),
         version_filter: parking_lot::Mutex::new(String::new()),
         installing: parking_lot::Mutex::new(std::collections::HashSet::new()),
         ai_conversation: parking_lot::Mutex::new(None),
@@ -214,13 +226,61 @@ fn apply_task_rows(ui: &AppWindow, data: TaskRows) {
         ids,
         running_summary,
     } = data;
-    ui.set_download_tasks(ModelRc::from(Rc::new(VecModel::from(rows))));
-    ui.set_task_ids(ModelRc::from(Rc::new(VecModel::from(
-        ids.into_iter()
-            .map(slint::SharedString::from)
-            .collect::<Vec<_>>(),
-    ))));
+
+    // 原地更新：复用同一个 VecModel，只改变化的行，避免 300ms 一次的整模型重建。
+    TASK_MODEL.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        match slot.as_ref() {
+            Some(model) if model.row_count() == rows.len() => {
+                for (i, row) in rows.into_iter().enumerate() {
+                    let changed = match model.row_data(i) {
+                        Some(old) => {
+                            old.name != row.name
+                                || old.state != row.state
+                                || old.progress != row.progress
+                                || old.downloaded != row.downloaded
+                                || old.total != row.total
+                                || old.speed != row.speed
+                        }
+                        None => true,
+                    };
+                    if changed {
+                        model.set_row_data(i, row);
+                    }
+                }
+            }
+            _ => {
+                let model = Rc::new(VecModel::from(rows));
+                *slot = Some(model.clone());
+                ui.set_download_tasks(ModelRc::from(model));
+            }
+        }
+    });
+    TASK_IDS.with(|cell| {
+        let mut slot = cell.borrow_mut();
+        let new_ids: Vec<slint::SharedString> =
+            ids.into_iter().map(slint::SharedString::from).collect();
+        match slot.as_ref() {
+            Some(model) if model.row_count() == new_ids.len() => {
+                for (i, id) in new_ids.into_iter().enumerate() {
+                    if model.row_data(i).as_ref() != Some(&id) {
+                        model.set_row_data(i, id);
+                    }
+                }
+            }
+            _ => {
+                let model = Rc::new(VecModel::from(new_ids));
+                *slot = Some(model.clone());
+                ui.set_task_ids(ModelRc::from(model));
+            }
+        }
+    });
     ui.set_active_download_summary(running_summary.into());
+}
+
+thread_local! {
+    static TASK_MODEL: RefCell<Option<Rc<VecModel<zynova_ui::DownloadTask>>>> = const { RefCell::new(None) };
+    static TASK_IDS: RefCell<Option<Rc<VecModel<slint::SharedString>>>> = const { RefCell::new(None) };
 }
 
 fn refresh_downloads(ui: &AppWindow) {
@@ -395,52 +455,11 @@ pub fn run() {
         });
     }
 
-    // ===== 设置（真实：写配置 + 凭据）=====
+    // ===== 设置：只入队，后台合并延迟写入（写盘不阻塞 UI、不打字一按一写）=====
     {
-        let ctx = ctx.clone();
+        let tx = ctx.settings_tx.clone();
         ui.on_setting_changed(move |key, value| {
-            let Some(ctx) = Some(ctx.clone()) else {
-                return;
-            };
-            match key.as_str() {
-                "ai.base_url" => {
-                    if let Err(e) = ctx
-                        .config
-                        .update_with_backup(|c| c.ai.base_url = value.to_string())
-                    {
-                        let _ = zynova_platform::current().toast(&format!("保存失败: {e}"));
-                    } else {
-                        let _ = zynova_platform::current().toast("已保存");
-                    }
-                }
-                "ai.api_key" => {
-                    let key_id = ctx.config.get().ai.api_key_id;
-                    match ctx.secrets.set(key_id.as_str(), value.as_str()) {
-                        Ok(()) => {
-                            let _ = zynova_platform::current()
-                                .toast("API Key 已保存（本地受保护文件）");
-                        }
-                        Err(e) => {
-                            let _ = zynova_platform::current().toast(&format!("保存失败: {e}"));
-                        }
-                    }
-                }
-                "curseforge.api_key" => {
-                    match ctx.secrets.set(wire::CURSEFORGE_KEY_ID, value.as_str()) {
-                        Ok(()) => {
-                            let client =
-                                zynova_mods::curseforge::CurseForgeClient::new((*ctx.http).clone())
-                                    .with_api_key(value.to_string());
-                            *ctx.curseforge.lock() = Arc::new(client);
-                            let _ = zynova_platform::current().toast("CurseForge API Key 已保存");
-                        }
-                        Err(e) => {
-                            let _ = zynova_platform::current().toast(&format!("保存失败: {e}"));
-                        }
-                    }
-                }
-                _ => {}
-            }
+            let _ = tx.send((key.to_string(), value.to_string()));
         });
     }
 

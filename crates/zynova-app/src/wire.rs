@@ -1,9 +1,10 @@
 //! 业务接线：把各模块能力接到 Slint UI 回调（全部为真实实现）。
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use slint::{ComponentHandle, ModelRc, VecModel};
 use tokio_util::sync::CancellationToken;
@@ -166,15 +167,46 @@ pub fn refresh_accounts(ui: &AppWindow, ctx: &AppContext) {
     ui.set_accounts(ModelRc::from(Rc::new(VecModel::from(items))));
 }
 
+/// 已安装版本集合（带缓存）。安装完成后调用 [`invalidate_installed_cache`]。
+fn installed_versions(ctx: &AppContext) -> HashSet<String> {
+    if let Some(set) = ctx.installed_cache.lock().clone() {
+        return set;
+    }
+    let mut set: HashSet<String> = ctx
+        .instances
+        .list()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| r.game_version)
+        .collect();
+    let vdir = versions_dir(ctx);
+    if let Ok(rd) = std::fs::read_dir(&vdir) {
+        for e in rd.flatten() {
+            if let Some(name) = e.file_name().to_str() {
+                if e.path().join(format!("{name}.json")).exists() {
+                    set.insert(name.to_string());
+                }
+            }
+        }
+    }
+    *ctx.installed_cache.lock() = Some(set.clone());
+    set
+}
+
+/// 使已安装版本缓存失效（安装 / 创建实例后调用）。
+pub fn invalidate_installed_cache(ctx: &AppContext) {
+    *ctx.installed_cache.lock() = None;
+}
+
 pub fn refresh_versions(ui: &AppWindow, ctx: &AppContext) {
+    // Arc 克隆（O(1)），不再每次刷新复制 700+ 条清单。
     let manifest = ctx.manifest.lock().clone();
     let Some(manifest) = manifest else {
         return;
     };
     let filter = ctx.version_filter.lock().to_lowercase();
-    let instances = ctx.instances.list().unwrap_or_default();
-    let installed: HashSet<String> = instances.iter().map(|i| i.game_version.clone()).collect();
-    let vdir = versions_dir(ctx);
+    // 已安装集合走缓存：之前每次按键都要对 700+ 个版本各做一次磁盘存在性检查。
+    let installed = installed_versions(ctx);
     let mut items: Vec<zynova_ui::VersionEntry> = manifest
         .versions
         .iter()
@@ -183,13 +215,11 @@ pub fn refresh_versions(ui: &AppWindow, ctx: &AppContext) {
             id: v.id.clone().into(),
             r#type: version_type_label(v.kind).into(),
             release_time: v.release_time.chars().take(10).collect::<String>().into(),
-            installed: installed.contains(&v.id)
-                || vdir.join(&v.id).join(format!("{}.json", v.id)).exists(),
+            installed: installed.contains(&v.id),
         })
         .collect();
-    // 一次最多渲染 500 条（官方清单 700+ 条），输入关键词可缩小范围；
-    // 避免每次按键都让 Slint 重建全部行模型。
-    items.truncate(500);
+    // 一次最多渲染 200 条（官方清单 700+ 条），输入关键词可缩小范围。
+    items.truncate(200);
     ui.set_versions(ModelRc::from(Rc::new(VecModel::from(items))));
 }
 
@@ -268,12 +298,12 @@ async fn fetch_text(ctx: &AppContext, url: &str) -> CoreResult<String> {
         .map_err(|e| CoreError::network(format!("读取响应失败: {e}")))
 }
 
-async fn ensure_manifest(ctx: &AppContext) -> CoreResult<zynova_game::VersionManifest> {
+async fn ensure_manifest(ctx: &AppContext) -> CoreResult<Arc<zynova_game::VersionManifest>> {
     if let Some(m) = ctx.manifest.lock().clone() {
         return Ok(m);
     }
     let use_mirror = ctx.config.get().network.use_bmclapi_mirror;
-    let manifest = zynova_game::manifest::fetch_manifest(use_mirror).await?;
+    let manifest = Arc::new(zynova_game::manifest::fetch_manifest(use_mirror).await?);
     *ctx.manifest.lock() = Some(manifest.clone());
     Ok(manifest)
 }
@@ -668,8 +698,8 @@ async fn do_add_authlib(
     username: &str,
     password: &str,
 ) -> CoreResult<String> {
+    // 直接走 authenticate：之前先拉一次服务器元数据再登录，多一个 RTT。
     let root = zynova_auth::authlib::normalize_server_root(address);
-    let _meta = zynova_auth::authlib::fetch_server_meta(ctx.http.raw(), &root).await?;
     let client = zynova_auth::AuthlibClient::new(
         ctx.http.raw().clone(),
         &root,
@@ -685,7 +715,7 @@ async fn do_add_authlib(
 
 fn ui_ai_messages(ctx: &AppContext, conv_id: &str) -> Vec<zynova_ui::AiMessage> {
     ctx.conversations
-        .history_window(conv_id, 200)
+        .history_window(conv_id, 60)
         .unwrap_or_default()
         .into_iter()
         .filter(|m| m.role != "system")
@@ -731,6 +761,7 @@ async fn do_ai_turn(
     let mut assistant = String::new();
     let ui_weak = ui.clone();
     let base_ui = history_ui;
+    let mut last_push = Instant::now() - Duration::from_secs(1);
     let result = zynova_ai::run_agent(
         &provider,
         &registry,
@@ -741,7 +772,17 @@ async fn do_ai_turn(
         |event| {
             if let zynova_ai::AgentEvent::TextDelta(text) = event {
                 assistant.push_str(&text);
+                // 流式增量很密（每个 token 一条事件）：最多每 80ms 刷一次 UI，
+                // 避免每个 token 都克隆历史 + 替换整个消息模型。
+                let now = Instant::now();
+                if now.duration_since(last_push) < Duration::from_millis(80) {
+                    return;
+                }
+                last_push = now;
                 let mut rows = base_ui.clone();
+                if rows.len() > 60 {
+                    rows.drain(0..rows.len() - 60);
+                }
                 rows.push(zynova_ui::AiMessage {
                     role: "assistant".into(),
                     content: assistant.clone().into(),
@@ -766,6 +807,64 @@ async fn do_ai_turn(
         }
         Err(CoreError::Canceled) => Ok(()),
         Err(e) => Err(e),
+    }
+}
+
+/// 应用一条设置（后台线程执行）：配置写盘 / 凭据写入 / CurseForge 客户端重建。
+fn apply_setting(ctx: &AppContext, key: &str, value: &str) {
+    match key {
+        "ai.base_url" => {
+            if let Err(e) = ctx
+                .config
+                .update_with_backup(|c| c.ai.base_url = value.to_string())
+            {
+                toast(&format!("保存失败: {e}"));
+            } else {
+                toast("已保存");
+            }
+        }
+        "ai.api_key" => {
+            let key_id = ctx.config.get().ai.api_key_id;
+            match ctx.secrets.set(key_id.as_str(), value) {
+                Ok(()) => toast("API Key 已保存（本地受保护文件）"),
+                Err(e) => toast(&format!("保存失败: {e}")),
+            }
+        }
+        "curseforge.api_key" => match ctx.secrets.set(CURSEFORGE_KEY_ID, value) {
+            Ok(()) => {
+                let client = zynova_mods::curseforge::CurseForgeClient::new((*ctx.http).clone())
+                    .with_api_key(value.to_string());
+                *ctx.curseforge.lock() = Arc::new(client);
+                toast("CurseForge API Key 已保存");
+            }
+            Err(e) => toast(&format!("保存失败: {e}")),
+        },
+        _ => {}
+    }
+}
+
+/// 设置合并写入：350ms 内的多次修改合并为一次写盘。
+async fn run_settings_debounce(
+    ctx: Arc<AppContext>,
+    mut rx: tokio::sync::mpsc::UnboundedReceiver<(String, String)>,
+) {
+    let mut pending: HashMap<String, String> = HashMap::new();
+    loop {
+        match tokio::time::timeout(Duration::from_millis(350), rx.recv()).await {
+            Ok(Some((key, value))) => {
+                pending.insert(key, value);
+            }
+            Ok(None) => break,
+            Err(_) => {
+                if pending.is_empty() {
+                    continue;
+                }
+                let items: Vec<(String, String)> = pending.drain().collect();
+                for (key, value) in items {
+                    apply_setting(&ctx, &key, &value);
+                }
+            }
+        }
     }
 }
 
@@ -796,6 +895,13 @@ pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
         let ui_weak = ui_weak.clone();
         tokio::spawn(async move {
             load_manifest(ctx, ui_weak).await;
+        });
+    }
+    // 设置合并写入任务（UI 线程只把修改塞进 channel）
+    if let Some(rx) = ctx.settings_rx.lock().take() {
+        let ctx = ctx.clone();
+        tokio::spawn(async move {
+            run_settings_debounce(ctx, rx).await;
         });
     }
 
@@ -831,6 +937,7 @@ pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
                 match res {
                     Ok(()) => {
                         toast(&format!("{id} 下载任务已创建，实例已建立"));
+                        invalidate_installed_cache(&ctx);
                         ui_call(&ui_weak, move |ui| {
                             refresh_instances(ui, &ctx);
                             refresh_versions(ui, &ctx);
@@ -905,6 +1012,7 @@ pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
                 {
                     Ok(row) => {
                         toast(&format!("已创建实例 {}", row.name));
+                        invalidate_installed_cache(&ctx);
                         ui_call(&ui_weak, move |ui| refresh_instances(ui, &ctx));
                     }
                     Err(e) => toast(&format!("创建实例失败: {e}")),
@@ -1325,5 +1433,40 @@ mod perf_tests {
         );
         assert!(!items.is_empty());
         assert!(elapsed.as_secs() < 1);
+    }
+}
+
+#[cfg(test)]
+mod perf_tests_extra {
+    use super::*;
+    use std::time::Instant;
+
+    /// 基准：版本列表“已安装”判定的 700 次磁盘 stat（旧实现每次搜索按键都做）
+    /// vs 缓存 HashSet 查找（新实现）。
+    #[test]
+    fn perf_installed_check_700_versions() {
+        let tmp = std::env::temp_dir().join(format!("zynova-perf-{}", std::process::id()));
+        let vdir = tmp.join("versions");
+        let _ = std::fs::create_dir_all(&vdir);
+        let start = Instant::now();
+        for i in 0..700 {
+            let _ = vdir
+                .join(format!("v{i}"))
+                .join(format!("v{i}.json"))
+                .exists();
+        }
+        let uncached = start.elapsed();
+        let set: HashSet<String> = (0..700).map(|i| format!("v{i}")).collect();
+        let start = Instant::now();
+        for i in 0..700 {
+            let _ = set.contains(&format!("v{i}"));
+        }
+        let cached = start.elapsed();
+        println!(
+            "PERF installed_check x700: fs_stat={:?} cached_set={:?}",
+            uncached, cached
+        );
+        assert_eq!(set.len(), 700);
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }
