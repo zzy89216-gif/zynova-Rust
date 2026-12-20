@@ -71,7 +71,7 @@ impl Platform for AndroidPlatform {
             if obj.is_null() {
                 return Ok(String::new());
             }
-            let s = env.call_method(&obj, "getAbsolutePath", "()Ljava/lang/String;", &[])?.l()?;
+            let s = env.call_method(&obj, "getAbsolutePath", "()Ljava/lang/String;", &[])?;
             let jstr: JString = s.l()?.into();
             Ok(env.get_string(&jstr)?.to_string_lossy().into_owned())
         })?;
@@ -83,7 +83,7 @@ impl Platform for AndroidPlatform {
             let obj = env
                 .call_method(self.activity(), "getFilesDir", "()Ljava/io/File;", &[])?
                 .l()?;
-            let s = env.call_method(&obj, "getAbsolutePath", "()Ljava/lang/String;", &[])?.l()?;
+            let s = env.call_method(&obj, "getAbsolutePath", "()Ljava/lang/String;", &[])?;
             let jstr: JString = s.l()?.into();
             Ok(PathBuf::from(env.get_string(&jstr)?.to_string_lossy().into_owned()))
         })
