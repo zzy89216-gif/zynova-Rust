@@ -50,14 +50,44 @@ jobs:
           echo "CC_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
           echo "CXX_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++" >> "$GITHUB_ENV"
           echo "AR_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar" >> "$GITHUB_ENV"
-          # 静态链接 C 运行时 + libc++：libzynova_android.so 自包含 C++ 标准库，
-          # 不再依赖 APK 内打包的 libc++_shared.so（其版本由上游构建决定，不可控）。
-          echo "RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV"
+          # 静态链 C++ 运行时（libc++ / libc++abi / libunwind）：
+          # libzynova_android.so 自包含 C++ 标准库，运行时不再依赖 APK 内的
+          # libc++_shared.so（其版本历史上有过混用，曾导致 dlopen 缺符号崩溃）。
+          # 注意：不能用 +crt-static —— android target 加它会直接禁止 cdylib。
+          SYSLIB="$NDK/sysroot/usr/lib/aarch64-linux-android"
+          CLANG_LIB=$(ls -d "$NDK"/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/*/lib/linux/aarch64 2>/dev/null | head -1 || true)
+          echo "--- 静态 C++ 运行时候选 ---"
+          ls -la "$SYSLIB" | grep -E 'libc\+\+|libunwind' || true
+          [ -n "$CLANG_LIB" ] && ls -la "$CLANG_LIB" | grep -E 'libc\+\+|libunwind' || true
+          if [ -n "$CLANG_LIB" ] && [ -f "$CLANG_LIB/libc++.a" ]; then
+            CPP_ARGS="-L$CLANG_LIB -lc++ -lc++abi -lunwind"
+          elif [ -f "$SYSLIB/libc++_static.a" ]; then
+            CPP_ARGS="-L$SYSLIB -l:libc++_static.a"
+            [ -f "$SYSLIB/libc++abi.a" ] && CPP_ARGS="$CPP_ARGS -l:libc++abi.a"
+            [ -f "$SYSLIB/libunwind.a" ] && CPP_ARGS="$CPP_ARGS -l:libunwind.a"
+          else
+            echo "::error::找不到可静态链接的 C++ 运行时库（NDK=$NDK）"
+            exit 1
+          fi
+          FLAGS=$(echo "$CPP_ARGS" | sed 's/ / -C link-arg=/g; s/^/-C link-arg=/')
+          echo "RUSTFLAGS=$FLAGS" >> "$GITHUB_ENV"
+          echo "最终 RUSTFLAGS=$FLAGS"
 
       - name: 编译 Rust 动态库（arm64）
         run: |
           cd crates/zynova-android
           cargo build --release --target aarch64-linux-android
+
+      - name: 校验 .so 无未定义 C++ 符号（防 UnsatisfiedLinkError 复发）
+        run: |
+          SO=crates/zynova-android/target/aarch64-linux-android/release/libzynova_android.so
+          UND=$(readelf --dyn-syms -W "$SO" | awk '$7=="UND"' | grep -cE '__ndk1|__cxa|_Unwind_|__gxx' || true)
+          echo "未定义 C++ 相关符号数: $UND"
+          if [ "$UND" -gt 0 ]; then
+            readelf --dyn-syms -W "$SO" | awk '$7=="UND"' | grep -E '__ndk1|__cxa|_Unwind_|__gxx'
+            echo "::error::.so 仍引用外部 C++ 运行时，拒绝打包"
+            exit 1
+          fi
 
       - name: 锁定 Gradle 使用 setup-ndk 安装的 NDK（runner 自带 SDK 里可能混有旧 NDK）
         run: |
