@@ -127,17 +127,17 @@ if nsbypass.exists():
 #endif''', 1)
         nsbypass.write_text(text, encoding="utf-8")
         print("[patch] nsbypass.c 已适配 NDK r30")
-+
-+awt_bridge = module / "src" / "main" / "jni" / "awt_bridge.c"
-+if awt_bridge.exists():
-+    text = awt_bridge.read_text(encoding="utf-8")
-+    fixed = text.replace(
-+        "ReleaseIntArrayElements(runtimeJNIEnvPtr_GRAPHICS, jreRgbArray, rgbArray, NULL);",
-+        "ReleaseIntArrayElements(runtimeJNIEnvPtr_GRAPHICS, jreRgbArray, rgbArray, 0);",
-+    )
-+    if fixed != text:
-+        awt_bridge.write_text(fixed, encoding="utf-8")
-+        print("[patch] awt_bridge.c 已修正 jint mode 参数（clang 21 拒绝 NULL 隐式转换）")
+
+awt_bridge = module / "src" / "main" / "jni" / "awt_bridge.c"
+if awt_bridge.exists():
+    text = awt_bridge.read_text(encoding="utf-8")
+    fixed = text.replace(
+        "ReleaseIntArrayElements(runtimeJNIEnvPtr_GRAPHICS, jreRgbArray, rgbArray, NULL);",
+        "ReleaseIntArrayElements(runtimeJNIEnvPtr_GRAPHICS, jreRgbArray, rgbArray, 0);",
+    )
+    if fixed != text:
+        awt_bridge.write_text(fixed, encoding="utf-8")
+        print("[patch] awt_bridge.c 已修正 jint mode 参数（clang 21 拒绝 NULL 隐式转换）")
 # 去掉其它 ABI 的预编译库（只发 arm64）
 for abi in ("armeabi-v7a", "x86", "x86_64"):
     d = module / "src" / "main" / "jniLibs" / abi
