@@ -37,16 +37,17 @@ jobs:
       - name: 安装 Gradle 缓存
         uses: gradle/actions/setup-gradle@v4
 
-      - name: 安装 Android NDK r25c（25.2.9519653，与上游引擎一致，保证 libc++_shared ABI 匹配）
-        uses: nttld/setup-ndk@v1
-        id: ndk
-        with:
-          ndk-version: r25c
-          add-to-path: false
+      - name: 安装 Android NDK r30（clang 21，与 skia 预编译库的工具链一致）
+        run: |
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/ndk.zip" "https://dl.google.com/android/repository/android-ndk-r30-linux.zip"
+          mkdir -p "$RUNNER_TEMP/ndk"
+          unzip -q "$RUNNER_TEMP/ndk.zip" -d "$RUNNER_TEMP/ndk"
+          echo "NDK=$RUNNER_TEMP/ndk/android-ndk-r30" >> "$GITHUB_ENV"
+          echo "NDK 安装完成: $RUNNER_TEMP/ndk/android-ndk-r30"
 
       - name: 配置 Rust 交叉编译环境（显式链接 r25c libc++_shared）
         run: |
-          NDK="${{ steps.ndk.outputs.ndk-path }}"
+          NDK="${NDK:?NDK 环境变量未设置}"
           echo "ANDROID_NDK_ROOT=$NDK" >> "$GITHUB_ENV"
           echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
           echo "CC_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
@@ -81,9 +82,9 @@ jobs:
           echo "== C++ 族 UND 符号 =="
           readelf --dyn-syms -W "$SO" | awk '$7=="UND"{print $8}' | grep -E '^(_Z|__cxa|_Unwind|__gxx)' | sort -u || echo "(无)"
 
-      - name: 锁定 Gradle 使用 setup-ndk 安装的 NDK（runner 自带 SDK 里可能混有旧 NDK）
+      - name: 锁定 Gradle 使用刚安装的 NDK（runner 自带 SDK 里可能混有旧 NDK）
         run: |
-          NDK="${{ steps.ndk.outputs.ndk-path }}"
+          NDK="${NDK:?NDK 环境变量未设置}"
           printf 'sdk.dir=%s\nndk.dir=%s\n' "$ANDROID_HOME" "$NDK" > upstream/zynova/local.properties
           cat upstream/zynova/local.properties
 
@@ -126,11 +127,8 @@ jobs:
           cxx = [n for n in names if n.endswith('lib/arm64-v8a/libc++_shared.so')]
           assert main, 'APK 缺 lib/arm64-v8a/libzynova_android.so'
           assert cxx, 'APK 缺 lib/arm64-v8a/libc++_shared.so'
+          libs = sorted(n for n in names if n.startswith('lib/arm64-v8a/') and n.endswith('.so'))
           d = tempfile.mkdtemp()
-          p_main = os.path.join(d, 'main.so')
-          p_cxx = os.path.join(d, 'libcxx.so')
-          open(p_main, 'wb').write(z.read(main[0]))
-          open(p_cxx, 'wb').write(z.read(cxx[0]))
 
           def dyn(p):
               out = subprocess.run(['readelf', '--dyn-syms', '-W', p], capture_output=True, text=True).stdout
@@ -146,34 +144,45 @@ jobs:
                       exp.add(name)
               return und, exp
 
-          und_main, _ = dyn(p_main)
+          def read_zip(n, out):
+              open(out, 'wb').write(z.read(n))
+
+          p_cxx = os.path.join(d, 'libc++_shared.so')
+          read_zip(cxx[0], p_cxx)
           _, exp_cxx = dyn(p_cxx)
+          all_exp = set(exp_cxx)
+          checked = []
+          for n in libs:
+              p = os.path.join(d, os.path.basename(n))
+              read_zip(n, p)
+              _, e = dyn(p)
+              all_exp |= e
+              checked.append((n, p))
+
           bionic = {'__cxa_atexit', '__cxa_finalize', '__cxa_thread_atexit_impl',
                     '__stack_chk_fail', '__stack_chk_guard'}
           pat = re.compile(r'^(_Z|__cxa|_Unwind|__gxx)')
-          cxx_und = sorted(s for s in und_main if pat.match(s))
-          needed = subprocess.run(['readelf', '-d', p_main], capture_output=True, text=True).stdout
-          print('== .so NEEDED ==')
-          print('\n'.join(l.strip() for l in needed.splitlines() if 'NEEDED' in l) or '(无)')
+          fail = False
           print('== APK 内 libc++_shared 导出符号数:', len(exp_cxx), '==')
-          print('== .so C++ 族未定义符号:', len(cxx_und), '个 ==')
-          missing = []
-          for s in cxx_und:
-              if s in exp_cxx:
-                  src = 'libc++_shared'
-              elif s in bionic:
-                  src = 'bionic'
-              else:
-                  src = '!!APK 内无人提供'
-                  missing.append(s)
-              print('  ', s, '->', src)
-          if 'libc++_shared.so' not in needed:
-              print('::error::.so 的 NEEDED 没有挂上 libc++_shared.so')
+          for n, p in checked:
+              und, _ = dyn(p)
+              cxx_und = sorted(s for s in und if pat.match(s))
+              missing = [s for s in cxx_und if s not in all_exp and s not in bionic]
+              print(f'-- {n}: C++ 族 UND {len(cxx_und)} 个, 缺失 {len(missing)} 个')
+              for s in missing:
+                  print('   !!APK 内无人提供:', s)
+                  fail = True
+              if n.endswith('libzynova_android.so'):
+                  needed = subprocess.run(['readelf', '-d', p], capture_output=True, text=True).stdout
+                  print('   NEEDED:', ' | '.join(l.strip() for l in needed.splitlines() if 'NEEDED' in l))
+                  if 'libc++_shared.so' not in needed:
+                      print('   !!NEEDED 没有挂上 libc++_shared.so')
+                      fail = True
+          if fail:
+              print('::error::APK 交叉校验未通过：存在运行时无法解析的符号，拒绝发布')
               sys.exit(1)
-          if missing:
-              print('::error::以下 C++ 符号 APK 内无人提供，dlopen 必炸:', missing)
-              sys.exit(1)
-          print('APK 交叉校验通过：.so 引用的所有 C++ 符号都能在 APK 内解析')
+          print('APK 交叉校验通过：所有库的 C++ 符号都能在 APK 内解析')
+
           PYEOF
 
       - name: 上传 APK

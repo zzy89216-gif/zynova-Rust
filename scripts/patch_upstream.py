@@ -53,6 +53,14 @@ text = text.replace(anchor, anchor + '''
             abiFilters += listOf("arm64-v8a")
         }
 ''', 1)
+# NDK 对齐 rust-skia 预编译库的 clang 21 工具链（r30 = 30.0.16248370），
+# 其 libc++_shared 才有 skia 预编译对象引用的 __ndk1 新符号
+old_ndk = 'ndkVersion = "25.2.9519653"'
+new_ndk = 'ndkVersion = "30.0.16248370"'
+if old_ndk in text:
+    text = text.replace(old_ndk, new_ndk, 1)
+elif new_ndk not in text:
+    raise SystemExit("[patch] 未找到 ndkVersion 行，无法对齐 NDK 版本")
 build.write_text(text, encoding="utf-8")
 
 # ---- 3) AndroidManifest.xml ----
