@@ -29,7 +29,9 @@ jobs:
       - name: Rust 构建缓存
         uses: Swatinem/rust-cache@v2
         with:
-          # 与 android-build.yml 保持一致：换新 key 强制全量重编（清掉 clang 17/21 编的 C++ 对象）。
+          # 与 android-build.yml 保持一致：换 prefix-key 断开旧缓存（旧缓存混有
+          # clang 17/21 编译的 C++ 对象，restore-keys 前缀回退会把它原样恢复）。
+          prefix-key: v1-r25c-fresh
           key: rust-android-r25c-clean-v1
 
       - name: 安装 Gradle 缓存
@@ -55,13 +57,14 @@ jobs:
           # 2) 链接期显式挂上 r25c 的 libc++_shared —— .so 的 NEEDED 会带上
           #    libc++_shared.so（与 APK 内该库 ABI 完全一致），且任何解析不了的
           #    C++ 符号在链接期就报错，不再静默放行拖到运行时 dlopen 才炸。
+          #    --no-undefined 让解析不了的符号直接在链接期报错（坏缓存快速失败）。
           SYSLIB="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android"
           [ -f "$SYSLIB/libc++_shared.so" ] || { echo "::error::r25c sysroot 缺 libc++_shared.so: $SYSLIB"; exit 1; }
           # 单独目录再 -L：避免 -L$SYSLIB 顶层让 -lc/-llog 等误链到顶层静态库
           CXXLIB="$RUNNER_TEMP/zynova-cxx-shared"
           mkdir -p "$CXXLIB"
           cp "$SYSLIB/libc++_shared.so" "$CXXLIB/"
-          FLAGS="-C link-arg=-L$CXXLIB -C link-arg=-lc++_shared"
+          FLAGS="-C link-arg=-L$CXXLIB -C link-arg=-lc++_shared -C link-arg=-Wl,--no-undefined"
           echo "RUSTFLAGS=$FLAGS" >> "$GITHUB_ENV"
           echo "最终 RUSTFLAGS=$FLAGS"
 
