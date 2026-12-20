@@ -1,4 +1,4 @@
-# 测试报告（v0.1.1）
+# 测试报告（v0.1.3）
 
 ## 环境与方法
 
@@ -10,7 +10,7 @@
   - 性能基准：`cargo test -p zynova-app --lib perf -- --nocapture`
   - Android arm64 编译检查：`cargo check --workspace --target aarch64-linux-android`
 - Android 打包：`android-build.yml` / `release.yml`
-  - Rust 动态库用 NDK r25c 交叉编译（与上游引擎同一 NDK）
+- Rust 动态库用 NDK r30（clang 21）交叉编译（与 skia 预编译库同一工具链）
   - 上游 ZyNova 引擎源码 vendored 在 `upstream/zynova/`，CI 内打补丁（包名 / NativeActivity 入口 / Kotlin 桥 / .so）
   - Gradle `:ZalithLauncher:assembleRelease` 产出 APK 并发布到 GitHub Release
 - 本地验证：开发机（aarch64 Linux）`cargo test --workspace` 与 CI 同样全绿；本地无 clippy。
@@ -46,16 +46,20 @@ PERF build_task_rows x1000: 3.209049ms (per refresh)
 
 详见 [PERFORMANCE.md](PERFORMANCE.md)。
 
-## 真机验证（未完成）
+## 真机验证（进行中）
 
-- `v0.1.2`：已发布（2026-12-20）：构建全线切换 NDK r30（clang 21），匹配 skia 预编译库工具链；
-  CI 全绿，APK 交叉校验通过，本机 readelf 复核：核心库 C++ UND 仅剩 bionic 的
-  `__cxa_atexit`/`__cxa_finalize`，v0.1.1 的 5 个致命符号全部消失，APK 内 libc++_shared 为
-  r30 版（clang 21）且符号齐备。**待真机安装验证**（步骤同 v0.1.1）。
+- `v0.1.3`：已发布（2026-12-20）：修复 v0.1.2 首开即退（JNI `getExternalFilesDir`
+  漏传参数导致目录解析失败，且失败被静默吞掉）；外部目录失败时回退内部
+  `getFilesDir()`。版本 Code 4，可覆盖安装 v0.1.2。**待真机安装验证**（步骤同 v0.1.1）。
+- `v0.1.2`：已发布（2026-12-20）：修复 v0.1.1 的 dlopen 加载崩溃（全线切换 NDK r30，
+  匹配 skia 预编译库工具链；CI 全绿 + APK 交叉校验通过 + readelf 复核 5 个致命符号消失）。
+  真机实测：**核心库加载成功、Rust 代码首次真正启动**，但首开即退——目录解析 bug，
+  已由 v0.1.3 修复。
+- `v0.1.1`：已发布（2026-12-19）。真机实测**启动即崩溃**：skia 预编译库（clang 21）
+  引用的 `__ndk1` 符号在 r25c 的 libc++_shared 中不存在；请勿使用，已被 v0.1.2 取代。
 - `v0.1.0`：已发布（2026-12-19），APK 启动即崩溃（`libc++_shared` 符号缺失，已定位到
-  NDK 版本不一致）；请勿使用，已被 v0.1.1 取代。
-- `v0.1.1`：已发布（2026-12-19，`ZyNova.Rust-0.1.1.apk`）：NDK r25c 对齐 + 独立游戏目录
-  `/storage/emulated/0/zynova-Rust` + 组件/JRE/JNA 解包 + 健壮性修复。**待真机安装验证**：
+  NDK 版本不一致）；请勿使用。
+- 验收步骤（适用于当前版本）：安装 APK 后：
   1. 打开应用 → 按提示授予「所有文件访问」权限；
   2. 账号管理 → 离线登录；
   3. 版本管理 → 安装 1.20.1（会入队版本 JSON / 客户端 / 库 / 资产）；

@@ -23,7 +23,7 @@ Minecraft 运行时通过最小 JNI 桥复用 ZalithLauncher2 引擎（GPL-3.0 �
 | platform | ✅ 可用 | 桌面实现 + Android JNI（路径/SAF/通知/Toast） |
 | app | ✅ 可用 | 全部回调已接线（安装/启动/资源/账号/AI/文件/更新/设置） |
 | android | ✅ 可用 | Rust 界面 + 上游启动引擎 Gradle 整包构建；CI 产出 APK |
-| 启动链桥接（能玩的关键） | ✅ 已接入 | Kotlin 桥 `ZynovaBridge.launchGame` + JNI；首次启动需「所有文件访问」权限，自动解包 components + JRE + JNA；v0.1.2 已发布（修复 v0.1.1 启动崩溃：全线对齐 NDK r30），待真机验收 |
+| 启动链桥接（能玩的关键） | ✅ 已接入 | Kotlin 桥 `ZynovaBridge.launchGame` + JNI；首次启动需「所有文件访问」权限，自动解包 components + JRE + JNA；v0.1.3 已发布（v0.1.2 修复 dlopen 崩溃后暴露的目录解析 bug 已修），待真机验收 |
 
 ## 3. 开发循环（重要：云端编译）
 
@@ -87,7 +87,7 @@ git push --porcelain origin main                # 推送后核对远端 sha（�
 
 ## 6. 下一步工作（按优先级）
 
-1. **验证 Android 真机启动（最高优先）**：从 GitHub Releases 安装 `v0.1.2` 的 APK →
+1. **验证 Android 真机启动（最高优先）**：从 GitHub Releases 安装 `v0.1.3` 的 APK →
    授予「所有文件访问」→ 添加离线账号 → 版本管理安装 1.20.1 → 实例页启动（首次解包
    components/JRE/JNA，需等待）→ 进世界；失败时看 Toast，或 logcat 过滤 `ZYNOVA` /
    `ZynovaBridge`，上游日志在公共目录 `zynova-Rust/logs`（如存在）。

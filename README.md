@@ -10,8 +10,9 @@ ZyNova/ZalithLauncher2 引擎（经最小 JNI 桥调用）。桌面 Linux 也可
 
 ## 当前版本
 
-**v0.1.2**（2026-12-20）— 修复 v0.1.1 的启动崩溃（构建全线对齐 NDK r30，
-匹配 skia 预编译库的 clang 21 工具链），arm64-v8a 专属瘦身版。APK 见
+**v0.1.3**（2026-12-20）— 修复 Android 启动链：v0.1.1 的加载崩溃（构建全线对齐
+NDK r30，匹配 skia 预编译库的 clang 21 工具链）与 v0.1.2 的首开目录解析失败。
+仅发 arm64-v8a。APK 见
 [GitHub Releases](https://github.com/zzy89216-gif/zynova-Rust/releases)。
 
 | 能力 | 状态 |
@@ -63,7 +64,7 @@ cargo check --workspace --target aarch64-linux-android
 ```
 
 Android APK 由 GitHub Actions 构建（`.github/workflows/android-build.yml`）：
-NDK r25c 编译 Rust 动态库 → 给 vendored 上游源码打补丁（包名 `com.zzy89216.zynovarust`、
+NDK r30（clang 21，与 skia 预编译库同工具链）编译 Rust 动态库 → 给 vendored 上游源码打补丁（包名 `com.zzy89216.zynovarust`、
 NativeActivity 启动入口、Kotlin 桥、.so）→ Gradle `:ZalithLauncher:assembleRelease`。
 打 tag `vX.Y.Z` 触发 `release.yml` 自动发布 APK。
 

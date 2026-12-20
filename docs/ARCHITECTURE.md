@@ -20,7 +20,9 @@
 - 启动：Rust `do_launch`（Android）→ `Platform::launch_game`（JNI）→
   `ZynovaBridge.launchGame`：解包 components/JRE/JNA（与上游启动页相同的任务）→ 刷新版本 →
   离线账号 → `runGame` 启动 `VMActivity`。
-- Rust 动态库用 NDK r25c 编译，与上游内置 `libc++_shared.so` 保持同一 ABI。
+- Rust 动态库用 NDK r30（clang 21）编译：skia 预编译库正是该工具链产物，
+  r30 的 `libc++_shared.so` 包含其所需的全部 `__ndk1` 符号
+  （v0.1.1 启动崩溃的根因即 r25c 的 libc++ 缺这些符号）。
 
 ## 下载与刷新（性能设计）
 
@@ -73,7 +75,7 @@
 - 凭据独立存储（0600 权限），不写入普通配置，不进日志，Debug 输出自动脱敏。
 - 远程数据（版本 JSON、API 响应）一律视为不可信输入，用强类型反序列化解析。
 
-## 诚实状态（v0.1.2）
+## 诚实状态（v0.1.3）
 
 已完成：Rust/Slint 界面与全部回调接线；原版版本安装/实例/启动；资源搜索安装；离线与
 authlib 账号；AI 对话；更新检查；Android 整包构建（Rust 界面 + 上游启动引擎）并发布。
@@ -81,6 +83,6 @@ Android 构建链已定位并修复 v0.1.1 启动崩溃根因（skia 预编译�
 全线对齐 NDK r30），核心库符号级复核通过。
 
 未完成：加载器安装（Fabric/Quilt/Forge/NeoForge）；实例目录与上游版本目录对齐；
-AI 工具集；微软登录 UI；正式签名 keystore；真机启动验收（v0.1.2 待实测）；
+AI 工具集；微软登录 UI；正式签名 keystore；真机启动验收（v0.1.3 待实测）；
 Android 端 GPU 渲染路径（当前软件渲染）。
 本文件随开发进度更新；未实现的能力一律标注"未实现"，不用占位代码冒充完成。
