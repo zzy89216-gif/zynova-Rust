@@ -55,7 +55,7 @@ jobs:
           # 2) 链接期显式挂上 r25c 的 libc++_shared —— .so 的 NEEDED 会带上
           #    libc++_shared.so（与 APK 内该库 ABI 完全一致），且任何解析不了的
           #    C++ 符号在链接期就报错，不再静默放行拖到运行时 dlopen 才炸。
-          SYSLIB="$NDK/sysroot/usr/lib/aarch64-linux-android"
+          SYSLIB="$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android"
           [ -f "$SYSLIB/libc++_shared.so" ] || { echo "::error::r25c sysroot 缺 libc++_shared.so: $SYSLIB"; exit 1; }
           # 单独目录再 -L：避免 -L$SYSLIB 顶层让 -lc/-llog 等误链到顶层静态库
           CXXLIB="$RUNNER_TEMP/zynova-cxx-shared"
