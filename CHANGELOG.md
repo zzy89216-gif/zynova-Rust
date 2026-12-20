@@ -3,6 +3,19 @@
 本文件记录 zynova-Rust 的每个阶段进展与版本变更。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.1.3] — 2026-12-20
+
+### 修复（Fixed）
+
+- **v0.1.2 一打开就退出（`初始化应用目录失败: 无法确定应用数据目录`）**：
+  v0.1.2 修复加载崩溃后，Rust 代码首次真正跑起来，暴露了一个一直存在但被此前
+  加载崩溃掩盖的 bug：JNI 调用 `getExternalFilesDir(String)` 时没有传必需的
+  String 参数（应显式传 null），调用失败又被静默吞掉，回退到 Android 上必为
+  `None` 的 `dirs::data_dir()`，初始化失败后安全退出。
+  修复：显式传 null 参数；失败时回退内部私有目录 `getFilesDir()`；
+  获取失败改为记录日志而非静默吞掉。
+- 版本号 0.1.3（launcher versionCode 4），可覆盖安装 v0.1.2。
+
 ## [0.1.2] — 2026-12-20
 
 ### 修复（Fixed）

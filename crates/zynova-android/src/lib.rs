@@ -39,7 +39,13 @@ fn android_main(app: AndroidApp) {
 
     // 应用私有目录 → Paths；有「所有文件访问」权限时游戏根目录走公共存储
     // /storage/emulated/0/zynova-Rust（本项目独立目录，不与上游共用文件夹）。
-    let base = zynova_platform::current().app_base_dir().ok();
+    let base = match zynova_platform::current().app_base_dir() {
+        Ok(p) => Some(p),
+        Err(e) => {
+            eprintln!("ZYNOVA: 获取应用目录失败（走默认路径）: {e}");
+            None
+        }
+    };
     if let Err(e) = zynova_app::init_paths(base) {
         eprintln!("ZYNOVA: 初始化应用目录失败: {e}");
         return;

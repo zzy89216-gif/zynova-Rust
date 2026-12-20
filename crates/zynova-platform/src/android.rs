@@ -49,16 +49,6 @@ impl AndroidPlatform {
         self.activity.as_obj()
     }
 
-    /// 取 Activity 的某个方法返回的字符串。
-    fn activity_string(&self, method: &str, sig: &str) -> CoreResult<String> {
-        self.with_env(|env| {
-            let obj = env.call_method(self.activity(), method, sig, &[])?.l()?;
-            let s = env.call_method(&obj, "getAbsolutePath", "()Ljava/lang/String;", &[])?;
-            let jstr: JString = s.l()?.into();
-            let text = env.get_string(&jstr)?.to_string_lossy().into_owned();
-            Ok(text)
-        })
-    }
 }
 
 fn jni_err(context: &'static str) -> impl Fn(jni::errors::Error) -> CoreError {
@@ -67,14 +57,36 @@ fn jni_err(context: &'static str) -> impl Fn(jni::errors::Error) -> CoreError {
 
 impl Platform for AndroidPlatform {
     fn app_base_dir(&self) -> CoreResult<PathBuf> {
-        let path =
-            self.activity_string("getExternalFilesDir", "(Ljava/lang/String;)Ljava/io/File;")?;
-        if path.is_empty() {
-            return Err(CoreError::platform(
-                "外部存储不可用（getExternalFilesDir 返回空）",
-            ));
+        // 优先外部 App 专属目录（/storage/emulated/0/Android/data/<pkg>/files，
+        // 无需存储权限）。注意 getExternalFilesDir 需要 String 参数，必须显式传 null。
+        let external = self.with_env(|env| {
+            let obj = env
+                .call_method(
+                    self.activity(),
+                    "getExternalFilesDir",
+                    "(Ljava/lang/String;)Ljava/io/File;",
+                    &[JValue::Object(&JObject::null())],
+                )?
+                .l()?;
+            if obj.is_null() {
+                return Ok(String::new());
+            }
+            let s = env.call_method(&obj, "getAbsolutePath", "()Ljava/lang/String;", &[])?.l()?;
+            let jstr: JString = s.l()?.into();
+            Ok(env.get_string(&jstr)?.to_string_lossy().into_owned())
+        })?;
+        if !external.is_empty() {
+            return Ok(PathBuf::from(external));
         }
-        Ok(PathBuf::from(path))
+        // 回退：内部私有目录 getFilesDir()（无参数签名）
+        self.with_env(|env| {
+            let obj = env
+                .call_method(self.activity(), "getFilesDir", "()Ljava/io/File;", &[])?
+                .l()?;
+            let s = env.call_method(&obj, "getAbsolutePath", "()Ljava/lang/String;", &[])?.l()?;
+            let jstr: JString = s.l()?.into();
+            Ok(PathBuf::from(env.get_string(&jstr)?.to_string_lossy().into_owned()))
+        })
     }
 
     fn saf_read(&self, uri: &str) -> CoreResult<Vec<u8>> {
