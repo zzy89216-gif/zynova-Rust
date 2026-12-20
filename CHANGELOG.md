@@ -8,22 +8,39 @@
 ### 修复（Fixed）
 
 - **重装 v0.1.1 后仍启动崩溃（UnsatisfiedLinkError: cannot locate symbol `_ZTVNSt6__ndk118basic_stringstream...`）**：
-  根因是 `libzynova_android.so` 里混入了旧 NDK（clang 17/21 时代、Rust 构建缓存残留）编译的 C++ 对象，
-  它引用的 libc++ 符号（`basic_stringstream`/`basic_stringbuf` vtable、`__hash_memory` 等）
-  在 APK 内打包的旧版 `libc++_shared.so`（clang 14 编译）里**不导出**。
-  修复：Rust 动态库改为**静态链接 C 运行时 + libc++**（`+crt-static`），
-  `libzynova_android.so` 自包含 C++ 标准库，运行时不再依赖 APK 内任何 `libc++_shared.so`，
-  此类符号缺失崩溃从根上消除；构建缓存换新 key 清掉旧 NDK 产物；
-  Gradle 侧锁定使用 CI 安装的 NDK r25c（`local.properties` 的 `ndk.dir`），不再吃 runner 自带 SDK 里的旧 NDK。
+  真正根因：Slint 的 Android 后端硬依赖 **skia 渲染器，其官方预编译库由 rust-skia CI 用
+  clang 21.0.0 编译**，引用了新版 libc++ 才有的 `__ndk1` 符号（`basic_stringstream`/
+  `basic_stringbuf` vtable、`__hash_memory`、`__libcpp_verbose_abort` 等），
+  而此前 APK 内打包的 `libc++_shared.so` 来自旧 NDK r25c（clang 14）——**不导出这些符号**，
+  dlopen 启动核心库时即崩溃。与构建缓存无关，全量重编也无法避开。
+  修复：构建全线切换 **NDK r30（30.0.16248370，clang 21）**，Rust 链接与 Gradle（ndkVersion）一致；
+  r30 的 libc++_shared 符号是旧版超集（2339≥2282），上游引擎预编译库向后兼容。
+  加固：Rust 链接加 `-Wl,--no-undefined`，任何缺符号在链接期即报错（不再拖到运行时 dlopen）；
+  APK 打包后新增交叉校验（核心库的 C++ 符号必须可解析，缺一拒发）。
 - **CI 构建失败（Keystore not found）**：vendored 上游时 `.gitignore` 的 `*.jks` 把签名 keystore 排除在仓库外。
   现改为：**加密后的 keystore 密文提交进仓库**（AES-256-CBC + PBKDF2），
   解密密钥仅存于 GitHub Actions Secrets（`JKS_PASS`），仓库公开页面不可见、无法解开；
   两个 workflow 在构建前用 secret 解密出 jks。
   升级 v0.1.2 仍用原 keystore 签名，可**覆盖安装** v0.1.1。
+- **签名口令 Secret 错配**：`JKS_PASS` 与仓库密文不一致导致 `bad decrypt`，已用本地备份口令重设。
 
 ### 变更（Changed）
 
+- **arm64-v8a 专属化**：本项目只发 v8a——删除上游多架构 JRE bin 包与 armeabi-v7a/x86/x86_64
+  的 jniLibs；全部预编译 AAR（spirv-cross、lwjgl×2、kopper-zink、SDL、openal-soft）重打包为
+  仅含 arm64-v8a（约省 225MB 死重），APK 与仓库同步瘦身；`.gitattributes` 将上游标记为
+  vendored（语言统计回归 Rust）。
+- **上游目录瘦身**：vendored 副本只保留构建所需文件（gradle/modules 等），
+  删除 docs/website/i18n/meta/.github/说明文档（269 个文件）。
+- **工程保障**：Rust 构建缓存换 prefix-key 隔离旧产物；ndk-build C 代码适配
+  clang 21 / NDK r30（PAGE_SIZE、jint 转换）；新增结构化 Issue 模板（空白议题仅维护者可开）。
 - 版本号 0.1.2（launcher versionCode 3）。
+
+### 已知限制
+
+- Slint 的 Android 端 skia 渲染代码经链接器 GC 后未进入核心库，UI 走软件渲染路径；
+  GPU 渲染方案待后续版本验证。
+- 本版本 CI 全绿且符号级复核通过（v0.1.1 的 5 个致命符号已消失），真机启动验收待做。
 
 ## [0.1.1] — 2026-12-19
 

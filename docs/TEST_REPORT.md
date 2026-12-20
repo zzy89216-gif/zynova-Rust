@@ -48,6 +48,10 @@ PERF build_task_rows x1000: 3.209049ms (per refresh)
 
 ## 真机验证（未完成）
 
+- `v0.1.2`：已发布（2026-12-20）：构建全线切换 NDK r30（clang 21），匹配 skia 预编译库工具链；
+  CI 全绿，APK 交叉校验通过，本机 readelf 复核：核心库 C++ UND 仅剩 bionic 的
+  `__cxa_atexit`/`__cxa_finalize`，v0.1.1 的 5 个致命符号全部消失，APK 内 libc++_shared 为
+  r30 版（clang 21）且符号齐备。**待真机安装验证**（步骤同 v0.1.1）。
 - `v0.1.0`：已发布（2026-12-19），APK 启动即崩溃（`libc++_shared` 符号缺失，已定位到
   NDK 版本不一致）；请勿使用，已被 v0.1.1 取代。
 - `v0.1.1`：已发布（2026-12-19，`ZyNova.Rust-0.1.1.apk`）：NDK r25c 对齐 + 独立游戏目录

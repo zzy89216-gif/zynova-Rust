@@ -10,7 +10,8 @@ ZyNova/ZalithLauncher2 引擎（经最小 JNI 桥调用）。桌面 Linux 也可
 
 ## 当前版本
 
-**v0.1.1**（2026-12-19）— 首个发布版本线，APK 见
+**v0.1.2**（2026-12-20）— 修复 v0.1.1 的启动崩溃（构建全线对齐 NDK r30，
+匹配 skia 预编译库的 clang 21 工具链），arm64-v8a 专属瘦身版。APK 见
 [GitHub Releases](https://github.com/zzy89216-gif/zynova-Rust/releases)。
 
 | 能力 | 状态 |
