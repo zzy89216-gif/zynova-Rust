@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""在 CI 工作区对上游 submodule 打补丁（不修改上游仓库本身）。
+"""在 CI 工作区对 vendored 的上游源码（upstream/zynova，GPL-3.0 原样导入）打补丁。
 
 用法: patch_upstream.py <upstream_root> <repo_root> <rust_so_path>
 

@@ -11,7 +11,7 @@
   - Android arm64 编译检查：`cargo check --workspace --target aarch64-linux-android`
 - Android 打包：`android-build.yml` / `release.yml`
   - Rust 动态库用 NDK r25c 交叉编译（与上游引擎同一 NDK）
-  - 上游 ZyNova 引擎作为只读 submodule，CI 内打补丁（包名 / NativeActivity 入口 / Kotlin 桥 / .so）
+  - 上游 ZyNova 引擎源码 vendored 在 `upstream/zynova/`，CI 内打补丁（包名 / NativeActivity 入口 / Kotlin 桥 / .so）
   - Gradle `:ZalithLauncher:assembleRelease` 产出 APK 并发布到 GitHub Release
 - 本地验证：开发机（aarch64 Linux）`cargo test --workspace` 与 CI 同样全绿；本地无 clippy。
 

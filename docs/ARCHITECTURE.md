@@ -6,11 +6,11 @@
 ┌──────────────── APK（Gradle :ZalithLauncher:assembleRelease）────────────────┐
 │  zynova-android (Rust cdylib, Slint android 后端)  ← NativeActivity 入口     │
 │  ZynovaBridge.kt (Kotlin，桥接类，被 Rust 通过 JNI 调用)                     │
-│  上游 ZyNova/ZalithLauncher2 (submodule，只读)：启动引擎 / VMActivity / JRE  │
+│  上游 ZyNova/ZalithLauncher2 (vendored 源码)：启动引擎 / VMActivity / JRE    │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- 构建脚本 `scripts/patch_upstream.py` 在 CI 工作区给 submodule 打补丁（不改上游仓库）：
+- 构建脚本 `scripts/patch_upstream.py` 在 CI 工作区给 vendored 的上游源码（`upstream/zynova/`，GPL-3.0 原样导入）打补丁，不修改上游代码：
   包名改为 `com.zzy89216.zynovarust`；启动入口从上游 `SplashActivity` 换成 Rust 的
   `NativeActivity`；拷贝 `android/bridge/ZynovaBridge.kt` 与 `libzynova_android.so`；
   只保留 arm64 ABI。

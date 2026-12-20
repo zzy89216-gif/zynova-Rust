@@ -6,7 +6,7 @@
 ## 1. 项目一句话
 
 ZyNova Launcher 的 Rust 完整重构版：UI 与全部业务逻辑用 Rust（Slint + tokio + SQLite），
-Minecraft 运行时通过最小 JNI 桥复用 ZalithLauncher2 引擎（GPL-3.0 合规）。
+Minecraft 运行时通过最小 JNI 桥复用 ZalithLauncher2 引擎（GPL-3.0 合规，上游源码 vendored 在 `upstream/zynova/`）。
 目标平台 Android arm64（桌面 Linux 同时支持，作为开发循环）。
 
 ## 2. 当前状态（截至本文档创建）
@@ -31,7 +31,7 @@ Minecraft 运行时通过最小 JNI 桥复用 ZalithLauncher2 引擎（GPL-3.0 �
 Rust 工具链**（`export PATH="$HOME/.cargo/bin:$PATH"` 后 `cargo test --workspace` 可跑，
 需先 `apt install pkg-config libfontconfig1-dev`），本地无 clippy，clippy 仍靠 CI。
 Android 打包走 `.github/workflows/android-build.yml`：先 cargo 编 Rust .so，再给
-`upstream/zynova`（submodule，只读）打补丁（scripts/patch_upstream.py），最后 Gradle
+`upstream/zynova`（vendored 上游源码）打补丁（scripts/patch_upstream.py），最后 Gradle
 `:ZalithLauncher:assembleRelease`。循环如下：
 
 ```bash
@@ -55,7 +55,8 @@ git push --porcelain origin main                # 推送后核对远端 sha（�
 ## 4. 关键决策记录（ADR 摘要）
 
 1. **启动链 = 复用 ZL2 引擎 + 最小 JNI 桥**（v2 再逐步替换为纯 Rust）。
-   代价：整包必须 GPL-3.0。上游以只读方式 clone 为 submodule（不修改原仓库）。
+   代价：整包必须 GPL-3.0。上游源码以 vendored 形式放在 `upstream/zynova/`
+   （GPL-3.0 原样导入，不修改上游代码；CI 构建时打补丁）。
 2. **凭据不进普通配置**：`SecretsStore`（0600 文件，Debug 脱敏，日志禁令全仓执行）。
 3. **每模块一个 crate**，业务零 JNI；平台交互全部收敛在 zynova-platform。
 4. **命名定版**：包名 `com.zzy89216.zynovarust`、应用名 `ZyNova Rust`、

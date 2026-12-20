@@ -1,0 +1,43 @@
+*.iml
+.gradle
+.idea
+.kotlin
+/local.properties
+.DS_Store
+/build
+/modules/*/build/
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+.oauth_client_id.txt
+.store_password.txt
+.key_password.txt
+.curseforge_api.txt
+
+# GitHub API Token / 其它本地凭据：只允许通过环境变量或 CI Secret 注入，绝不提交
+.github_token.txt
+.gh_token.txt
+.gh_token
+.github_token
+*_api_key.txt
+
+# AI agent
+.zcode/
+.agent/
+.claude/
+.cursor/
+.codex/
+.continue/
+.aider/
+.roo/
+.windsurf/
+.trae/
+.gemini/
+.ampersand/
+
+.vscode/
+# website (Vite) 构建产物与依赖
+website/node_modules/
+website/dist/
+website/dist-mirror/

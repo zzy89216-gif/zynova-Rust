@@ -5,7 +5,8 @@ ZyNova Launcher 的 Rust 重构版：启动器的界面（Slint）、下载引�
 ZyNova/ZalithLauncher2 引擎（经最小 JNI 桥调用）。桌面 Linux 也可运行（作为开发循环）。
 
 > 本项目是 [ZyNova](https://github.com/zzy89216-gif/zynova)（基于 ZalithLauncher2）的
-> 独立重构。上游以只读 submodule 形式引入用于启动引擎，GPL-3.0 开源（见 [LICENSE](LICENSE)）。
+> 独立重构。上游 ZyNova 源码（GPL-3.0）以原样 vendored 形式放在 `upstream/zynova/` 目录，
+> 仅用于 Android 启动引擎，本项目不修改上游代码（CI 构建时打补丁）。
 
 ## 当前版本
 
@@ -48,7 +49,7 @@ Cargo Workspace，13 个 crate（详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 - `zynova-ui` Slint 界面与设计系统
 - `zynova-app` 服务装配与 UI 接线
 - `crates/zynova-android`：cdylib 入口（打包时与上游引擎一起进 APK）
-- `upstream/zynova`：只读 submodule，提供启动引擎（GPL-3.0）
+- `upstream/zynova`：vendored 的上游源码（GPL-3.0 原样导入），提供启动引擎
 - `android/bridge/`：Kotlin 桥（`ZynovaBridge.launchGame`）与 `scripts/patch_upstream.py`
 
 ## 构建与测试
@@ -61,7 +62,7 @@ cargo check --workspace --target aarch64-linux-android
 ```
 
 Android APK 由 GitHub Actions 构建（`.github/workflows/android-build.yml`）：
-NDK r25c 编译 Rust 动态库 → 给 submodule 打补丁（包名 `com.zzy89216.zynovarust`、
+NDK r25c 编译 Rust 动态库 → 给 vendored 上游源码打补丁（包名 `com.zzy89216.zynovarust`、
 NativeActivity 启动入口、Kotlin 桥、.so）→ Gradle `:ZalithLauncher:assembleRelease`。
 打 tag `vX.Y.Z` 触发 `release.yml` 自动发布 APK。
 

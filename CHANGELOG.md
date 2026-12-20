@@ -42,7 +42,7 @@
 - **文档**：README、架构说明（docs/ARCHITECTURE.md）、致谢清单（docs/CREDITS.md）、性能记录（docs/PERFORMANCE.md）、本更新日志、交接文档（docs/HANDOVER.md）。
 - **app 全面接线（真实能力）**：版本列表（含磁盘清单缓存）、一键安装版本（版本 JSON/客户端/库/资产任务、自动建实例）、实例列表与启动、Modrinth/CurseForge 搜索与安装、本地模组启停、资源包/光影、文件管理（浏览/删除）、离线账号与第三方 authlib 登录（含昵称/服务器/账号/密码输入框）、AI 对话（流式 + 停止 + 会话持久化）、检查更新（下载 APK）、CurseForge Key 设置。
 - **性能优化（见 docs/PERFORMANCE.md）**：事件合并刷新（空闲 0 次/秒，原 1 次/秒）、下载行模型原地更新 + 仅渲染 150 行（运行中优先）、版本清单 Arc 化 + 已安装缓存（去掉每次按键 700 次盘查）+ 输入防抖 120ms + 150 行上限 + 磁盘缓存（启动即显示）、设置写入去抖 350ms 并移出 UI 线程、AI 流式刷新节流 80ms、安装版本上千任务单事务批量入队、natives 解包复用已存在文件、去掉第三方登录多余 RTT、CI 增加性能基准输出。
-- **Android 启动桥接（能玩的关键）**：上游 ZyNova/ZalithLauncher2 以只读 submodule 引入，CI 用 Gradle 构建整包 APK——包名 `com.zzy89216.zynovarust`，启动入口换成 Rust/Slint 的 NativeActivity，新增 Kotlin `ZynovaBridge.launchGame`（选择游戏目录 → 解包内置 JRE/JNA → 构建离线账号 → 调上游 `runGame` 启动游戏）；Rust 侧平台层新增 `launch_game`、`public_games_dir`、`ensure_external_storage`（引导「所有文件访问」权限）；游戏目录为本项目独立公共目录 `/storage/emulated/0/zynova-Rust`（不与上游共用文件夹；无权限时回退私有 `base/games`）。
+- **Android 启动桥接（能玩的关键）**：上游 ZyNova/ZalithLauncher2 源码以 vendored 形式放在 `upstream/zynova/`（不修改上游代码，CI 构建时打补丁），CI 用 Gradle 构建整包 APK——包名 `com.zzy89216.zynovarust`，启动入口换成 Rust/Slint 的 NativeActivity，新增 Kotlin `ZynovaBridge.launchGame`（选择游戏目录 → 解包内置 JRE/JNA → 构建离线账号 → 调上游 `runGame` 启动游戏）；Rust 侧平台层新增 `launch_game`、`public_games_dir`、`ensure_external_storage`（引导「所有文件访问」权限）；游戏目录为本项目独立公共目录 `/storage/emulated/0/zynova-Rust`（不与上游共用文件夹；无权限时回退私有 `base/games`）。
 
 ### 变更（Changed）
 

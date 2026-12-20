@@ -1,0 +1,72 @@
+import { useEffect, useRef, useState } from 'react'
+import { LINKS } from '../config/links'
+import { useI18n } from '../i18n'
+
+export const Ext = ({ href, children, cls = 'btn', ariaLabel }: { href: string; children: React.ReactNode; cls?: string; ariaLabel?: string }) => (
+  <a className={cls} href={href} target="_blank" rel="noopener noreferrer" aria-label={ariaLabel}>{children}</a>
+)
+
+export const Head = ({ k, t, d }: { k: string; t: string; d?: string }) => (
+  <header className="page-head wrap">
+    <p className="eyebrow">{k}</p>
+    <h1>{t}</h1>
+    {d && <p className="lead">{d}</p>}
+  </header>
+)
+
+export const Chip = ({ children, tone }: { children: React.ReactNode; tone?: 'ok' | 'warn' }) => (
+  <span className={`chip${tone ? ` ${tone}` : ''}`}>{children}</span>
+)
+
+export const Disclaimer = () => {
+  const { t } = useI18n()
+  return (
+    <p className="note">
+      {t.disclaimer.pre}
+      <a href={LINKS.zl2} target="_blank" rel="noopener noreferrer">zalithlauncher.cn</a>
+      {t.disclaimer.mid}
+      <a href={LINKS.upstream} target="_blank" rel="noopener noreferrer">{t.disclaimer.source}</a>
+      {t.disclaimer.post}
+    </p>
+  )
+}
+
+export const CopyBtn = ({ text }: { text: string }) => {
+  const { t } = useI18n()
+  const [done, setDone] = useState(false)
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setDone(true)
+      setTimeout(() => setDone(false), 1600)
+    } catch { /* clipboard unavailable */ }
+  }
+  return (
+    <button type="button" className="btn small" onClick={copy} aria-live="polite">
+      {done ? t.ui.copied : t.ui.copy}
+    </button>
+  )
+}
+
+export function Reveal({ children, className = '', delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const force = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      || new URLSearchParams(window.location.search).has('static')
+    if (force || !('IntersectionObserver' in window)) { el.classList.add('in'); return }
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) { el.classList.add('in'); io.disconnect() }
+      }
+    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  return (
+    <div ref={ref} className={`reveal ${className}`} style={delay ? { transitionDelay: `${delay}ms` } : undefined}>
+      {children}
+    </div>
+  )
+}
