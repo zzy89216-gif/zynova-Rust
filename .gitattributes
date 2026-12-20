@@ -1,0 +1,2 @@
+# 上游引擎是 vendored 代码，语言统计只看我们自己的 Rust
+upstream/zynova/** linguist-vendored
