@@ -24,6 +24,9 @@ tokio-util = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 slint = { workspace = true }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+slint = { workspace = true, features = ["backend-winit", "accessibility"] }
 uuid = { workspace = true }
 parking_lot = { workspace = true }
 chrono = { workspace = true }

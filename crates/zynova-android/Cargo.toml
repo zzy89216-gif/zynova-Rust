@@ -17,7 +17,12 @@ zynova-app = { path = "../zynova-app" }
 zynova-platform = { path = "../zynova-platform" }
 
 [target.'cfg(target_os = "android")'.dependencies]
-slint = { version = "1.19", features = ["backend-android-activity-06"] }
+slint = { version = "1.19", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "renderer-femtovg",
+    "backend-android-activity-06",
+] }
 android-activity = { version = "0.6", features = ["native-activity"] }
 jni = "0.21"
 

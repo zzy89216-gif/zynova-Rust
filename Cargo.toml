@@ -69,7 +69,12 @@ sha2 = "0.10"
 flate2 = "1"
 tar = "0.4"
 zip = { version = "2", default-features = false, features = ["deflate"] }
-slint = "1.19"
+slint = { version = "1.19", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "renderer-femtovg",
+    "renderer-software",
+] }
 slint-build = "1.19"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
 
