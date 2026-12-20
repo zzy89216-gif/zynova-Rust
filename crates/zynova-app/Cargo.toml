@@ -24,13 +24,14 @@ tokio-util = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 slint = { workspace = true }
-
-[target.'cfg(not(target_os = "android"))'.dependencies]
-slint = { workspace = true, features = ["backend-winit", "accessibility"] }
 uuid = { workspace = true }
 parking_lot = { workspace = true }
 chrono = { workspace = true }
 serde_json = { workspace = true }
+
+# 桌面构建需要 winit 后端（其默认带 skia，但桌面不进 Android .so，无碍）
+[target.'cfg(not(target_os = "android"))'.dependencies]
+slint = { workspace = true, features = ["backend-winit", "accessibility"] }
 
 [lib]
 path = "src/lib.rs"
