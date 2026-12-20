@@ -110,6 +110,23 @@ so_dst_dir = module / "src" / "main" / "jniLibs" / "arm64-v8a"
 so_dst_dir.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(rust_so, so_dst_dir / "libzynova_android.so")
 
+# ---- 5) ndk-build C 代码兼容 NDK r30 ----
+# NDK r30 的 sysroot 移除了 PAGE_SIZE 宏（16KB 页适配），改为运行时取真实页大小
+nsbypass = module / "src" / "main" / "jni" / "driver_helper" / "nsbypass.c"
+if nsbypass.exists():
+    text = nsbypass.read_text(encoding="utf-8")
+    if "_SC_PAGESIZE" not in text:
+        anchor = "#include <elf.h>"
+        if anchor not in text:
+            raise SystemExit("[patch] nsbypass.c 锚点缺失")
+        text = text.replace(anchor, anchor + '''
+
+// NDK r30+ 的 sysroot 不再提供 PAGE_SIZE 宏，运行时取真实页大小（兼容 16KB 页设备）
+#ifndef PAGE_SIZE
+#define PAGE_SIZE sysconf(_SC_PAGESIZE)
+#endif''', 1)
+        nsbypass.write_text(text, encoding="utf-8")
+        print("[patch] nsbypass.c 已适配 NDK r30")
 # 去掉其它 ABI 的预编译库（只发 arm64）
 for abi in ("armeabi-v7a", "x86", "x86_64"):
     d = module / "src" / "main" / "jniLibs" / abi
