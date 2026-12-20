@@ -29,7 +29,8 @@ jobs:
       - name: Rust 构建缓存
         uses: Swatinem/rust-cache@v2
         with:
-          key: rust-android
+          # 与 android-build.yml 保持一致：r25c + 静态 libc++（旧缓存会引入旧 NDK 产物）。
+          key: rust-android-r25c-crt-static
 
       - name: 安装 Gradle 缓存
         uses: gradle/actions/setup-gradle@v4
@@ -49,11 +50,29 @@ jobs:
           echo "CC_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
           echo "CXX_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++" >> "$GITHUB_ENV"
           echo "AR_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar" >> "$GITHUB_ENV"
+          # 静态链接 C 运行时 + libc++：libzynova_android.so 自包含 C++ 标准库，
+          # 不再依赖 APK 内打包的 libc++_shared.so（其版本由上游构建决定，不可控）。
+          echo "RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV"
 
       - name: 编译 Rust 动态库（arm64）
         run: |
           cd crates/zynova-android
           cargo build --release --target aarch64-linux-android
+
+      - name: 锁定 Gradle 使用 setup-ndk 安装的 NDK（runner 自带 SDK 里可能混有旧 NDK）
+        run: |
+          NDK="${{ steps.ndk.outputs.ndk-path }}"
+          printf 'sdk.dir=%s\nndk.dir=%s\n' "$ANDROID_HOME" "$NDK" > upstream/zynova/local.properties
+          cat upstream/zynova/local.properties
+
+      - name: 解密签名 keystore（密文在仓库，口令在 Actions Secret）
+        env:
+          JKS_PASS: ${{ secrets.JKS_PASS }}
+        run: |
+          JKS=upstream/zynova/modules/ZalithLauncher/zalith_launcher_debug.jks
+          echo "${JKS_PASS}" | tr -d '\n' | \
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 100000 -in "$JKS.enc" -out "$JKS" -pass stdin
+          ls -la "$JKS"
 
       - name: 给上游启动引擎打补丁
         run: |

@@ -3,6 +3,28 @@
 本文件记录 zynova-Rust 的每个阶段进展与版本变更。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.1.2] — 2026-12-20
+
+### 修复（Fixed）
+
+- **重装 v0.1.1 后仍启动崩溃（UnsatisfiedLinkError: cannot locate symbol `_ZTVNSt6__ndk118basic_stringstream...`）**：
+  根因是 `libzynova_android.so` 里混入了旧 NDK（clang 17/21 时代、Rust 构建缓存残留）编译的 C++ 对象，
+  它引用的 libc++ 符号（`basic_stringstream`/`basic_stringbuf` vtable、`__hash_memory` 等）
+  在 APK 内打包的旧版 `libc++_shared.so`（clang 14 编译）里**不导出**。
+  修复：Rust 动态库改为**静态链接 C 运行时 + libc++**（`+crt-static`），
+  `libzynova_android.so` 自包含 C++ 标准库，运行时不再依赖 APK 内任何 `libc++_shared.so`，
+  此类符号缺失崩溃从根上消除；构建缓存换新 key 清掉旧 NDK 产物；
+  Gradle 侧锁定使用 CI 安装的 NDK r25c（`local.properties` 的 `ndk.dir`），不再吃 runner 自带 SDK 里的旧 NDK。
+- **CI 构建失败（Keystore not found）**：vendored 上游时 `.gitignore` 的 `*.jks` 把签名 keystore 排除在仓库外。
+  现改为：**加密后的 keystore 密文提交进仓库**（AES-256-CBC + PBKDF2），
+  解密密钥仅存于 GitHub Actions Secrets（`JKS_PASS`），仓库公开页面不可见、无法解开；
+  两个 workflow 在构建前用 secret 解密出 jks。
+  升级 v0.1.2 仍用原 keystore 签名，可**覆盖安装** v0.1.1。
+
+### 变更（Changed）
+
+- 版本号 0.1.2（launcher versionCode 3）。
+
 ## [0.1.1] — 2026-12-19
 
 ### 修复（Fixed）
