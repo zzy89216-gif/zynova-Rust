@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 游戏内问题（引擎 / 模组 / JRE / 输入法相关）
+    url: https://github.com/zzy89216-gif/zynova/issues
+    about: 游戏运行、模组加载、渲染、输入法等上游引擎问题，请到上游 ZyNova 仓库反馈

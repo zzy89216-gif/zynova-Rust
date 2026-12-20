@@ -1,0 +1,62 @@
+name: 问题反馈
+description: 界面、安装、启动器本身的问题反馈（游戏内问题请到上游仓库）
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！提交前请先搜索现有 issue，避免重复。
+        **游戏内问题**（模组、渲染、输入法、JRE 等）属于上游引擎，请到 [上游 ZyNova 仓库](https://github.com/zzy89216-gif/zynova/issues) 反馈。
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 遇到了什么问题
+      description: 描述实际现象与预期行为的差异
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 从打开启动器开始，一步步写清楚
+      placeholder: |
+        1. 打开启动器
+        2. 点击「xx」
+        3. 出现 xx
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 启动器版本
+      description: Release 页下载的版本号，或自编译的提交号
+      placeholder: 例如 v0.1.2
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: 设备与系统
+      description: 手机型号和 Android 版本
+      placeholder: 例如 Redmi K70 / Android 15
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志（可选，崩溃/启动问题强烈建议提供）
+      description: |
+        复现问题后运行以下命令抓取（需要 ADB）：
+        `adb logcat -d | grep -iE "zynova|zcode|AndroidRuntime|FATAL" > zynova.log`
+      render: shell
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 提交前确认
+      options:
+        - label: 我已搜索过现有 issue，没有重复
+          required: true
+        - label: 我使用的是官方 Release 页下载的 APK（而非第三方转载）
+          required: true
+        - label: 这是启动器本身的问题，不是游戏内问题
+          required: true
