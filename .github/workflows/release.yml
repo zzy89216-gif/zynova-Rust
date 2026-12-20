@@ -29,8 +29,8 @@ jobs:
       - name: Rust 构建缓存
         uses: Swatinem/rust-cache@v2
         with:
-          # 与 android-build.yml 保持一致：r25c + 静态 libc++（旧缓存会引入旧 NDK 产物）。
-          key: rust-android-r25c-crt-static
+          # 与 android-build.yml 保持一致：换新 key 强制全量重编（清掉 clang 17/21 编的 C++ 对象）。
+          key: rust-android-r25c-clean-v1
 
       - name: 安装 Gradle 缓存
         uses: gradle/actions/setup-gradle@v4
@@ -42,7 +42,7 @@ jobs:
           ndk-version: r25c
           add-to-path: false
 
-      - name: 配置 Rust 交叉编译环境
+      - name: 配置 Rust 交叉编译环境（显式链接 r25c libc++_shared）
         run: |
           NDK="${{ steps.ndk.outputs.ndk-path }}"
           echo "ANDROID_NDK_ROOT=$NDK" >> "$GITHUB_ENV"
@@ -50,26 +50,18 @@ jobs:
           echo "CC_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang" >> "$GITHUB_ENV"
           echo "CXX_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android24-clang++" >> "$GITHUB_ENV"
           echo "AR_aarch64_linux_android=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-ar" >> "$GITHUB_ENV"
-          # 静态链 C++ 运行时（libc++ / libc++abi / libunwind）：
-          # libzynova_android.so 自包含 C++ 标准库，运行时不再依赖 APK 内的
-          # libc++_shared.so（其版本历史上有过混用，曾导致 dlopen 缺符号崩溃）。
-          # 注意：不能用 +crt-static —— android target 加它会直接禁止 cdylib。
+          # 修复启动崩溃（UnsatisfiedLinkError: cannot locate symbol）：
+          # 1) 换了缓存 key 全量重编，所有 C++ 对象一律 r25c clang 14 + r25c 头文件；
+          # 2) 链接期显式挂上 r25c 的 libc++_shared —— .so 的 NEEDED 会带上
+          #    libc++_shared.so（与 APK 内该库 ABI 完全一致），且任何解析不了的
+          #    C++ 符号在链接期就报错，不再静默放行拖到运行时 dlopen 才炸。
           SYSLIB="$NDK/sysroot/usr/lib/aarch64-linux-android"
-          CLANG_LIB=$(ls -d "$NDK"/toolchains/llvm/prebuilt/linux-x86_64/lib/clang/*/lib/linux/aarch64 2>/dev/null | head -1 || true)
-          echo "--- 静态 C++ 运行时候选 ---"
-          ls -la "$SYSLIB" | grep -E 'libc\+\+|libunwind' || true
-          [ -n "$CLANG_LIB" ] && ls -la "$CLANG_LIB" | grep -E 'libc\+\+|libunwind' || true
-          if [ -n "$CLANG_LIB" ] && [ -f "$CLANG_LIB/libc++.a" ]; then
-            CPP_ARGS="-L$CLANG_LIB -lc++ -lc++abi -lunwind"
-          elif [ -f "$SYSLIB/libc++_static.a" ]; then
-            CPP_ARGS="-L$SYSLIB -l:libc++_static.a"
-            [ -f "$SYSLIB/libc++abi.a" ] && CPP_ARGS="$CPP_ARGS -l:libc++abi.a"
-            [ -f "$SYSLIB/libunwind.a" ] && CPP_ARGS="$CPP_ARGS -l:libunwind.a"
-          else
-            echo "::error::找不到可静态链接的 C++ 运行时库（NDK=$NDK）"
-            exit 1
-          fi
-          FLAGS=$(echo "$CPP_ARGS" | sed 's/ / -C link-arg=/g; s/^/-C link-arg=/')
+          [ -f "$SYSLIB/libc++_shared.so" ] || { echo "::error::r25c sysroot 缺 libc++_shared.so: $SYSLIB"; exit 1; }
+          # 单独目录再 -L：避免 -L$SYSLIB 顶层让 -lc/-llog 等误链到顶层静态库
+          CXXLIB="$RUNNER_TEMP/zynova-cxx-shared"
+          mkdir -p "$CXXLIB"
+          cp "$SYSLIB/libc++_shared.so" "$CXXLIB/"
+          FLAGS="-C link-arg=-L$CXXLIB -C link-arg=-lc++_shared"
           echo "RUSTFLAGS=$FLAGS" >> "$GITHUB_ENV"
           echo "最终 RUSTFLAGS=$FLAGS"
 
@@ -78,16 +70,13 @@ jobs:
           cd crates/zynova-android
           cargo build --release --target aarch64-linux-android
 
-      - name: 校验 .so 无未定义 C++ 符号（防 UnsatisfiedLinkError 复发）
+      - name: 打印 .so 的 C++ 未定义符号（真正校验在 APK 打包后）
         run: |
           SO=crates/zynova-android/target/aarch64-linux-android/release/libzynova_android.so
-          UND=$(readelf --dyn-syms -W "$SO" | awk '$7=="UND"' | grep -cE '__ndk1|__cxa|_Unwind_|__gxx' || true)
-          echo "未定义 C++ 相关符号数: $UND"
-          if [ "$UND" -gt 0 ]; then
-            readelf --dyn-syms -W "$SO" | awk '$7=="UND"' | grep -E '__ndk1|__cxa|_Unwind_|__gxx'
-            echo "::error::.so 仍引用外部 C++ 运行时，拒绝打包"
-            exit 1
-          fi
+          echo "== NEEDED =="
+          readelf -d "$SO" | grep NEEDED || true
+          echo "== C++ 族 UND 符号 =="
+          readelf --dyn-syms -W "$SO" | awk '$7=="UND"{print $8}' | grep -E '^(_Z|__cxa|_Unwind|__gxx)' | sort -u || echo "(无)"
 
       - name: 锁定 Gradle 使用 setup-ndk 安装的 NDK（runner 自带 SDK 里可能混有旧 NDK）
         run: |
@@ -120,6 +109,68 @@ jobs:
         run: |
           apk=$(find upstream/zynova/modules/ZalithLauncher/build/outputs/apk -name '*.apk' | head -1)
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
+
+      - name: APK 交叉校验（防 UnsatisfiedLinkError 复发）
+        run: |
+          APK="${{ steps.locate.outputs.apk }}"
+          python3 - "$APK" <<'PYEOF'
+          import sys, zipfile, subprocess, tempfile, os, re
+          apk = sys.argv[1]
+          z = zipfile.ZipFile(apk)
+          names = z.namelist()
+          main = [n for n in names if n.endswith('lib/arm64-v8a/libzynova_android.so')]
+          cxx = [n for n in names if n.endswith('lib/arm64-v8a/libc++_shared.so')]
+          assert main, 'APK 缺 lib/arm64-v8a/libzynova_android.so'
+          assert cxx, 'APK 缺 lib/arm64-v8a/libc++_shared.so'
+          d = tempfile.mkdtemp()
+          p_main = os.path.join(d, 'main.so')
+          p_cxx = os.path.join(d, 'libcxx.so')
+          open(p_main, 'wb').write(z.read(main[0]))
+          open(p_cxx, 'wb').write(z.read(cxx[0]))
+
+          def dyn(p):
+              out = subprocess.run(['readelf', '--dyn-syms', '-W', p], capture_output=True, text=True).stdout
+              und, exp = set(), set()
+              for line in out.splitlines():
+                  f = line.split()
+                  if len(f) < 8 or not f[0].rstrip(':').isdigit():
+                      continue
+                  name = f[7].split('@')[0]
+                  if f[6] == 'UND':
+                      und.add(name)
+                  else:
+                      exp.add(name)
+              return und, exp
+
+          und_main, _ = dyn(p_main)
+          _, exp_cxx = dyn(p_cxx)
+          bionic = {'__cxa_atexit', '__cxa_finalize', '__cxa_thread_atexit_impl',
+                    '__stack_chk_fail', '__stack_chk_guard'}
+          pat = re.compile(r'^(_Z|__cxa|_Unwind|__gxx)')
+          cxx_und = sorted(s for s in und_main if pat.match(s))
+          needed = subprocess.run(['readelf', '-d', p_main], capture_output=True, text=True).stdout
+          print('== .so NEEDED ==')
+          print('\n'.join(l.strip() for l in needed.splitlines() if 'NEEDED' in l) or '(无)')
+          print('== APK 内 libc++_shared 导出符号数:', len(exp_cxx), '==')
+          print('== .so C++ 族未定义符号:', len(cxx_und), '个 ==')
+          missing = []
+          for s in cxx_und:
+              if s in exp_cxx:
+                  src = 'libc++_shared'
+              elif s in bionic:
+                  src = 'bionic'
+              else:
+                  src = '!!APK 内无人提供'
+                  missing.append(s)
+              print('  ', s, '->', src)
+          if 'libc++_shared.so' not in needed:
+              print('::error::.so 的 NEEDED 没有挂上 libc++_shared.so')
+              sys.exit(1)
+          if missing:
+              print('::error::以下 C++ 符号 APK 内无人提供，dlopen 必炸:', missing)
+              sys.exit(1)
+          print('APK 交叉校验通过：.so 引用的所有 C++ 符号都能在 APK 内解析')
+          PYEOF
 
       - name: 生成版本说明
         run: |
