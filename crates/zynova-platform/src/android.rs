@@ -73,7 +73,8 @@ impl Platform for AndroidPlatform {
             }
             let s = env.call_method(&obj, "getAbsolutePath", "()Ljava/lang/String;", &[])?;
             let jstr: JString = s.l()?.into();
-            Ok(env.get_string(&jstr)?.to_string_lossy().into_owned())
+            let text = env.get_string(&jstr)?.to_string_lossy().into_owned();
+            Ok(text)
         })?;
         if !external.is_empty() {
             return Ok(PathBuf::from(external));
@@ -85,7 +86,8 @@ impl Platform for AndroidPlatform {
                 .l()?;
             let s = env.call_method(&obj, "getAbsolutePath", "()Ljava/lang/String;", &[])?;
             let jstr: JString = s.l()?.into();
-            Ok(PathBuf::from(env.get_string(&jstr)?.to_string_lossy().into_owned()))
+            let text = env.get_string(&jstr)?.to_string_lossy().into_owned();
+            Ok(PathBuf::from(text))
         })
     }
 
