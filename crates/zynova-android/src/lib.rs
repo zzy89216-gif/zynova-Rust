@@ -79,7 +79,7 @@ pub extern "system" fn Java_com_movtery_zalithlauncher_bridge_RustCore_nativeIni
     context: jni::objects::JObject,
 ) -> jni::sys::jboolean {
     let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        jni_init_common(&env, &context)
+        jni_init_common(&mut env, &context)
     }))
     .unwrap_or(false);
     if ok {
@@ -89,7 +89,7 @@ pub extern "system" fn Java_com_movtery_zalithlauncher_bridge_RustCore_nativeIni
     }
 }
 
-fn jni_init_common(env: &jni::JNIEnv, context: &jni::objects::JObject) -> bool {
+fn jni_init_common(env: &mut jni::JNIEnv, context: &jni::objects::JObject) -> bool {
     // 保存 JVM（后续任意线程可 attach）
     let vm = match env.get_java_vm() {
         Ok(vm) => vm,
