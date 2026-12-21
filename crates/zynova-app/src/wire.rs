@@ -720,7 +720,7 @@ async fn do_search(
             let dir = ctx.instances.instance_dir(&row.id)?;
             let mods = zynova_mods::local::list_mods(&dir)?;
             let q = query.to_lowercase();
-            Ok(mods
+            let items: Vec<zynova_ui::ResourceItem> = mods
                 .into_iter()
                 .filter(|m| {
                     q.is_empty()
