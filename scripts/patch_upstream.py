@@ -654,6 +654,79 @@ replace_once(
 )
 print("[patch] codexGlass（顶栏/导航/播放器）已增强")
 
+# ---- 4.7) 品牌字样对齐 ZyNova Rust（上游 UI 文案批量替换）----
+# 上游文案把本应用称作 ZyNova（原版名），与实际身份不符。规则：
+# - 公有目录路径 /ZyNova → /ZyNovaRust
+# - ZyNova Launcher / ZyNova → ZyNova Rust
+# - 例外保留：ZyNova Discord（上游社区归属）、作者署名与 GPL 归属
+res_root = module / "src" / "main" / "res"
+brand_files = 0
+brand_hits = 0
+for strings_xml in sorted(res_root.glob("values*/strings*.xml")):
+    text = strings_xml.read_text(encoding="utf-8")
+    if "ZyNova" not in text:
+        continue
+    new = text
+    new = new.replace("ZyNova Discord", "@@ZYDISCORD@@")
+    new = new.replace("ZyNova 的 Discord", "@@ZYDISCORD2@@")
+    new = new.replace("/ZyNova/", "/ZyNovaRust/")
+    new = new.replace("/ZyNova ", "/ZyNovaRust ")
+    new = new.replace("ZyNova Launcher", "ZyNova Rust")
+    new = new.replace("ZyNova", "ZyNova Rust")
+    new = new.replace("@@ZYDISCORD@@", "ZyNova Discord")
+    new = new.replace("@@ZYDISCORD2@@", "ZyNova 的 Discord")
+    if new != text:
+        brand_hits += text.count("ZyNova")
+        brand_files += 1
+        strings_xml.write_text(new, encoding="utf-8")
+print(f"[patch] 字符串资源品牌对齐：{brand_files} 个文件、约 {brand_hits} 处 ZyNova → ZyNova Rust")
+
+# 更新检查必须查本项目 Release，不能查上游原版（否则会提示装原版）
+replace_once(
+    url_mgr,
+    'const val URL_ZY_NOVA_RELEASE_LATEST: String = "https://api.github.com/repos/zzy89216-gif/ZyNova/releases/latest"',
+    'const val URL_ZY_NOVA_RELEASE_LATEST: String = "https://api.github.com/repos/zzy89216-gif/zynova-Rust/releases/latest"',
+)
+
+# Kotlin 可见文案 / UA / 日志中的原版品牌逐处对齐
+brand_replacements = [
+    ("viewmodel/AIChatViewModel.kt", "你是 ZyNova 启动器内置的 AI 助手", "你是 ZyNova Rust 启动器内置的 AI 助手"),
+    ("ai/audit/AIAuditLog.kt", "ZyNova AI Agent 写操作审计日志", "ZyNova Rust AI Agent 写操作审计日志"),
+    ("game/link/hongshi/HongshiNodes.kt", '"ZyNova-Launcher-Hongshi"', '"ZyNovaRust-Hongshi"'),
+    ("utils/security/IntegrityHooks.kt", '"User-Agent", "ZyNova"', '"User-Agent", "ZyNovaRust"'),
+    ("setting/SettingDescriptions.kt", "用默认名 ZyNova", "用默认名 ZyNova Rust"),
+    ("ui/activities/PiracyWarningActivity.kt", '"https://github.com/zzy89216-gif/ZyNova"', '"https://github.com/zzy89216-gif/zynova-Rust"'),
+    ("ui/activities/PiracyWarningActivity.kt", 'text = "ZyNova Launcher"', 'text = "ZyNova Rust"'),
+    ("ui/screens/content/settings/AboutExtras.kt", 'ClipData.newPlainText("ZyNova", text)', 'ClipData.newPlainText("ZyNova Rust", text)'),
+]
+for rel, old, new in brand_replacements:
+    target = java_root / rel
+    text = target.read_text(encoding="utf-8")
+    if old in text:
+        target.write_text(text.replace(old, new), encoding="utf-8")
+        print(f"[patch] 品牌对齐 {rel}")
+    else:
+        print(f"[patch] 警告：{rel} 未找到品牌锚点 {old[:40]!r}，跳过")
+
+# 升级日志文案
+upgrade_vm = java_root / "viewmodel" / "LauncherUpgradeViewModel.kt"
+text = upgrade_vm.read_text(encoding="utf-8")
+upgrade_vm.write_text(text.replace("ZyNova update", "ZyNova Rust update").replace(
+    "ZyNova is running", "ZyNova Rust is running").replace(
+    "check for ZyNova updates", "check for ZyNova Rust updates"), encoding="utf-8")
+
+# 法律/引导文案（虽已跳过首启引导，品牌仍对齐，避免任何入口露出原版名）
+legal_files = 0
+for legal in sorted((java_root / "onboarding").glob("*.kt")):
+    text = legal.read_text(encoding="utf-8")
+    if "ZyNova" in text:
+        legal.write_text(
+            text.replace("ZyNova Launcher", "ZyNova Rust").replace("ZyNova", "ZyNova Rust"),
+            encoding="utf-8",
+        )
+        legal_files += 1
+print(f"[patch] 法律/引导文案品牌对齐：{legal_files} 个文件")
+
 # ---- 5) ndk-build C 代码兼容 NDK r30 ----
 # NDK r30 的 sysroot 移除了 PAGE_SIZE 宏（16KB 页适配），改为运行时取真实页大小
 nsbypass = module / "src" / "main" / "jni" / "driver_helper" / "nsbypass.c"

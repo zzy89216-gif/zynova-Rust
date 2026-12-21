@@ -47,7 +47,7 @@ body:
       label: 日志（可选，崩溃/启动问题强烈建议提供）
       description: |
         复现问题后运行以下命令抓取（需要 ADB）：
-        `adb logcat -d | grep -iE "zynova|zcode|AndroidRuntime|FATAL" > zynova.log`
+        `adb logcat -d | grep -iE "zynova|zcode|AndroidRuntime|FATAL" > zynova-rust.log`
       render: shell
   - type: checkboxes
     id: confirm

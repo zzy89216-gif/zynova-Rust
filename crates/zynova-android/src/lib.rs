@@ -23,16 +23,16 @@ fn android_main(app: AndroidApp) {
     // android-activity 0.6 通过裸指针暴露（两者都是 JNI 全局引用，不能 Drop）：
     //   vm_as_ptr -> JavaVM，activity_as_ptr -> Activity。
     let Some(vm) = (unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) }).ok() else {
-        eprintln!("ZYNOVA: 无法获取 JVM");
+        eprintln!("ZYNOVA-RUST: 无法获取 JVM");
         return;
     };
     let activity_obj = unsafe { jni::objects::JObject::from_raw(app.activity_as_ptr().cast()) };
     let Ok(mut env) = vm.attach_current_thread_permanently() else {
-        eprintln!("ZYNOVA: 无法附着 JVM 线程");
+        eprintln!("ZYNOVA-RUST: 无法附着 JVM 线程");
         return;
     };
     let Ok(activity_ref) = env.new_global_ref(&activity_obj) else {
-        eprintln!("ZYNOVA: 无法创建 Activity 全局引用");
+        eprintln!("ZYNOVA-RUST: 无法创建 Activity 全局引用");
         return;
     };
     zynova_platform::android::register(vm, activity_ref);
@@ -42,12 +42,12 @@ fn android_main(app: AndroidApp) {
     let base = match zynova_platform::current().app_base_dir() {
         Ok(p) => Some(p),
         Err(e) => {
-            eprintln!("ZYNOVA: 获取应用目录失败（走默认路径）: {e}");
+            eprintln!("ZYNOVA-RUST: 获取应用目录失败（走默认路径）: {e}");
             None
         }
     };
     if let Err(e) = zynova_app::init_paths(base) {
-        eprintln!("ZYNOVA: 初始化应用目录失败: {e}");
+        eprintln!("ZYNOVA-RUST: 初始化应用目录失败: {e}");
         return;
     }
     // 首次启动引导授予「所有文件访问」权限（写入公共游戏目录需要）
@@ -55,7 +55,7 @@ fn android_main(app: AndroidApp) {
 
     // 2) Slint 安卓后端
     if let Err(e) = slint::android::init(app) {
-        eprintln!("ZYNOVA: Slint Android 初始化失败: {e}");
+        eprintln!("ZYNOVA-RUST: Slint Android 初始化失败: {e}");
         return;
     }
 
