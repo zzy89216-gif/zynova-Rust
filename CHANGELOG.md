@@ -3,6 +3,20 @@
 本文件记录 zynova-Rust 的每个阶段进展与版本变更。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.1.5] — 2026-12-21
+
+### 新增（Added）
+
+- **横屏外壳（对齐上游 MainScreen / LauncherTopBar 范式）**：
+  - 顶栏：左 ZyNova Rust 标题（非主页时带返回主页）+ 当前页面名 +
+    右侧胶囊 Tab（版本/实例/下载/资源/文件/账号/AI/设置），选中态高亮；
+  - 移除竖屏时代的底部导航与抽屉（上游横屏无此元素）；
+  - 首页横屏双栏：左继续游玩 hero + 下载摘要，右快捷入口列，
+    下方实例卡片流（含上次游玩与启动按钮，对齐 CardHomePage）；
+  - 各内容页去重页头（顶栏已带标题），版本页 Tab + 搜索合并一行。
+- manifest 本为 sensorLandscape，无需改动；版本 0.1.5（versionCode 6），
+  可覆盖安装 v0.1.4。
+
 ## [0.1.4] — 2026-12-21
 
 ### 新增（Added）
