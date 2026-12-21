@@ -8,7 +8,6 @@ package com.movtery.zalithlauncher.bridge
 
 import android.content.Context
 import androidx.annotation.Keep
-import com.movtery.zalithlauncher.utils.path.PathManager
 
 @Keep
 object RustCore {
