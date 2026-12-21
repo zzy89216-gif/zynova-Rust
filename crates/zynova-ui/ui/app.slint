@@ -35,6 +35,39 @@ export global Nav {
     in-out property <PageKind> current: PageKind.home;
 }
 
+    // 顶栏胶囊 Tab（对齐上游 LauncherTopBar 的 CapsuleItem）
+component CapsuleTab inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected;
+    callback clicked;
+
+    height: 34px;
+    border-radius: 999px;
+    background: self.selected ? Theme.accent-soft : transparent;
+    border-width: self.selected ? 1px : 0px;
+    border-color: Theme.accent;
+    animate background { duration: Theme.motion(Theme.motion-fast); }
+
+    HorizontalLayout {
+        padding-left: Theme.space-3;
+        padding-right: Theme.space-3;
+
+        Text {
+            text: root.label;
+            color: root.selected ? Theme.accent : Theme.text-dim;
+            font-size: Theme.font-sm;
+            font-weight: root.selected ? 600 : 400;
+            vertical-alignment: center;
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+
 export component AppWindow inherits Window {
     title: "ZyNova Rust";
     background: Theme.bg;
@@ -144,38 +177,6 @@ export component AppWindow inherits Window {
         else if (Nav.current == PageKind.settings) { return "设置"; }
         else if (Nav.current == PageKind.task-detail) { return "任务详情"; }
         else { return "日志诊断"; }
-    }
-
-    // 顶栏胶囊 Tab（对齐上游 LauncherTopBar 的 CapsuleItem）
-    component CapsuleTab inherits Rectangle {
-        in property <string> label;
-        in property <bool> selected;
-        callback clicked;
-
-        height: 34px;
-        border-radius: 999px;
-        background: self.selected ? Theme.accent-soft : transparent;
-        border-width: self.selected ? 1px : 0px;
-        border-color: Theme.accent;
-        animate background { duration: Theme.motion(Theme.motion-fast); }
-
-        HorizontalLayout {
-            padding-left: Theme.space-3;
-            padding-right: Theme.space-3;
-
-            Text {
-                text: root.label;
-                color: root.selected ? Theme.accent : Theme.text-dim;
-                font-size: Theme.font-sm;
-                font-weight: root.selected ? 600 : 400;
-                vertical-alignment: center;
-            }
-        }
-
-        TouchArea {
-            mouse-cursor: pointer;
-            clicked => { root.clicked(); }
-        }
     }
 
     VerticalLayout {
