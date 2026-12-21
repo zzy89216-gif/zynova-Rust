@@ -205,6 +205,112 @@ if "RustConfig" not in text:
     )
     print("[patch] BooleanSettingUnit 已接入 Rust 配置存储（M2）")
 
+# M2 补齐：Int / Long / Float / Enum 设置单元同样接入 Rust 配置存储
+def patch_numeric_unit(filename, type_name, mmkv_get, mmkv_put, rust_get, rust_put, coerce):
+    unit = unit_dir / filename
+    text = unit.read_text(encoding="utf-8")
+    if "RustConfig" in text:
+        return
+    replace_once(
+        unit,
+        "import com.movtery.zalithlauncher.setting.launcherMMKV",
+        "import com.movtery.zalithlauncher.bridge.RustConfig\n"
+        "import com.movtery.zalithlauncher.setting.launcherMMKV",
+    )
+    replace_once(
+        unit,
+        f"""    override fun getValue(): {type_name} {{
+        return launcherMMKV().{mmkv_get}(key, defaultValue){coerce}
+            .also {{ state = it }}
+    }}""",
+        f"""    override fun getValue(): {type_name} {{
+        // ZyNova Rust M2：Rust 配置存储优先；无值时回退 MMKV 并播种进 Rust
+        RustConfig.{rust_get}(key)?.let {{
+            val value = it{coerce}
+            state = value
+            return value
+        }}
+        val mmkv = launcherMMKV()
+        return mmkv.{mmkv_get}(key, defaultValue){coerce}
+            .also {{
+                state = it
+                if (mmkv.containsKey(key)) RustConfig.{rust_put}(key, it)
+            }}
+    }}""",
+    )
+    replace_once(
+        unit,
+        f"""        return v.coerceIn(valueRange).also {{ value ->
+            launcherMMKV().{mmkv_put}(key, value).apply()
+        }}""",
+        f"""        return v.coerceIn(valueRange).also {{ value ->
+            // ZyNova Rust M2：双写，Rust 为准，MMKV 作回滚兜底
+            RustConfig.{rust_put}(key, value)
+            launcherMMKV().{mmkv_put}(key, value).apply()
+        }}""",
+    )
+    print(f"[patch] {filename} 已接入 Rust 配置存储（M2）")
+
+
+patch_numeric_unit(
+    "IntSettingUnit.kt", "Int", "getInt", "putInt", "getInt", "putInt",
+    "\n            .coerceIn(valueRange)",
+)
+patch_numeric_unit(
+    "LongSettingUnit.kt", "Long", "getLong", "putLong", "getLong", "putLong", "",
+)
+patch_numeric_unit(
+    "FloatSettingUnit.kt", "Float", "getFloat", "putFloat", "getFloat", "putFloat", "",
+)
+
+enum_unit = unit_dir / "EnumSettingUnit.kt"
+text = enum_unit.read_text(encoding="utf-8")
+if "RustConfig" not in text:
+    replace_once(
+        enum_unit,
+        "import com.movtery.zalithlauncher.setting.launcherMMKV",
+        "import com.movtery.zalithlauncher.bridge.RustConfig\n"
+        "import com.movtery.zalithlauncher.setting.launcherMMKV",
+    )
+    replace_once(
+        enum_unit,
+        """    override fun getValue(): E {
+        val valueString: String = launcherMMKV().getString(key, defaultValue.name)!!
+        return (getEnum(valueString) ?: defaultValue)
+            .also { state = it }
+    }""",
+        """    override fun getValue(): E {
+        // ZyNova Rust M2：Rust 配置存储优先；无值时回退 MMKV 并播种进 Rust
+        RustConfig.getString(key)?.let { rustValue ->
+            getEnum(rustValue)?.let {
+                state = it
+                return it
+            }
+        }
+        val mmkv = launcherMMKV()
+        val valueString: String = mmkv.getString(key, defaultValue.name)!!
+        return (getEnum(valueString) ?: defaultValue)
+            .also {
+                state = it
+                if (mmkv.containsKey(key)) RustConfig.putString(key, it.name)
+            }
+    }""",
+    )
+    replace_once(
+        enum_unit,
+        """    override fun saveValue(v: E): E {
+        launcherMMKV().putString(key, v.name).apply()
+        return v
+    }""",
+        """    override fun saveValue(v: E): E {
+        // ZyNova Rust M2：双写，Rust 为准，MMKV 作回滚兜底
+        RustConfig.putString(key, v.name)
+        launcherMMKV().putString(key, v.name).apply()
+        return v
+    }""",
+    )
+    print("[patch] EnumSettingUnit 已接入 Rust 配置存储（M2）")
+
 # ZLApplication.onCreate 里挂上 Rust 初始化（super.onCreate 之后第一件事）
 zlapp = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "ZLApplication.kt"
 text = zlapp.read_text(encoding="utf-8")

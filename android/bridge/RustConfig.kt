@@ -30,4 +30,23 @@ object RustConfig {
     /** 写布尔配置到 Rust 存储；成功返回 true。 */
     fun putBoolean(key: String, value: Boolean): Boolean =
         RustCore.configSet(key, value.toString())
+
+    /** 读整数配置；Rust 无此键或值非法时返回 null。 */
+    fun getInt(key: String): Int? = RustCore.configGet(key)?.trim()?.toIntOrNull()
+
+    /** 写整数配置到 Rust 存储；成功返回 true。 */
+    fun putInt(key: String, value: Int): Boolean = RustCore.configSet(key, value.toString())
+
+    /** 读长整数配置；Rust 无此键或值非法时返回 null。 */
+    fun getLong(key: String): Long? = RustCore.configGet(key)?.trim()?.toLongOrNull()
+
+    /** 写长整数配置到 Rust 存储；成功返回 true。 */
+    fun putLong(key: String, value: Long): Boolean = RustCore.configSet(key, value.toString())
+
+    /** 读浮点配置；Rust 无此键或值非法时返回 null。 */
+    fun getFloat(key: String): Float? = RustCore.configGet(key)?.trim()?.toFloatOrNull()
+
+    /** 写浮点配置到 Rust 存储；成功返回 true。 */
+    fun putFloat(key: String, value: Float): Boolean =
+        RustCore.configSet(key, value.toString())
 }
