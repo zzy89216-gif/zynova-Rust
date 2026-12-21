@@ -48,7 +48,6 @@ impl AndroidPlatform {
     fn activity(&self) -> &JObject<'_> {
         self.activity.as_obj()
     }
-
 }
 
 fn jni_err(context: &'static str) -> impl Fn(jni::errors::Error) -> CoreError {

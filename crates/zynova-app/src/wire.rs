@@ -146,7 +146,11 @@ pub fn refresh_instances(ui: &AppWindow, ctx: &AppContext) {
             name: r.name.clone().into(),
             version: r.game_version.clone().into(),
             loader: r.loader.clone().into(),
-            last_played: r.last_played.map(fmt_millis).unwrap_or_else(|| "暂未游玩".into()).into(),
+            last_played: r
+                .last_played
+                .map(fmt_millis)
+                .unwrap_or_else(|| "暂未游玩".into())
+                .into(),
         })
         .collect();
     ui.set_recent_instances(ModelRc::from(Rc::new(VecModel::from(recent))));
