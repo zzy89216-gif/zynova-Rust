@@ -1,4 +1,4 @@
-// 版本管理：官方版本列表 + 安装。
+// 版本管理：官方版本列表（类型筛选 + 搜索 + 安装）。
 import { Theme } from "../tokens.slint";
 import { GlassPanel, NeoButton, ListRow, PageHeader, EmptyHint } from "../widgets.slint";
 
@@ -11,10 +11,13 @@ export struct VersionEntry {
 
 export component VersionsPage inherits Rectangle {
     in property <[VersionEntry]> versions;
+    in property <int> versions-total: 0;
     in property <string> filter-text: "";
     in-out property <string> search: "";
+    in-out property <int> type-index: 0; // 0 全部 / 1 正式版 / 2 快照 / 3 旧版
     callback install(string);
     callback search-changed(string);
+    callback type-changed(int);
     callback open-page(int);
 
     background: transparent;
@@ -27,6 +30,38 @@ export component VersionsPage inherits Rectangle {
             title: "版本管理";
             action-label: "返回";
             action => { root.open-page(0); }
+        }
+
+        // 类型筛选 Tab（对齐上游版本页的分组）
+        HorizontalLayout {
+            spacing: Theme.space-2;
+
+            for tab[ti] in ["全部", "正式版", "快照", "旧版"] : Rectangle {
+                border-radius: 999px;
+                background: root.type-index == ti ? Theme.accent : Theme.surface;
+                border-width: root.type-index == ti ? 0 : 1px;
+                border-color: Theme.border;
+                min-height: 34px;
+                horizontal-stretch: 1;
+                animate background { duration: Theme.motion(Theme.motion-fast); }
+
+                Text {
+                    text: tab;
+                    color: root.type-index == ti ? white : Theme.text-dim;
+                    font-size: Theme.font-sm;
+                    font-weight: root.type-index == ti ? 600 : 400;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.type-index = ti;
+                        root.type-changed(ti);
+                    }
+                }
+            }
         }
 
         input := Rectangle {
@@ -47,15 +82,27 @@ export component VersionsPage inherits Rectangle {
             }
         }
 
+        Text {
+            text: root.versions-total > 150
+                ? "匹配 " + root.versions-total + " 个，显示前 150（用搜索缩小范围）"
+                : "匹配 " + root.versions-total + " 个";
+            color: Theme.text-faint;
+            font-size: Theme.font-xs;
+        }
+
         if root.versions.length == 0 : EmptyHint {
-            hint: "加载版本列表中…（首次需要网络，国内会自动走镜像）";
+            hint: "没有匹配的版本。换个关键词或分类试试（首次需要网络，国内会自动走镜像）。";
         }
         for v in root.versions : GlassPanel {
             ListRow {
                 title: v.id;
                 subtitle: v.release-time;
                 badge: v.installed ? "已安装" : v.type;
-                badge-color: v.installed ? Theme.success : Theme.text-faint;
+                badge-color: v.installed
+                    ? Theme.success
+                    : v.type == "正式版" ? Theme.accent
+                    : v.type == "快照" ? Theme.warning
+                    : Theme.text-faint;
                 clicked => {
                     if (!v.installed) { root.install(v.id); }
                 }

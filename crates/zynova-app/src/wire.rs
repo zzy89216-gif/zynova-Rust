@@ -217,12 +217,22 @@ pub fn refresh_versions(ui: &AppWindow, ctx: &AppContext) {
         return;
     };
     let filter = ctx.version_filter.lock().to_lowercase();
+    let type_filter = *ctx.version_type_filter.lock();
     // 已安装集合走缓存：之前每次按键都要对 700+ 个版本各做一次磁盘存在性检查。
     let installed = installed_versions(ctx);
     let mut items: Vec<zynova_ui::VersionEntry> = manifest
         .versions
         .iter()
         .filter(|v| filter.is_empty() || v.id.to_lowercase().contains(&filter))
+        .filter(|v| match type_filter {
+            1 => matches!(v.kind, zynova_game::VersionType::Release),
+            2 => matches!(v.kind, zynova_game::VersionType::Snapshot),
+            3 => matches!(
+                v.kind,
+                zynova_game::VersionType::OldBeta | zynova_game::VersionType::OldAlpha
+            ),
+            _ => true,
+        })
         .map(|v| zynova_ui::VersionEntry {
             id: v.id.clone().into(),
             r#type: version_type_label(v.kind).into(),
@@ -231,7 +241,9 @@ pub fn refresh_versions(ui: &AppWindow, ctx: &AppContext) {
         })
         .collect();
     // 一次最多渲染 200 条（官方清单 700+ 条），输入关键词可缩小范围。
+    let total = items.len();
     items.truncate(150);
+    ui.set_versions_total(total as i32);
     ui.set_versions(ModelRc::from(Rc::new(VecModel::from(items))));
 }
 
@@ -1077,6 +1089,16 @@ pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
                 }
                 ui_call(&ui_weak, move |ui| refresh_versions(ui, &ctx));
             });
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
+        ui.on_version_type_changed(move |idx| {
+            *ctx.version_type_filter.lock() = idx as u8;
+            let ctx = ctx.clone();
+            let ui_weak = ui_weak.clone();
+            ui_call(&ui_weak, move |ui| refresh_versions(ui, &ctx));
         });
     }
     {

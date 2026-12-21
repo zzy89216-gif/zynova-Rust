@@ -46,6 +46,8 @@ export component AppWindow inherits Window {
     in property <string> active-download-summary;
     in property <[VersionEntry]> versions;
     in-out property <string> version-search: "";
+    in property <int> versions-total: 0;
+    in-out property <int> version-type-index: 0;
     in property <[InstanceItem]> instances;
     in property <[DownloadTask]> download-tasks;
     in property <[DownloadHistoryItem]> download-history;
@@ -85,6 +87,7 @@ export component AppWindow inherits Window {
     callback launch-instance(string);
     callback delete-instance(string);
     callback install-version(string);
+    callback version-type-changed(int);
     callback download-pause(int);
     callback download-resume(int);
     callback download-cancel(int);
@@ -141,7 +144,10 @@ export component AppWindow inherits Window {
             }
             if Nav.current == PageKind.versions : VersionsPage {
                 versions: root.versions;
+                versions-total: root.versions-total;
                 search <=> root.version-search;
+                type-index <=> root.version-type-index;
+                type-changed(i) => { root.version-type-changed(i); }
                 install(id) => { root.install-version(id); }
                 search-changed(q) => { root.version-search-changed(q); }
                 open-page(i) => { root.navigate(i); }
