@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>架构 — ZyNova Rust</title>
+<meta name="description" content="ZyNova Rust 架构反转：上游 Compose UI 直用 + Rust 底层 JNI 挂载，仓库目录与 13 个 Rust crate 分层。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+
+<header class="nav glass">
+  <a class="brand" href="index.html">ZyNova <span>Rust</span></a>
+  <nav>
+    <a href="index.html">首页</a>
+    <a href="features.html">功能</a>
+    <a href="architecture.html" class="active" aria-current="page">架构</a>
+    <a href="download.html">下载</a>
+    <a href="guide.html">指南</a>
+    <a href="changelog.html">更新日志</a>
+    <a href="https://github.com/zzy89216-gif/zynova-Rust">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero page-hero">
+    <p class="badge glass">v0.2.0 起架构反转</p>
+    <h1>架构</h1>
+    <p class="lead">不再用 Rust 重画界面，而是上游 Compose UI 直用 + Rust 底层逐模块替换。CI 构建时给 vendored 上游源码打补丁，上游仓库本身只读不改。</p>
+  </section>
+  <section class="section">
+    <h2>APK 结构与启动链</h2>
+    <div class="card glass wide">
+      <pre class="arch">┌─ APK（Gradle :ZalithLauncher:assembleRelease）─────────────┐
+│ 上游 Compose UI（Splash/MainActivity）← 应用入口            │
+│ RustCore / RustConfig / RustDownload / RustGame            │
+│ RustAccount / RustResource            （Kotlin 桥）         │
+│ zynova-android（Rust cdylib）：JNI 底层服务 M2–M5           │
+│ 上游启动引擎 / VMActivity / JRE（vendored）                 │
+└────────────────────────────────────────────────────────────┘</pre>
+      <ul>
+        <li>补丁脚本 <code>scripts/patch_upstream.py</code> 在 CI 工作区打补丁：包名 <code>com.zzy89216.zynovarust</code>、品牌 ZyNova Rust、跳过首启引导、公有目录 <code>ZyNovaRust</code>、注入 Kotlin 桥与 <code>libzynova_android.so</code>、只保留 arm64-v8a。</li>
+        <li><code>ZLApplication.onCreate</code> 调用 <code>RustCore.init</code> 加载 Rust 底层，logcat 可见 <code>RustCore: init = true</code>。</li>
+        <li>Slint 的 NativeActivity 降级为开发面（仅注册，可 adb 启动），桌面端保留完整开发循环。</li>
+        <li>NDK 全线 r30（clang 21，与 skia 预编译库同工具链）；全部编译在 GitHub Actions 云端完成。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>仓库目录</h2>
+    <div class="card glass wide">
+      <pre class="arch">crates/          Rust workspace（13 个 crate + zynova-android）
+android/bridge/  Kotlin 桥（RustCore/RustConfig/RustDownload/
+                 RustGame/RustAccount/RustResource/ZynovaBridge）
+scripts/         patch_upstream.py（CI 时给上游源码打补丁）
+upstream/zynova/ vendored 上游源码（GPL-3.0 原样导入，只读）
+website/         本站（静态站，GitHub Pages 部署）
+docs/            架构 / 性能 / 测试报告 / 交接 / 致谢</pre>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>Rust crates</h2>
+    <div class="card glass wide table-wrap">
+      <table>
+        <thead><tr><th>crate</th><th>职责</th></tr></thead>
+        <tbody>
+          <tr><td><code>zynova-core</code></td><td>错误 / 事件 / 路径 / 安全校验</td></tr>
+          <tr><td><code>zynova-config</code></td><td>TOML 配置 + 迁移 + 原子写 + KvStore + 独立凭据存储</td></tr>
+          <tr><td><code>zynova-network</code></td><td>HTTP 客户端、镜像调度、主机健康度、限速与重试</td></tr>
+          <tr><td><code>zynova-storage</code></td><td>SQLite（WAL）+ 迁移 + DAO</td></tr>
+          <tr><td><code>zynova-download</code></td><td>下载引擎（并发队列、Range 分段、断点续传、SHA-1、暂停/恢复/取消）</td></tr>
+          <tr><td><code>zynova-game</code></td><td>版本清单 / 版本 JSON / 规则 / 库与 natives / 资产 / 实例 / Java / 启动命令</td></tr>
+          <tr><td><code>zynova-mods</code></td><td>Modrinth、CurseForge、mrpack、本地模组、资源包/光影</td></tr>
+          <tr><td><code>zynova-auth</code></td><td>离线、微软设备码、authlib、令牌刷新与脱敏</td></tr>
+          <tr><td><code>zynova-ai</code></td><td>OpenAI 兼容协议、SSE、工具注册表、Agent 循环、会话</td></tr>
+          <tr><td><code>zynova-update</code></td><td>Release 检查与 APK 下载</td></tr>
+          <tr><td><code>zynova-platform</code></td><td>平台能力抽象 + Android JNI（唯一 FFI 边界）</td></tr>
+          <tr><td><code>zynova-ui</code></td><td>Slint 界面与设计系统（开发面）</td></tr>
+          <tr><td><code>zynova-app</code></td><td>服务装配与 UI 接线</td></tr>
+          <tr><td><code>zynova-android</code></td><td>cdylib 入口，JNI 底层服务 M2–M5</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>分层规则与安全</h2>
+    <div class="grid two">
+      <article class="card glass">
+        <h3>分层</h3>
+        <ul>
+          <li>业务逻辑不碰 JNI，Android 系统交互收敛在 zynova-platform</li>
+          <li>上层只依赖下层，禁止反向依赖</li>
+          <li>后台通过事件总线推送进度，UI 只读状态</li>
+        </ul>
+      </article>
+      <article class="card glass">
+        <h3>安全</h3>
+        <ul>
+          <li>路径穿越防护：落盘路径必须位于对应数据目录内</li>
+          <li>凭据独立存储（0600），不进普通配置与日志，Debug 自动脱敏</li>
+          <li>远程数据一律视为不可信输入，强类型反序列化</li>
+          <li>上游仓库绝对只读；vendored 只留构建所需文件；仅 arm64-v8a</li>
+        </ul>
+      </article>
+    </div>
+    <p class="more">完整说明见仓库 <a href="https://github.com/zzy89216-gif/zynova-Rust/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a></p>
+  </section>
+
+</main>
+
+<footer>
+  <nav class="foot-nav">
+    <a href="index.html">首页</a> · <a href="features.html">功能</a> · <a href="architecture.html">架构</a> · <a href="download.html">下载</a> · <a href="guide.html">指南</a> · <a href="changelog.html">更新日志</a>
+  </nav>
+  <p>ZyNova Rust · GPL-3.0 · <a href="https://github.com/zzy89216-gif/zynova-Rust">GitHub</a> ·
+     <a href="https://github.com/zzy89216-gif/zynova-Rust/releases">Releases</a> ·
+     <a href="https://github.com/zzy89216-gif/zynova-Rust/issues">Issues</a></p>
+  <p class="note">非官方项目，与 Mojang / Microsoft 无关。Minecraft 是 Mojang Studios 的商标。</p>
+</footer>
+</body>
+</html>

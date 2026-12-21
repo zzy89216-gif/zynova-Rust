@@ -183,3 +183,35 @@ footer {
 }
 footer a { color: var(--accent); text-decoration: none; }
 footer a:hover { text-decoration: underline; }
+
+/* ---- 多页面改版 ---- */
+.nav nav a.active {
+  color: var(--text);
+  font-weight: 700;
+  background: rgba(124, 196, 255, 0.16);
+  border-radius: 999px;
+  padding: 3px 12px;
+}
+.page-hero { padding: 56px 8px 8px; }
+.page-hero h1 { font-size: clamp(2rem, 5.5vw, 3.2rem); }
+.more { text-align: center; margin: 20px 0 0; }
+.more a, .card p a { color: var(--accent); }
+.card.wide ul { color: var(--muted); padding-left: 1.2em; margin: 10px 0 0; }
+.card.wide li { margin: 6px 0; }
+.card.center { text-align: center; }
+.card.center h2 { margin: 0 0 6px; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+th { color: var(--text); }
+td { color: var(--muted); }
+td:first-child { white-space: nowrap; }
+.timeline { display: grid; gap: 14px; }
+.tl-item h3 { color: var(--accent); }
+.foot-nav { margin-bottom: 12px; }
+@media (max-width: 640px) {
+  .nav { border-radius: 26px; padding: 12px 18px; justify-content: center; }
+  .nav nav { justify-content: center; gap: 10px 14px; }
+  .hero { padding: 48px 4px 28px; }
+  .page-hero { padding: 40px 4px 4px; }
+}

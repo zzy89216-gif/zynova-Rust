@@ -87,7 +87,8 @@ NDK r30（clang 21，与 skia 预编译库同工具链）编译 Rust 动态库 �
 - [更新日志](CHANGELOG.md)
 - [交接文档](docs/HANDOVER.md)
 - [致谢与上游](docs/CREDITS.md)
-- 项目网站：<https://zzy89216-gif.github.io/zynova-Rust/>（源码在 `website/`，GitHub Pages 部署）
+- 项目网站：<https://zzy89216-gif.github.io/zynova-Rust/>（源码在 `website/`，GitHub Pages 部署；
+  多页面：首页 / 功能 / 架构 / 下载 / 指南 / 更新日志）
 
 ## 许可证
 

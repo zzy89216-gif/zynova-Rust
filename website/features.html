@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>功能详解 — ZyNova Rust</title>
+<meta name="description" content="ZyNova Rust 功能：M2 配置存储、M3 下载引擎、M4 版本/安装/实例、M5 账号与资源搜索，全部 Rust 化经 JNI 挂载。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+
+<header class="nav glass">
+  <a class="brand" href="index.html">ZyNova <span>Rust</span></a>
+  <nav>
+    <a href="index.html">首页</a>
+    <a href="features.html" class="active" aria-current="page">功能</a>
+    <a href="architecture.html">架构</a>
+    <a href="download.html">下载</a>
+    <a href="guide.html">指南</a>
+    <a href="changelog.html">更新日志</a>
+    <a href="https://github.com/zzy89216-gif/zynova-Rust">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero page-hero">
+    <p class="badge glass">M2–M5 全部完成 · 议题 #1–#4 已关闭</p>
+    <h1>功能详解</h1>
+    <p class="lead">Android 界面是上游 ZyNova 的 Compose UI，底层业务逐模块替换为 Rust，经 JNI 挂载；Compose UI 不动，失败时回退上游 Kotlin 实现兜底。</p>
+  </section>
+  <section class="section" id="m2">
+    <h2>M2 · 配置存储</h2>
+    <div class="card glass wide">
+      <p>Rust <code>KvStore</code>（TOML / 原子写入 / 损坏隔离）+ JNI <code>configGet/configSet</code> + <code>RustConfig.kt</code>。</p>
+      <ul>
+          <li>六类设置单元全部接入：String / Boolean / Int / Long / Float / Enum</li>
+          <li>读：Rust 优先，无值时回退 MMKV 旧值并播种进 Rust（只播种真实存过的值）</li>
+          <li>写：Rust 与 MMKV 双写，Rust 为准，MMKV 作回滚兜底</li>
+      </ul>
+    </div>
+  </section>
+  <section class="section" id="m3">
+    <h2>M3 · 下载引擎</h2>
+    <div class="card glass wide">
+      <p>Rust 下载队列经 JNI 通用桥 <code>nativeBridgeCall</code> 暴露，Kotlin 侧 <code>RustDownload.kt</code> 以协程等待、进度 Flow 回到 Compose 下载页。</p>
+      <ul>
+          <li>并发队列、HTTP Range 分段并行、断点续传（.part + 元数据）、SHA-1 流式校验</li>
+          <li>暂停 / 恢复 / 取消，任务状态持久化到 SQLite，重启自动恢复</li>
+          <li>版本 JSON、客户端、库、资产全部经 Rust 引擎；失败自动回退上游 Kotlin 引擎，字节计数回滚</li>
+          <li>多源容错与镜像调度（BMCLAPI）、主机健康度排序、限速与指数退避重试</li>
+      </ul>
+    </div>
+  </section>
+  <section class="section" id="m4">
+    <h2>M4 · 版本清单 / 安装 / 实例</h2>
+    <div class="card glass wide">
+      <p>版本清单 Rust 拉取 + 磁盘缓存，原版安装任务入 Rust 引擎，实例 CRUD/配置经 <code>RustGame.kt</code> 暴露。</p>
+      <ul>
+          <li>清单启动即显示缓存、后台刷新；上游清单页优先使用，失败回退</li>
+          <li>原版安装（客户端 / 库 / 资产）落盘布局与上游一致，游戏目录对齐公有目录 <code>ZyNovaRust</code></li>
+          <li>实例创建与配置走 Rust；目前仅原版，加载器安装（Fabric/Quilt/Forge/NeoForge）未实现</li>
+      </ul>
+    </div>
+  </section>
+  <section class="section" id="m5">
+    <h2>M5 · 账号 + 资源搜索</h2>
+    <div class="card glass wide">
+      <p>离线 / 微软设备码 / authlib 账号仓 + <code>RustAccount.kt</code>；Modrinth / CurseForge 经 <code>RustResource.kt</code> 暴露，安装入 Rust 下载引擎。</p>
+      <ul>
+          <li>离线账号（UUID 精确派生）、微软设备码登录、authlib-injector 第三方登录</li>
+          <li>上游保存账号时镜像同步到 Rust 账号仓；凭据独立存储、日志脱敏</li>
+          <li>Modrinth 搜索 / 版本 / 安装完整支持；CurseForge 搜索与安装需自备 API Key</li>
+          <li>本地模组启停、资源包 / 光影管理（桌面开发面同源能力）</li>
+      </ul>
+    </div>
+  </section>
+  <section class="section" id="more">
+    <h2>其他能力</h2>
+    <div class="card glass wide">
+      <p></p>
+      <ul>
+          <li>启动引擎：复用上游 ZyNova / ZalithLauncher2（vendored，GPL-3.0），最小 JNI 桥接，不重造 JVM 启动轮子</li>
+          <li>AI 助手：OpenAI 兼容、流式输出、会话持久化——对话可用，工具集（装版本/读日志等）未接</li>
+          <li>检查更新：GitHub Release 检查，APK 下载注入 Rust 下载引擎</li>
+          <li>Slint 界面（15 页）保留为桌面开发循环与开发面，可 adb 启动</li>
+      </ul>
+    </div>
+  </section>
+  <section class="section">
+    <div class="cta"><a class="btn primary" href="download.html">去下载 v0.2.2</a>
+    <a class="btn glass" href="architecture.html">看架构</a></div>
+  </section>
+
+</main>
+
+<footer>
+  <nav class="foot-nav">
+    <a href="index.html">首页</a> · <a href="features.html">功能</a> · <a href="architecture.html">架构</a> · <a href="download.html">下载</a> · <a href="guide.html">指南</a> · <a href="changelog.html">更新日志</a>
+  </nav>
+  <p>ZyNova Rust · GPL-3.0 · <a href="https://github.com/zzy89216-gif/zynova-Rust">GitHub</a> ·
+     <a href="https://github.com/zzy89216-gif/zynova-Rust/releases">Releases</a> ·
+     <a href="https://github.com/zzy89216-gif/zynova-Rust/issues">Issues</a></p>
+  <p class="note">非官方项目，与 Mojang / Microsoft 无关。Minecraft 是 Mojang Studios 的商标。</p>
+</footer>
+</body>
+</html>

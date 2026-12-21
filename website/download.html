@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>下载 — ZyNova Rust</title>
+<meta name="description" content="下载 ZyNova Rust v0.2.2 APK（arm64-v8a），首次使用步骤与真机验收清单。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+
+<header class="nav glass">
+  <a class="brand" href="index.html">ZyNova <span>Rust</span></a>
+  <nav>
+    <a href="index.html">首页</a>
+    <a href="features.html">功能</a>
+    <a href="architecture.html">架构</a>
+    <a href="download.html" class="active" aria-current="page">下载</a>
+    <a href="guide.html">指南</a>
+    <a href="changelog.html">更新日志</a>
+    <a href="https://github.com/zzy89216-gif/zynova-Rust">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero page-hero">
+    <p class="badge glass">当前版本 v0.2.2 · 2026-12-21</p>
+    <h1>下载</h1>
+    <p class="lead">仅发 arm64-v8a。v0.2.2 为 M2–M5 底层 Rust 化版，versionCode 9，可覆盖安装 v0.2.1。真机验收进行中。</p>
+  </section>
+  <section class="section">
+    <div class="card glass wide center">
+      <h2>ZyNova Rust v0.2.2</h2>
+      <p class="note">包名 <code>com.zzy89216.zynovarust</code> · arm64-v8a · 公有游戏目录 <code>/storage/emulated/0/ZyNovaRust</code>（不与原版 App 冲突）</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/zzy89216-gif/zynova-Rust/releases/download/v0.2.2/ZyNova.Rust-0.2.2.apk">下载 ZyNova.Rust-0.2.2.apk</a>
+        <a class="btn glass" href="https://github.com/zzy89216-gif/zynova-Rust/releases">全部版本</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>首次使用</h2>
+    <div class="card glass wide">
+      <ol class="steps">
+        <li>下载 APK 并安装（覆盖安装旧版可保留数据）；</li>
+        <li>首次启动授予「所有文件访问」权限（公有游戏目录 <code>ZyNovaRust</code> 需要）；</li>
+        <li>账号管理添加离线账号（或微软 / 第三方登录）；</li>
+        <li>版本管理安装一个原版（如 1.20.1）；</li>
+        <li>实例页启动——首次启动会解包内置 JRE / 组件，请耐心等待，之后进游戏。</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>真机验收清单（进行中）</h2>
+    <div class="card glass wide">
+      <p>v0.2.2 的 M2–M5 端到端验收尚未完成，欢迎按清单验证并到
+      <a href="https://github.com/zzy89216-gif/zynova-Rust/issues">Issues</a> 反馈：</p>
+      <ol class="steps">
+        <li>改一个设置 → 杀进程重开 → 值由 Rust 存储恢复；logcat <code>RustCore: init = true</code>、无 JNI 错误；</li>
+        <li>实际安装一个版本，确认 Rust 下载进度 / 完整性，异常时自动回退不中断；</li>
+        <li>版本页安装 1.20.1 → 实例创建 → 启动进世界；清单离线缓存表现；</li>
+        <li>账号页离线 / 微软 / 外置登录全流程；资源页搜索并安装进实例目录（CurseForge 需 API Key）。</li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>已知限制</h2>
+    <div class="card glass wide">
+      <ul>
+        <li>加载器安装（Fabric/Quilt/Forge/NeoForge）未实现，目前仅原版；</li>
+        <li>AI 助手对话可用，工具集未接；</li>
+        <li>正式签名 keystore 未配置（当前 Release 使用上游 debug keystore）；</li>
+        <li>旧版本 v0.1.0 / v0.1.1 启动即崩溃，请勿使用，详见<a href="changelog.html">更新日志</a>。</li>
+      </ul>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <nav class="foot-nav">
+    <a href="index.html">首页</a> · <a href="features.html">功能</a> · <a href="architecture.html">架构</a> · <a href="download.html">下载</a> · <a href="guide.html">指南</a> · <a href="changelog.html">更新日志</a>
+  </nav>
+  <p>ZyNova Rust · GPL-3.0 · <a href="https://github.com/zzy89216-gif/zynova-Rust">GitHub</a> ·
+     <a href="https://github.com/zzy89216-gif/zynova-Rust/releases">Releases</a> ·
+     <a href="https://github.com/zzy89216-gif/zynova-Rust/issues">Issues</a></p>
+  <p class="note">非官方项目，与 Mojang / Microsoft 无关。Minecraft 是 Mojang Studios 的商标。</p>
+</footer>
+</body>
+</html>

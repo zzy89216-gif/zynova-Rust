@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ZyNova Rust — Rust 底层的 Android Minecraft Java 启动器</title>
+<title>Rust 底层的 Android Minecraft Java 启动器 — ZyNova Rust</title>
 <meta name="description" content="ZyNova Rust：上游 ZyNova 的 Compose 界面 + Rust 底层（配置/下载引擎/版本实例/账号/资源搜索经 JNI 挂载）。GPL-3.0，仅 arm64-v8a。">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -11,12 +11,14 @@
 <div class="bg" aria-hidden="true"></div>
 
 <header class="nav glass">
-  <a class="brand" href="./">ZyNova <span>Rust</span></a>
+  <a class="brand" href="index.html">ZyNova <span>Rust</span></a>
   <nav>
-    <a href="#features">功能</a>
-    <a href="#architecture">架构</a>
-    <a href="#download">下载</a>
-    <a href="#status">状态</a>
+    <a href="index.html" class="active" aria-current="page">首页</a>
+    <a href="features.html">功能</a>
+    <a href="architecture.html">架构</a>
+    <a href="download.html">下载</a>
+    <a href="guide.html">指南</a>
+    <a href="changelog.html">更新日志</a>
     <a href="https://github.com/zzy89216-gif/zynova-Rust">GitHub</a>
   </nav>
 </header>
@@ -32,78 +34,26 @@
     </p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/zzy89216-gif/zynova-Rust/releases/download/v0.2.2/ZyNova.Rust-0.2.2.apk">下载 v0.2.2 APK</a>
+      <a class="btn glass" href="features.html">看看功能</a>
       <a class="btn glass" href="https://github.com/zzy89216-gif/zynova-Rust">查看源码</a>
     </div>
     <p class="note">包名 <code>com.zzy89216.zynovarust</code> · versionCode 9 · 可覆盖安装 v0.2.1 · 公有游戏目录 <code>ZyNovaRust</code>，不与原版 App 冲突</p>
   </section>
 
-  <section id="features" class="section">
+  <section class="section">
     <h2>底层已全部 Rust 化（M2–M5）</h2>
     <div class="grid">
-      <article class="card glass">
-        <h3>配置存储</h3>
-        <p>Rust <code>KvStore</code>（TOML / 原子写入 / 损坏隔离）接管六类设置单元；读 Rust 优先、MMKV 回退播种、双写兜底，可随时回滚。</p>
-      </article>
-      <article class="card glass">
-        <h3>下载引擎</h3>
-        <p>并发队列、分段下载、断点续传、SHA-1 校验、暂停/恢复/取消；版本 JSON、客户端、库、资产全部经 Rust 引擎，失败自动回退上游实现。</p>
-      </article>
-      <article class="card glass">
-        <h3>版本与实例</h3>
-        <p>版本清单 Rust 拉取 + 磁盘缓存，原版安装任务入 Rust 引擎，落盘布局与上游一致；实例创建与配置经 Rust 暴露。</p>
-      </article>
-      <article class="card glass">
-        <h3>账号</h3>
-        <p>离线账号、微软设备码登录、authlib-injector 第三方登录，账号仓由 Rust 管理并与上游账号页同步。</p>
-      </article>
-      <article class="card glass">
-        <h3>资源搜索</h3>
-        <p>Modrinth 搜索/版本/安装完整支持，CurseForge 搜索与安装（需 API Key），安装走 Rust 下载引擎。</p>
-      </article>
-      <article class="card glass">
-        <h3>启动引擎</h3>
-        <p>Android 游戏启动复用上游 ZyNova / ZalithLauncher2 引擎（vendored，GPL-3.0），经最小 JNI 桥接；不重造最难啃的 JVM 启动轮子。</p>
-      </article>
+      <article class="card glass"><h3>配置存储</h3><p>Rust KvStore 接管六类设置单元，双写兜底可回滚。</p></article>
+      <article class="card glass"><h3>下载引擎</h3><p>并发队列、分段续传、SHA-1 校验，失败自动回退上游实现。</p></article>
+      <article class="card glass"><h3>版本与实例</h3><p>清单拉取缓存、原版安装入 Rust 引擎、实例 CRUD。</p></article>
+      <article class="card glass"><h3>账号</h3><p>离线、微软设备码、authlib 第三方登录，Rust 账号仓。</p></article>
+      <article class="card glass"><h3>资源搜索</h3><p>Modrinth 完整支持，CurseForge 需 API Key，安装走 Rust 引擎。</p></article>
+      <article class="card glass"><h3>启动引擎</h3><p>复用上游 ZyNova / ZalithLauncher2 引擎，经最小 JNI 桥接。</p></article>
     </div>
+    <p class="more"><a href="features.html">功能详解 →</a></p>
   </section>
 
-  <section id="architecture" class="section">
-    <h2>架构反转</h2>
-    <div class="card glass wide">
-      <p>
-        v0.2.0 起架构反转：不再用 Rust 重画界面，而是<strong>上游 Compose UI 直用 +
-        Rust 底层逐模块替换</strong>。CI 构建时由补丁脚本给 vendored 上游源码打补丁
-        （包名、品牌、公有目录、跳过首启引导、注入 Kotlin 桥），上游仓库本身只读不改。
-        Slint 界面（15 页）保留为桌面开发循环与开发面。
-      </p>
-      <pre class="arch">┌─ APK ─────────────────────────────────────────────┐
-│ 上游 Compose UI（Splash/MainActivity）← 应用入口   │
-│ RustCore / RustConfig / RustDownload / RustGame   │
-│ RustAccount / RustResource        （Kotlin 桥）    │
-│ zynova-android（Rust cdylib）：JNI 底层服务 M2–M5  │
-│ 上游启动引擎 / VMActivity / JRE（vendored）        │
-└───────────────────────────────────────────────────┘</pre>
-      <p class="note">NDK 全线 r30（clang 21，与 skia 预编译库同工具链）· 仅发 arm64-v8a · 全部编译在 GitHub Actions 云端完成</p>
-    </div>
-  </section>
-
-  <section id="download" class="section">
-    <h2>下载与首次使用</h2>
-    <div class="card glass wide">
-      <ol class="steps">
-        <li>从 <a href="https://github.com/zzy89216-gif/zynova-Rust/releases">GitHub Releases</a> 下载最新 APK（当前 v0.2.2）并安装；</li>
-        <li>首次启动授予「所有文件访问」权限（公有游戏目录 <code>/storage/emulated/0/ZyNovaRust</code> 需要）；</li>
-        <li>账号管理添加离线账号（或微软 / 第三方登录）；</li>
-        <li>版本管理安装一个原版（如 1.20.1），实例页启动——首次启动会解包内置 JRE，请耐心等待。</li>
-      </ol>
-      <div class="cta">
-        <a class="btn primary" href="https://github.com/zzy89216-gif/zynova-Rust/releases/download/v0.2.2/ZyNova.Rust-0.2.2.apk">下载 ZyNova.Rust-0.2.2.apk</a>
-        <a class="btn glass" href="https://github.com/zzy89216-gif/zynova-Rust/releases">全部版本</a>
-      </div>
-    </div>
-  </section>
-
-  <section id="status" class="section">
+  <section class="section">
     <h2>诚实状态</h2>
     <div class="grid two">
       <article class="card glass">
@@ -137,9 +87,13 @@
       </p>
     </div>
   </section>
+
 </main>
 
 <footer>
+  <nav class="foot-nav">
+    <a href="index.html">首页</a> · <a href="features.html">功能</a> · <a href="architecture.html">架构</a> · <a href="download.html">下载</a> · <a href="guide.html">指南</a> · <a href="changelog.html">更新日志</a>
+  </nav>
   <p>ZyNova Rust · GPL-3.0 · <a href="https://github.com/zzy89216-gif/zynova-Rust">GitHub</a> ·
      <a href="https://github.com/zzy89216-gif/zynova-Rust/releases">Releases</a> ·
      <a href="https://github.com/zzy89216-gif/zynova-Rust/issues">Issues</a></p>

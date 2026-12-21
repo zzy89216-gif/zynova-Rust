@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>指南 — ZyNova Rust</title>
+<meta name="description" content="ZyNova Rust 使用指南与开发指南：构建命令、CI 门禁、红线与贡献方式。">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="bg" aria-hidden="true"></div>
+
+<header class="nav glass">
+  <a class="brand" href="index.html">ZyNova <span>Rust</span></a>
+  <nav>
+    <a href="index.html">首页</a>
+    <a href="features.html">功能</a>
+    <a href="architecture.html">架构</a>
+    <a href="download.html">下载</a>
+    <a href="guide.html" class="active" aria-current="page">指南</a>
+    <a href="changelog.html">更新日志</a>
+    <a href="https://github.com/zzy89216-gif/zynova-Rust">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="hero page-hero">
+    <p class="badge glass">使用与开发</p>
+    <h1>指南</h1>
+    <p class="lead">用户上手与开发者构建、红线与贡献约定。</p>
+  </section>
+  <section class="section">
+    <h2>用户指南</h2>
+    <div class="grid two">
+      <article class="card glass">
+        <h3>装游戏</h3>
+        <ul>
+          <li>版本管理里选原版（如 1.20.1）一键安装，下载走 Rust 引擎，可暂停/恢复</li>
+          <li>安装完成自动建实例，实例页启动；首次启动解包内置 JRE 需等待</li>
+          <li>目前仅原版，加载器安装未实现</li>
+        </ul>
+      </article>
+      <article class="card glass">
+        <h3>账号与资源</h3>
+        <ul>
+          <li>离线账号直接添加；微软走设备码；第三方走 authlib-injector</li>
+          <li>资源页搜 Modrinth 模组/资源包/光影并安装；CurseForge 需自备 API Key</li>
+          <li>游戏文件在公有目录 <code>ZyNovaRust</code>，与原版 App 互不干扰</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>开发：构建与测试</h2>
+    <div class="card glass wide">
+      <p>全部编译在 GitHub Actions 云端完成；本地预检命令：</p>
+      <pre class="arch">cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo check --workspace
+cargo check --workspace --target aarch64-linux-android</pre>
+      <ul>
+        <li>CI 硬门禁：fmt / clippy（-D warnings）/ 测试 / Android arm64 编译检查，NDK 全线 r30；</li>
+        <li>Android APK 由 <code>android-build.yml</code> 手动构建：NDK r30 编 Rust 动态库 → 补丁脚本处理 vendored 上游源码 → Gradle <code>:ZalithLauncher:assembleRelease</code>；</li>
+        <li>打 tag <code>vX.Y.Z</code> 触发 <code>release.yml</code> 自动发布 APK；</li>
+        <li>本站源码在 <code>website/</code>，push main 且 <code>website/**</code> 变更时自动部署 GitHub Pages。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>红线（最高约束）</h2>
+    <div class="card glass wide">
+      <ul>
+        <li><strong>上游仓库绝对只读</strong>：<code>zzy89216-gif/zynova</code> 与镜像 <code>ZyNova</code> 不 push、不开分支、不发 issue/PR；同步上游只能只读克隆比对后拷贝进本仓库 <code>upstream/zynova/</code>。</li>
+        <li>vendored 目录只留构建所需文件；改上游行为一律经 <code>scripts/patch_upstream.py</code> 在 CI 时打补丁。</li>
+        <li>只发 arm64-v8a；NDK 必须 r30；明文签名 keystore 不同步，仓库内只有密文。</li>
+        <li>JNI：panic 不得跨 FFI（catch_unwind 包住）；Kotlin import 必须真实存在。</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>参与</h2>
+    <div class="card glass wide">
+      <p>问题与建议走 <a href="https://github.com/zzy89216-gif/zynova-Rust/issues">GitHub Issues</a>；真机验收结果尤其欢迎。
+      完整文档在仓库 <a href="https://github.com/zzy89216-gif/zynova-Rust/blob/main/docs/HANDOVER.md">docs/HANDOVER.md</a>（交接）、
+      <a href="https://github.com/zzy89216-gif/zynova-Rust/blob/main/docs/TEST_REPORT.md">docs/TEST_REPORT.md</a>（测试报告）、
+      <a href="https://github.com/zzy89216-gif/zynova-Rust/blob/main/docs/CREDITS.md">docs/CREDITS.md</a>（致谢与上游）。项目以 GPL-3.0 发布。</p>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <nav class="foot-nav">
+    <a href="index.html">首页</a> · <a href="features.html">功能</a> · <a href="architecture.html">架构</a> · <a href="download.html">下载</a> · <a href="guide.html">指南</a> · <a href="changelog.html">更新日志</a>
+  </nav>
+  <p>ZyNova Rust · GPL-3.0 · <a href="https://github.com/zzy89216-gif/zynova-Rust">GitHub</a> ·
+     <a href="https://github.com/zzy89216-gif/zynova-Rust/releases">Releases</a> ·
+     <a href="https://github.com/zzy89216-gif/zynova-Rust/issues">Issues</a></p>
+  <p class="note">非官方项目，与 Mojang / Microsoft 无关。Minecraft 是 Mojang Studios 的商标。</p>
+</footer>
+</body>
+</html>

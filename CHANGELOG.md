@@ -8,8 +8,9 @@
 ### 新增（Added）
 
 - **项目网站**：`website/` 静态站（深色液态玻璃、中文），GitHub Pages 部署
-  （`.github/workflows/pages.yml`，push main 且 `website/**` 变更时部署；
-  需在仓库 Settings → Pages 选择 GitHub Actions 启用）。
+  （`.github/workflows/pages.yml`，push main 且 `website/**` 变更时部署），
+  已上线 <https://zzy89216-gif.github.io/zynova-Rust/>；多页面结构：
+  首页 / 功能 / 架构 / 下载 / 指南 / 更新日志，统一导航与页脚。
 
 ### 修正（Fixed）
 
