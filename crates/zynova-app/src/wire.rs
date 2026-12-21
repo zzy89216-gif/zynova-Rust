@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -33,6 +34,51 @@ fn ui_call(ui: &slint::Weak<AppWindow>, f: impl FnOnce(&AppWindow) + Send + 'sta
             f(&ui);
         }
     });
+}
+
+/// 资源图标缓存：URL → 解码后的 RGBA（宽、高、像素）。UI 线程转 Image。
+type IconRgba = (u32, u32, Vec<u8>);
+
+fn icon_cache() -> &'static parking_lot::Mutex<HashMap<String, IconRgba>> {
+    static CACHE: std::sync::OnceLock<parking_lot::Mutex<HashMap<String, IconRgba>>> =
+        std::sync::OnceLock::new();
+    CACHE.get_or_init(|| parking_lot::Mutex::new(HashMap::new()))
+}
+
+fn icon_cache_get(url: &str) -> Option<IconRgba> {
+    icon_cache().lock().get(url).cloned()
+}
+
+fn icon_cache_put(url: &str, rgba: IconRgba) {
+    icon_cache().lock().insert(url.to_string(), rgba);
+}
+
+fn decode_icon(bytes: &[u8]) -> Option<IconRgba> {
+    let img = image::load_from_memory(bytes).ok()?;
+    let rgba = img.to_rgba8();
+    let (w, h) = rgba.dimensions();
+    Some((w, h, rgba.into_raw()))
+}
+
+/// 把解码好的图标写进资源列表第 idx 行（UI 线程调用）。
+fn set_resource_icon(ui: &AppWindow, idx: usize, rgba: &IconRgba) {
+    let model = ui.get_resource_items();
+    let Some(vm) = model
+        .as_any()
+        .downcast_ref::<slint::VecModel<zynova_ui::ResourceItem>>()
+    else {
+        return;
+    };
+    let Some(mut item) = vm.row_data(idx) else {
+        return;
+    };
+    item.icon = slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(
+        &rgba.2,
+        rgba.0,
+        rgba.1,
+    ));
+    item.has_icon = true;
+    vm.set_row_data(idx, item);
 }
 
 fn fmt_millis(ms: i64) -> String {
@@ -597,7 +643,7 @@ async fn do_search(
     ctx: &AppContext,
     page: i32,
     query: &str,
-) -> CoreResult<Vec<zynova_ui::ResourceItem>> {
+) -> CoreResult<(Vec<zynova_ui::ResourceItem>, Vec<Option<String>>)> {
     match page {
         4 | 7 | 8 => {
             let ptype = match page {
@@ -616,7 +662,7 @@ async fn do_search(
                 .with_facets(facets)
                 .with_limit(20);
             let resp = ctx.modrinth.search_cached(&ctx.db, &req).await?;
-            Ok(resp
+            let items: Vec<zynova_ui::ResourceItem> = resp
                 .hits
                 .iter()
                 .map(|h| zynova_ui::ResourceItem {
@@ -624,14 +670,20 @@ async fn do_search(
                     title: h.title.clone().into(),
                     subtitle: h.description.clone().into(),
                     downloads: format!("{} 次下载", h.downloads).into(),
-                    icon_hint: String::new().into(),
+                    icon_hint: h.title.chars().next().unwrap_or('?').to_string().into(),
+                    icon: slint::Image::default(),
+                    has_icon: false,
+                    toggle: false,
                 })
-                .collect())
+                .collect();
+            let icons: Vec<Option<String>> =
+                resp.hits.iter().map(|h| h.icon_url.clone()).collect();
+            Ok((items, icons))
         }
         5 => {
             let cf = curseforge(ctx);
             if !cf.has_api_key() {
-                return Ok(Vec::new());
+                return Ok((Vec::new(), Vec::new()));
             }
             let resp = cf
                 .search_cached(
@@ -641,7 +693,7 @@ async fn do_search(
                     zynova_mods::curseforge::CfSort::Popularity,
                 )
                 .await?;
-            Ok(resp
+            let items: Vec<zynova_ui::ResourceItem> = resp
                 .data
                 .iter()
                 .map(|p| zynova_ui::ResourceItem {
@@ -649,9 +701,18 @@ async fn do_search(
                     title: p.name.clone().into(),
                     subtitle: p.summary.clone().into(),
                     downloads: format!("{} 次下载", p.download_count).into(),
-                    icon_hint: String::new().into(),
+                    icon_hint: p.name.chars().next().unwrap_or('?').to_string().into(),
+                    icon: slint::Image::default(),
+                    has_icon: false,
+                    toggle: false,
                 })
-                .collect())
+                .collect();
+            let icons: Vec<Option<String>> = resp
+                .data
+                .iter()
+                .map(|p| p.icon_url().map(str::to_string))
+                .collect();
+            Ok((items, icons))
         }
         6 => {
             let Some(row) = target_instance(ctx) else {
@@ -695,12 +756,17 @@ async fn do_search(
                             "点击禁用"
                         }
                         .into(),
-                        icon_hint: String::new().into(),
+                        icon_hint: title.chars().next().unwrap_or('?').to_string().into(),
+                        icon: slint::Image::default(),
+                        has_icon: false,
+                        toggle: true,
                     }
                 })
-                .collect())
+                .collect();
+            let icons = vec![None; items.len()];
+            Ok((items, icons))
         }
-        _ => Ok(Vec::new()),
+        _ => Ok((Vec::new(), Vec::new())),
     }
 }
 
@@ -1238,14 +1304,50 @@ pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
             let ui_weak = ui_weak.clone();
             tokio::spawn(async move {
                 match do_search(&ctx, page, &query).await {
-                    Ok(items) => {
+                    Ok((items, icon_urls)) => {
                         let needs_key = page == 5 && !curseforge(&ctx).has_api_key();
+                        // 图标预载任务：先行渲染列表，图标逐个异步回填
+                        let jobs: Vec<(usize, String)> = icon_urls
+                            .iter()
+                            .enumerate()
+                            .filter_map(|(i, u)| {
+                                u.as_ref()
+                                    .filter(|u| !u.is_empty())
+                                    .map(|u| (i, u.clone()))
+                            })
+                            .collect();
                         ui_call(&ui_weak, move |ui| {
                             if needs_key {
                                 ui.set_curseforge_needs_key(true);
                             }
                             ui.set_resource_items(ModelRc::from(Rc::new(VecModel::from(items))));
                         });
+                        if !jobs.is_empty() {
+                            tokio::spawn(async move {
+                                for (idx, url) in jobs {
+                                    let entry = if let Some(hit) = icon_cache_get(&url) {
+                                        hit
+                                    } else {
+                                        let bytes = match ctx.http.raw().get(&url).send().await {
+                                            Ok(r) => r,
+                                            Err(_) => continue,
+                                        };
+                                        let body = match bytes.bytes().await {
+                                            Ok(b) => b.to_vec(),
+                                            Err(_) => continue,
+                                        };
+                                        let Some(rgba) = decode_icon(&body) else {
+                                            continue;
+                                        };
+                                        icon_cache_put(&url, rgba.clone());
+                                        rgba
+                                    };
+                                    ui_call(&ui_weak, move |ui| {
+                                        set_resource_icon(ui, idx, &entry);
+                                    });
+                                }
+                            });
+                        }
                     }
                     Err(e) => toast(&format!("搜索失败: {e}")),
                 }
@@ -1266,7 +1368,7 @@ pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
                             toast(&msg);
                         }
                         if page == 6 {
-                            if let Ok(items) = do_search(&ctx, 6, "").await {
+                            if let Ok((items, _)) = do_search(&ctx, 6, "").await {
                                 ui_call(&ui_weak, move |ui| {
                                     ui.set_resource_items(ModelRc::from(Rc::new(VecModel::from(
                                         items,

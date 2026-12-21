@@ -1,13 +1,17 @@
 // 通用资源浏览页：Modrinth / CurseForge / 模组 / 资源包 / 光影 共用结构。
+// 卡片带异步加载的图标（未到位前显示标题首字占位）。
 import { Theme } from "../tokens.slint";
-import { GlassPanel, NeoButton, ListRow, PageHeader, EmptyHint } from "../widgets.slint";
+import { GlassPanel, NeoButton, PageHeader, EmptyHint } from "../widgets.slint";
 
 export struct ResourceItem {
     id: string,
     title: string,
     subtitle: string,
     downloads: string,
-    icon-hint: string,
+    icon-hint: string,   // 无图标时的占位字符（标题首字）
+    icon: image,
+    has-icon: bool,
+    toggle: bool,        // true = 点击是启用/禁用切换（本地模组页）
 }
 
 export component ResourceBrowserPage inherits Rectangle {
@@ -66,12 +70,81 @@ export component ResourceBrowserPage inherits Rectangle {
         if root.items.length == 0 : EmptyHint {
             hint: root.search == "" ? "输入关键词开始搜索。" : "没有匹配的资源。";
         }
-        for item in root.items : GlassPanel {
-            ListRow {
-                title: item.title;
-                subtitle: item.subtitle;
-                badge: item.downloads;
-                clicked => { root.install(item.id); }
+
+        for item in root.items : Rectangle {
+            height: 92px;
+
+            GlassPanel {
+                border-radius: Theme.radius-lg;
+
+                HorizontalLayout {
+                    padding: Theme.space-3;
+                    spacing: Theme.space-3;
+                    alignment: center;
+
+                    // 图标：44px 圆角方块，加载完成前显示首字占位
+                    Rectangle {
+                        width: 44px;
+                        height: 44px;
+                        border-radius: Theme.radius-sm;
+                        background: Theme.surface-strong;
+                        clip: true;
+
+                        if item.has-icon : Image {
+                            width: parent.width;
+                            height: parent.height;
+                            source: item.icon;
+                            image-fit: contain;
+                        }
+                        if !item.has-icon : Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: item.icon-hint;
+                            color: Theme.accent;
+                            font-size: 20px;
+                            font-weight: 700;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: 2px;
+                        alignment: center;
+
+                        Text {
+                            text: item.title;
+                            color: Theme.text;
+                            font-size: Theme.font-md;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: item.subtitle;
+                            color: Theme.text-dim;
+                            font-size: Theme.font-xs;
+                            wrap: word-wrap;
+                            overflow: elide;
+                            max-height: 32px;
+                        }
+                    }
+
+                    Rectangle { horizontal-stretch: 1; }
+
+                    Text {
+                        text: item.downloads;
+                        color: Theme.text-faint;
+                        font-size: Theme.font-xs;
+                        vertical-alignment: center;
+                    }
+
+                    NeoButton {
+                        label: item.toggle ? item.downloads : "安装";
+                        primary: !item.toggle;
+                        min-width: item.toggle ? 88px : 64px;
+                        clicked => { root.install(item.id); }
+                    }
+                }
             }
         }
     }
