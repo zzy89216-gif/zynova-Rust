@@ -135,13 +135,18 @@ pub fn refresh_instances(ui: &AppWindow, ctx: &AppContext) {
         .collect();
     ui.set_instances(ModelRc::from(Rc::new(VecModel::from(items))));
 
-    let recent: Vec<zynova_ui::HomeInstance> = rows
+    // 「继续游玩」语义：按上次游玩时间倒序（从未游玩的排最后），
+    // hero 卡用模型索引直取，条内零拷贝，避免中间转换。
+    let mut sorted: Vec<_> = rows.iter().collect();
+    sorted.sort_by(|a, b| b.last_played.cmp(&a.last_played));
+    let recent: Vec<zynova_ui::HomeInstance> = sorted
         .iter()
         .take(5)
         .map(|r| zynova_ui::HomeInstance {
             name: r.name.clone().into(),
             version: r.game_version.clone().into(),
             loader: r.loader.clone().into(),
+            last_played: r.last_played.map(fmt_millis).unwrap_or_else(|| "暂未游玩".into()).into(),
         })
         .collect();
     ui.set_recent_instances(ModelRc::from(Rc::new(VecModel::from(recent))));

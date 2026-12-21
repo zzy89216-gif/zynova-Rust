@@ -1,11 +1,48 @@
-// 首页：欢迎区 + 快捷入口 + 最近实例 + 活跃下载概览。
+// 首页（对齐上游 card_home 体验）：继续游玩 hero 卡 + 实例速览条 +
+// 快捷入口网格 + 下载摘要。数据由 zynova-app 事件驱动注入，这里零拷贝直取。
 import { Theme } from "../tokens.slint";
-import { GlassPanel, NeoButton, ListRow, EmptyHint } from "../widgets.slint";
+import { GlassPanel, NeoButton } from "../widgets.slint";
 
 export struct HomeInstance {
     name: string,
     version: string,
     loader: string,
+    last-played: string,
+}
+
+// 快捷入口卡：标题 + 说明，整卡可点。
+component QuickCard inherits Rectangle {
+    in property <string> title;
+    in property <string> caption;
+    callback clicked;
+
+    GlassPanel {
+        border-radius: Theme.radius-md;
+
+        VerticalLayout {
+            padding: Theme.space-4;
+            spacing: Theme.space-1;
+            alignment: center;
+
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: Theme.font-md;
+                font-weight: 600;
+            }
+            Text {
+                text: root.caption;
+                color: Theme.text-dim;
+                font-size: Theme.font-xs;
+                overflow: elide;
+            }
+        }
+
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+    }
 }
 
 export component HomePage inherits Rectangle {
@@ -18,82 +55,235 @@ export component HomePage inherits Rectangle {
     background: transparent;
 
     VerticalLayout {
-        spacing: Theme.space-5;
+        spacing: Theme.space-4;
         padding: Theme.space-5;
 
-        // 欢迎区
-        GlassPanel {
-            VerticalLayout {
-                padding: Theme.space-5;
-                spacing: Theme.space-2;
+        // 标题行（压缩高度，把空间留给内容）
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            alignment: center;
 
+            VerticalLayout {
+                spacing: 2px;
                 Text {
                     text: "ZyNova Rust";
                     color: Theme.text;
-                    font-size: 30px;
+                    font-size: Theme.font-xl;
                     font-weight: 800;
                 }
                 Text {
                     text: "为 Android 打造的 Minecraft 启动器 · Rust 重构版 " + root.app-version;
                     color: Theme.text-dim;
-                    font-size: Theme.font-sm;
-                    wrap: word-wrap;
-                }
-            }
-        }
-
-        // 快捷入口
-        HorizontalLayout {
-            spacing: Theme.space-3;
-            NeoButton { label: "下载游戏"; clicked => { root.open-page(1); } }
-            NeoButton { label: "我的实例"; clicked => { root.open-page(2); } }
-            NeoButton { label: "资源中心"; clicked => { root.open-page(4); } }
-        }
-
-        // 活跃下载
-        GlassPanel {
-            VerticalLayout {
-                padding: Theme.space-4;
-                spacing: Theme.space-2;
-
-                Text {
-                    text: "下载";
-                    color: Theme.text-dim;
                     font-size: Theme.font-xs;
-                    letter-spacing: 2px;
-                }
-                Text {
-                    text: root.active-download-summary == "" ? "暂无进行中的下载任务" : root.active-download-summary;
-                    color: root.active-download-summary == "" ? Theme.text-faint : Theme.text;
-                    font-size: Theme.font-md;
-                    wrap: word-wrap;
                 }
             }
-            TouchArea {
-                clicked => { root.open-page(3); }
+            Rectangle { horizontal-stretch: 1; }
+        }
+
+        // HERO：继续游玩（模型索引直取，无中间拷贝）
+        if root.recent-instances.length > 0 : Rectangle {
+            height: 116px;
+            GlassPanel {
+                border-radius: Theme.radius-xl;
+
+                HorizontalLayout {
+                    padding: Theme.space-5;
+                    spacing: Theme.space-4;
+                    alignment: center;
+
+                    Rectangle {
+                        width: 4px;
+                        border-radius: 2px;
+                        background: Theme.accent;
+                    }
+
+                    VerticalLayout {
+                        spacing: Theme.space-1;
+                        alignment: center;
+
+                        Text {
+                            text: "继续游玩";
+                            color: Theme.text-dim;
+                            font-size: Theme.font-xs;
+                            letter-spacing: 2px;
+                        }
+                        Text {
+                            text: root.recent-instances[0].name;
+                            color: Theme.text;
+                            font-size: 22px;
+                            font-weight: 700;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: root.recent-instances[0].version
+                                + " · " + root.recent-instances[0].loader
+                                + " · 上次 " + root.recent-instances[0].last-played;
+                            color: Theme.text-dim;
+                            font-size: Theme.font-sm;
+                            overflow: elide;
+                        }
+                    }
+
+                    Rectangle { horizontal-stretch: 1; }
+
+                    NeoButton {
+                        label: "启动";
+                        min-width: 96px;
+                        min-height: 48px;
+                        clicked => { root.launch-instance(root.recent-instances[0].name); }
+                    }
+                }
             }
         }
 
-        // 最近实例
-        VerticalLayout {
+        // 无实例时的引导卡
+        if root.recent-instances.length == 0 : Rectangle {
+            height: 116px;
+            GlassPanel {
+                border-radius: Theme.radius-xl;
+
+                VerticalLayout {
+                    padding: Theme.space-5;
+                    spacing: Theme.space-3;
+                    alignment: center;
+
+                    Text {
+                        text: "开始你的第一局";
+                        color: Theme.text;
+                        font-size: Theme.font-lg;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: "还没有游戏实例，从版本管理安装一个 Minecraft 开始。";
+                        color: Theme.text-dim;
+                        font-size: Theme.font-sm;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                    NeoButton {
+                        label: "去安装 Minecraft";
+                        clicked => { root.open-page(1); }
+                    }
+                }
+            }
+        }
+
+        // 实例速览条（≤5 个，静态布局比可滚动视图开销更低）
+        if root.recent-instances.length > 0 : VerticalLayout {
             spacing: Theme.space-2;
 
             Text {
-                text: "最近游玩";
+                text: "全部实例";
                 color: Theme.text-dim;
                 font-size: Theme.font-xs;
                 letter-spacing: 2px;
             }
-            if root.recent-instances.length == 0 : EmptyHint {
-                hint: "还没有游戏实例。到「版本管理」安装一个 Minecraft 版本开始吧。";
-            }
-            for inst in root.recent-instances : GlassPanel {
-                ListRow {
-                    title: inst.name;
-                    subtitle: inst.version + " · " + inst.loader;
-                    badge: "启动";
-                    clicked => { root.launch-instance(inst.name); }
+            HorizontalLayout {
+                spacing: Theme.space-3;
+
+                for inst in root.recent-instances : Rectangle {
+                    horizontal-stretch: 1;
+                    min-height: 76px;
+                    GlassPanel {
+                        border-radius: Theme.radius-md;
+
+                        VerticalLayout {
+                            padding: Theme.space-3;
+                            spacing: 2px;
+                            alignment: center;
+
+                            Text {
+                                text: inst.name;
+                                color: Theme.text;
+                                font-size: Theme.font-sm;
+                                font-weight: 600;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: inst.version + " · " + inst.loader;
+                                color: Theme.text-dim;
+                                font-size: Theme.font-xs;
+                                overflow: elide;
+                            }
+                        }
+
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.launch-instance(inst.name); }
+                        }
+                    }
                 }
+            }
+        }
+
+        // 快捷入口（对齐上游主界面入口分组）
+        VerticalLayout {
+            spacing: Theme.space-3;
+
+            Text {
+                text: "快捷入口";
+                color: Theme.text-dim;
+                font-size: Theme.font-xs;
+                letter-spacing: 2px;
+            }
+            HorizontalLayout {
+                spacing: Theme.space-3;
+                QuickCard {
+                    horizontal-stretch: 1;
+                    title: "下载游戏";
+                    caption: "官方版本清单一键安装";
+                    clicked => { root.open-page(1); }
+                }
+                QuickCard {
+                    horizontal-stretch: 1;
+                    title: "资源中心";
+                    caption: "Modrinth / CurseForge";
+                    clicked => { root.open-page(4); }
+                }
+            }
+            HorizontalLayout {
+                spacing: Theme.space-3;
+                QuickCard {
+                    horizontal-stretch: 1;
+                    title: "文件管理";
+                    caption: "存档 · 模组 · 资源包";
+                    clicked => { root.open-page(9); }
+                }
+                QuickCard {
+                    horizontal-stretch: 1;
+                    title: "AI 助手";
+                    caption: "装版本 / 读日志 / 答疑";
+                    clicked => { root.open-page(11); }
+                }
+            }
+        }
+
+        // 下载摘要
+        Rectangle {
+            GlassPanel {
+                VerticalLayout {
+                    padding: Theme.space-4;
+                    spacing: Theme.space-2;
+
+                    Text {
+                        text: "下载";
+                        color: Theme.text-dim;
+                        font-size: Theme.font-xs;
+                        letter-spacing: 2px;
+                    }
+                    Text {
+                        text: root.active-download-summary == "" ? "暂无进行中的下载任务" : root.active-download-summary;
+                        color: root.active-download-summary == "" ? Theme.text-faint : Theme.text;
+                        font-size: Theme.font-md;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+            height: 84px;
+
+            TouchArea {
+                clicked => { root.open-page(3); }
             }
         }
     }
