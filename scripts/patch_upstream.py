@@ -64,17 +64,10 @@ elif new_ndk not in text:
 build.write_text(text, encoding="utf-8")
 
 # ---- 3) AndroidManifest.xml ----
+# 架构反转（v0.2.0）：上游 ZyNova UI 直接作为应用入口（SplashActivity 保留 LAUNCHER），
+# NativeActivity（Rust/Slint）降级为开发面，仅注册不作为入口。底层业务经 JNI 逐步 Rust 化。
 manifest = module / "src" / "main" / "AndroidManifest.xml"
 text = manifest.read_text(encoding="utf-8")
-launcher_filter = '''            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-'''
-if launcher_filter not in text:
-    raise SystemExit("[patch] 未找到 SplashActivity 的 launcher intent-filter")
-text = text.replace(launcher_filter, "", 1)
 native_activity = '''        <!-- ZyNova Rust：Rust/Slint 界面作为启动入口 -->
         <activity
             android:name="android.app.NativeActivity"
@@ -87,11 +80,6 @@ native_activity = '''        <!-- ZyNova Rust：Rust/Slint 界面作为启动入
             <meta-data
                 android:name="android.app.lib_name"
                 android:value="zynova_android" />
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
         </activity>
 
         <activity
@@ -105,6 +93,26 @@ bridge_src = repo / "android" / "bridge" / "ZynovaBridge.kt"
 bridge_dst = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "bridge" / "ZynovaBridge.kt"
 bridge_dst.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(bridge_src, bridge_dst)
+
+# Rust 底层服务入口（架构反转 v0.2.0）：注入 RustCore.kt
+rustcore_src = repo / "android" / "bridge" / "RustCore.kt"
+rustcore_dst = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "bridge" / "RustCore.kt"
+shutil.copyfile(rustcore_src, rustcore_dst)
+
+# ZLApplication.onCreate 里挂上 Rust 初始化（super.onCreate 之后第一件事）
+zlapp = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "ZLApplication.kt"
+text = zlapp.read_text(encoding="utf-8")
+if "RustCore.init(this)" not in text:
+    anchor = "        super.onCreate()"
+    if anchor not in text:
+        raise SystemExit("[patch] 未找到 ZLApplication.onCreate 的 super 调用")
+    text = text.replace(
+        anchor,
+        anchor + "\n\n        // ZyNova Rust：加载 Rust 底层服务（配置/下载/实例等逐步由 Rust 接管）\n"
+                + "        com.movtery.zalithlauncher.bridge.RustCore.init(this)",
+        1,
+    )
+    zlapp.write_text(text, encoding="utf-8")
 
 so_dst_dir = module / "src" / "main" / "jniLibs" / "arm64-v8a"
 so_dst_dir.mkdir(parents=True, exist_ok=True)

@@ -62,3 +62,87 @@ fn android_main(app: AndroidApp) {
     // 3) 进入应用主流程
     zynova_app::run();
 }
+
+// ============================================================================
+// Rust 底层服务 JNI 导出（架构反转 v0.2.0：上游 UI 直接调用 Rust 核心）
+// ============================================================================
+
+use std::sync::OnceLock;
+
+static APP_JVM: OnceLock<jni::JavaVM> = OnceLock::new();
+
+/// 上游应用启动时调用：保存 JVM，初始化底层目录（App 私有目录）。
+#[no_mangle]
+pub extern "system" fn Java_com_movtery_zalithlauncher_bridge_RustCore_nativeInit(
+    env: jni::JNIEnv,
+    _class: jni::objects::JClass,
+    context: jni::objects::JObject,
+) -> jboolean {
+    let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        jni_init_common(&env, &context)
+    }))
+    .unwrap_or(false);
+    if ok {
+        1
+    } else {
+        0
+    }
+}
+
+fn jni_init_common(env: &jni::JNIEnv, context: &jni::objects::JObject) -> bool {
+    // 保存 JVM（后续任意线程可 attach）
+    let vm = match env.get_java_vm() {
+        Ok(vm) => vm,
+        Err(e) => {
+            eprintln!("ZYNOVA-RUST: get_java_vm 失败: {e:?}");
+            return false;
+        }
+    };
+    let _ = APP_JVM.set(vm);
+
+    // 取 App 私有目录作为 Rust 底层根目录（filesDir/files）
+    let files_dir = (|| {
+        let f = env
+            .call_method(context, "getFilesDir", "()Ljava/io/File;", &[])
+            .ok()?
+            .l()
+            .ok()?;
+        let s = env
+            .call_method(&f, "getAbsolutePath", "()Ljava/lang/String;", &[])
+            .ok()?
+            .l()
+            .ok()?;
+        let jstr: jni::objects::JString = s.into();
+        env.get_string(&jstr).ok().map(|x| x.to_string_lossy().into_owned())
+    })()
+    .flatten()
+    .unwrap_or_default();
+
+    if files_dir.is_empty() {
+        eprintln!("ZYNOVA-RUST: 无法确定应用目录");
+        return false;
+    }
+
+    // 初始化 Rust 路径体系（幂等：已初始化则复用）
+    if zynova_core::Paths::global().is_none() {
+        if let Err(e) = zynova_core::Paths::init(Some(std::path::PathBuf::from(files_dir))) {
+            eprintln!("ZYNOVA-RUST: Paths 初始化失败: {e}");
+            return false;
+        }
+    }
+    eprintln!("ZYNOVA-RUST: 底层初始化完成");
+    true
+}
+
+/// 返回 Rust 底层版本。
+#[no_mangle]
+pub extern "system" fn Java_com_movtery_zalithlauncher_bridge_RustCore_nativeVersion<
+    'local,
+>(
+    env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+) -> jni::sys::jstring {
+    env.new_string(concat!("zynova-rust/", env!("CARGO_PKG_VERSION")))
+        .map(|s| s.into_raw())
+        .unwrap_or(std::ptr::null_mut())
+}
