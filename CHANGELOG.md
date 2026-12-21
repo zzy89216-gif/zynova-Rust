@@ -3,6 +3,23 @@
 本文件记录 zynova-Rust 的每个阶段进展与版本变更。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [未发布] — M2-M5 底层 Rust 化
+
+### 新增（Added）
+
+- **M2 配置存储 Rust 化**：`KvStore`（TOML/原子写入/损坏隔离）+ JNI
+  configGet/configSet + `RustConfig.kt`；六类设置单元（String/Boolean/
+  Int/Long/Float/Enum）读 Rust 优先、MMKV 回退播种、双写兜底。
+- **M3 下载引擎 Rust 化**：`bridge_api` 下载队列/状态/快照/控制 + JNI
+  通用桥 `nativeBridgeCall` + `RustDownload.kt`（协程等待/进度 Flow）；
+  上游单文件与批量下载优先 Rust 引擎，失败回退上游 Kotlin 引擎。
+- **M4 版本/安装/实例 Rust 化**：版本清单 Rust 拉取+缓存（上游清单页
+  优先使用）、原版安装任务（客户端/库/资产）入 Rust 引擎、实例
+  CRUD/配置经 `RustGame.kt` 暴露，落盘布局与上游一致。
+- **M5 账号/资源 Rust 化**：离线/微软设备码/authlib 账号仓 +
+  `RustAccount.kt`（上游账号保存镜像同步）；Modrinth/CurseForge
+  搜索/版本/安装经 `RustResource.kt` 暴露，安装入 Rust 下载引擎。
+
 ## [0.2.1] — 2026-12-21
 
 ### 修正（Fixed）
