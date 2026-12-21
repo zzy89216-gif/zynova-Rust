@@ -32,8 +32,6 @@ export component DownloadsPage inherits Rectangle {
         spacing: Theme.space-4;
         padding: Theme.space-5;
 
-        PageHeader { title: "下载中心"; }
-
         if root.tasks.length == 0 : EmptyHint {
             hint: "没有进行中的任务。安装版本或下载资源时，任务会出现在这里。";
         }

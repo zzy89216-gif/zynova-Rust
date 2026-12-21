@@ -26,15 +26,10 @@ export component VersionsPage inherits Rectangle {
         spacing: Theme.space-4;
         padding: Theme.space-5;
 
-        PageHeader {
-            title: "版本管理";
-            action-label: "返回";
-            action => { root.open-page(0); }
-        }
-
-        // 类型筛选 Tab（对齐上游版本页的分组）
+        // 类型筛选 Tab + 搜索（横屏一行放下）
         HorizontalLayout {
-            spacing: Theme.space-2;
+            spacing: Theme.space-3;
+            alignment: center;
 
             for tab[ti] in ["全部", "正式版", "快照", "旧版"] : Rectangle {
                 border-radius: 999px;
@@ -42,7 +37,7 @@ export component VersionsPage inherits Rectangle {
                 border-width: root.type-index == ti ? 0 : 1px;
                 border-color: Theme.border;
                 min-height: 34px;
-                horizontal-stretch: 1;
+                min-width: 96px;
                 animate background { duration: Theme.motion(Theme.motion-fast); }
 
                 Text {
@@ -62,23 +57,26 @@ export component VersionsPage inherits Rectangle {
                     }
                 }
             }
-        }
 
-        input := Rectangle {
-            background: Theme.surface;
-            border-radius: Theme.radius-md;
-            border-width: 1px;
-            border-color: Theme.border;
-            min-height: 42px;
+            Rectangle { horizontal-stretch: 1; }
 
-            TextInput {
-                x: 12px;
-                y: (parent.height - self.preferred-height) / 2;
-                width: parent.width - 24px;
-                text <=> root.search;
-                edited => { root.search-changed(self.text); }
-                color: Theme.text;
-                font-size: Theme.font-md;
+            input := Rectangle {
+                background: Theme.surface;
+                border-radius: Theme.radius-md;
+                border-width: 1px;
+                border-color: Theme.border;
+                min-height: 40px;
+                min-width: 280px;
+
+                TextInput {
+                    x: 12px;
+                    y: (parent.height - self.preferred-height) / 2;
+                    width: parent.width - 24px;
+                    text <=> root.search;
+                    edited => { root.search-changed(self.text); }
+                    color: Theme.text;
+                    font-size: Theme.font-md;
+                }
             }
         }
 

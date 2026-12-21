@@ -19,10 +19,22 @@ export component LogsPage inherits Rectangle {
         spacing: Theme.space-4;
         padding: Theme.space-5;
 
-        PageHeader {
-            title: root.source-title;
-            action-label: "复制全部";
-            action => { root.copy-all(); }
+        HorizontalLayout {
+            spacing: Theme.space-3;
+            alignment: center;
+
+            Text {
+                text: root.source-title;
+                color: Theme.text-dim;
+                font-size: Theme.font-sm;
+                vertical-alignment: center;
+            }
+            Rectangle { horizontal-stretch: 1; }
+            NeoButton {
+                label: "复制全部";
+                primary: false;
+                clicked => { root.copy-all(); }
+            }
         }
 
         GlassPanel {
