@@ -6,8 +6,8 @@
 pub const ANDROID_PACKAGE: &str = "com.zzy89216.zynovarust";
 /// 应用显示名。
 pub const APP_NAME: &str = "ZyNova Rust";
-/// 公共存储里的根目录名（/sdcard/zynova-Rust）。
-pub const PUBLIC_DIR_NAME: &str = "zynova-Rust";
+/// 公共存储里的根目录名（/sdcard/ZyNovaRust，与上游 UI 的 PUBLIC_GAME_DIR_NAME 一致）。
+pub const PUBLIC_DIR_NAME: &str = "ZyNovaRust";
 
 pub const REPO_URL: &str = "https://github.com/zzy89216-gif/zynova-Rust";
 pub const RELEASES_API: &str = "https://api.github.com/repos/zzy89216-gif/zynova-Rust/releases";

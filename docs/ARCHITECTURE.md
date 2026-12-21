@@ -16,7 +16,7 @@
   Rust/Slint 的 `NativeActivity` 降级为开发面（仅注册）；拷贝 `android/bridge/` 全部
   Kotlin 桥与 `libzynova_android.so`；注入 `RustCore.init` 并把设置单元/下载/清单等
   调用点接到 Rust；只保留 arm64 ABI。
-- 路径：Rust 侧游戏根目录在 Android 上为公共目录 `/storage/emulated/0/zynova-Rust`
+- 路径：Rust 侧游戏根目录在 Android 上为公共目录 `/storage/emulated/0/ZyNovaRust`（与上游 UI 的 `PUBLIC_GAME_DIR_NAME` 一致）
   （无「所有文件访问」权限时回退私有 `base/games`）；`ZynovaBridge.launchGame` 把上游
   `GamePathManager` 切到同一目录，因此 `versions/libraries/assets` 两边共用同一套文件。
 - 启动：Rust `do_launch`（Android）→ `Platform::launch_game`（JNI）→

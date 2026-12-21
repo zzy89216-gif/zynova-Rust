@@ -28,13 +28,13 @@ Slint UI 保留为桌面开发循环。目标平台 Android arm64。
 | platform | ✅ 可用 | 桌面实现 + Android JNI（路径/SAF/通知/Toast） |
 | app | ✅ 可用 | 全部回调已接线（安装/启动/资源/账号/AI/文件/更新/设置） |
 | android | ✅ 可用 | 上游 ZyNova UI 作为应用入口 + Rust 底层 JNI 全套（配置/下载/版本实例/账号/资源，M2-M5）；CI 产出 APK，v0.2.2 已发布 |
-| 启动链桥接（能玩的关键） | ✅ 已接入 | Kotlin 桥 `ZynovaBridge.launchGame` + JNI；首次启动需「所有文件访问」权限，自动解包 components + JRE + JNA；v0.1.3 已发布（v0.1.2 修复 dlopen 崩溃后暴露的目录解析 bug 已修），待真机验收 |
+| 启动链桥接（能玩的关键） | ✅ 已接入 | Kotlin 桥 `ZynovaBridge.launchGame` + JNI；首次启动需「所有文件访问」权限，自动解包 components + JRE + JNA；v0.2.2 已发布，待真机验收 |
 
 ## 3. 开发循环（重要：云端编译）
 
 编译与测试主要在 GitHub Actions 云端完成；开发设备为 Android 手机 proot，但**本地其实有
 Rust 工具链**（`export PATH="$HOME/.cargo/bin:$PATH"` 后 `cargo test --workspace` 可跑，
-需先 `apt install pkg-config libfontconfig1-dev`），本地无 clippy，clippy 仍靠 CI。
+需先 `apt install pkg-config libfontconfig1-dev`），本地 clippy 已装，可本地预检。
 Android 打包走 `.github/workflows/android-build.yml`：先 cargo 编 Rust .so，再给
 `upstream/zynova`（vendored 上游源码）打补丁（scripts/patch_upstream.py），最后 Gradle
 `:ZalithLauncher:assembleRelease`。循环如下：
@@ -65,11 +65,11 @@ git push --porcelain origin main                # 推送后核对远端 sha（�
 2. **凭据不进普通配置**：`SecretsStore`（0600 文件，Debug 脱敏，日志禁令全仓执行）。
 3. **每模块一个 crate**，业务零 JNI；平台交互全部收敛在 zynova-platform。
 4. **命名定版**：包名 `com.zzy89216.zynovarust`、应用名 `ZyNova Rust`、
-   公共目录 `/sdcard/zynova-Rust`（常量在 `zynova-core/src/links.rs`）。
-5. **微软登录 v1 暂缓**（代码保留，UI 不接）。
+   公共目录 `/sdcard/ZyNovaRust`（常量在 `zynova-core/src/links.rs`，与上游 UI 一致）。
+5. **微软登录已接**（M5，设备码流程经 Rust 账号仓暴露给上游账号页，待真机验收）。
 6. **失败 = 明确提示**：所有 UI 回调已接真实能力，失败通过 Toast 报告原因（不再有
    "未接线"占位）；文档状态表如实标注未完成项。
-7. **游戏目录独立**：公共游戏目录 `/storage/emulated/0/zynova-Rust`，不与上游共用；
+7. **游戏目录独立**：公共游戏目录 `/storage/emulated/0/ZyNovaRust`，不与上游共用；
    Android 桥接把上游 GamePath 切到本目录。
 8. **性能设计**：事件合并刷新、清单/已安装缓存、输入防抖、原地更新模型、设置合并写盘、
    AI 流式节流（见 docs/PERFORMANCE.md）。
@@ -103,8 +103,8 @@ M2-M5 已全部完成并关闭议题 #1-#4，v0.2.2 已发布。下一步：
 
 ## 7. 环境备忘（本机）
 
-- Rust 工具链：`$HOME/.cargo/bin`（stable + rustc + cargo + rustfmt；可本地跑测试，无 clippy）。
+- Rust 工具链：`$HOME/.cargo/bin`（stable + rustc + cargo + rustfmt + clippy；可本地跑测试与静态检查）。
 - 本地跑测试需要：`apt install pkg-config libfontconfig1-dev`（Slint 依赖）。
 - crates.io 被墙：如需本地 metadata，配置 rsproxy（`~/.cargo/config.toml`，本机未配，不影响云端）。
-- GitHub token 由仓库所有者在会话内提供（scope: repo, workflow），只用于推送与 API，不落仓库。
+- 凭据不落仓库、不进文档；推送凭据由仓库所有者按需提供。
 - 手机产出物目录：`/sdcard/Download/DSH-Go/`。

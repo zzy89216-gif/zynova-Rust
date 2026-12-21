@@ -1,0 +1,185 @@
+:root {
+  --text: #eef2f7;
+  --muted: #a7b3c4;
+  --accent: #7cc4ff;
+  --accent2: #b49aff;
+  --card: rgba(255, 255, 255, 0.07);
+  --border: rgba(255, 255, 255, 0.14);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  color: var(--text);
+  background: #0b1018;
+  line-height: 1.65;
+}
+
+.bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(60rem 40rem at 15% -10%, rgba(64, 120, 220, 0.35), transparent 60%),
+    radial-gradient(50rem 36rem at 90% 10%, rgba(150, 100, 255, 0.28), transparent 60%),
+    radial-gradient(46rem 34rem at 50% 110%, rgba(40, 180, 200, 0.22), transparent 60%),
+    linear-gradient(180deg, #0d1420, #0b1018 40%, #090d14);
+}
+
+.glass {
+  background: var(--card);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.nav {
+  position: sticky;
+  top: 14px;
+  z-index: 10;
+  margin: 14px auto 0;
+  max-width: 1080px;
+  width: calc(100% - 32px);
+  border-radius: 999px;
+  padding: 10px 22px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  color: var(--text);
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 1.15rem;
+  letter-spacing: 0.02em;
+}
+.brand span { color: var(--accent); }
+
+.nav nav { display: flex; gap: 18px; flex-wrap: wrap; }
+.nav nav a { color: var(--muted); text-decoration: none; font-size: 0.95rem; }
+.nav nav a:hover { color: var(--text); }
+
+main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 16px 24px;
+}
+
+.hero { text-align: center; padding: 72px 8px 40px; }
+
+.badge {
+  display: inline-block;
+  margin: 0 0 22px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+h1 {
+  margin: 0 0 20px;
+  font-size: clamp(2.3rem, 6.5vw, 4rem);
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+}
+
+.grad {
+  background: linear-gradient(92deg, var(--accent), var(--accent2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.lead {
+  max-width: 720px;
+  margin: 0 auto 30px;
+  color: var(--muted);
+  font-size: 1.08rem;
+}
+
+.cta {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 18px 0 10px;
+}
+
+.btn {
+  display: inline-block;
+  padding: 12px 26px;
+  border-radius: 999px;
+  text-decoration: none;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.btn.primary {
+  background: linear-gradient(92deg, #2f7fe0, #7a5cff);
+  box-shadow: 0 10px 30px rgba(70, 110, 255, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.btn.primary:hover { filter: brightness(1.1); }
+.btn.glass:hover { background: rgba(255, 255, 255, 0.12); }
+
+.note { color: var(--muted); font-size: 0.9rem; }
+code {
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  font-size: 0.92em;
+  background: rgba(255, 255, 255, 0.09);
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
+.section { padding: 34px 0 6px; }
+.section h2 { font-size: 1.65rem; margin: 0 0 18px; }
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 16px;
+}
+.grid.two { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+
+.card {
+  border-radius: 22px;
+  padding: 22px 24px;
+}
+.card h3 { margin: 0 0 8px; font-size: 1.12rem; }
+.card p { margin: 0; color: var(--muted); }
+.card.wide p { color: var(--text); }
+.card ul { margin: 0; padding-left: 1.2em; color: var(--muted); }
+.card a { color: var(--accent); }
+
+.arch {
+  overflow-x: auto;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px 18px;
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.steps { margin: 0; padding-left: 1.4em; color: var(--muted); }
+.steps li { margin: 6px 0; }
+.steps a { color: var(--accent); }
+
+footer {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 36px 16px 44px;
+  text-align: center;
+  color: var(--muted);
+}
+footer a { color: var(--accent); text-decoration: none; }
+footer a:hover { text-decoration: underline; }

@@ -11,18 +11,18 @@
   - Android arm64 编译检查：`cargo check --workspace --target aarch64-linux-android`
 - Android 打包：`android-build.yml` / `release.yml`
 - Rust 动态库用 NDK r30（clang 21）交叉编译（与 skia 预编译库同一工具链）
-  - 上游 ZyNova 引擎源码 vendored 在 `upstream/zynova/`，CI 内打补丁（包名 / NativeActivity 入口 / Kotlin 桥 / .so）
+  - 上游 ZyNova 引擎源码 vendored 在 `upstream/zynova/`，CI 内打补丁（包名 / 上游入口保留 / Kotlin 桥 / .so）
   - Gradle `:ZalithLauncher:assembleRelease` 产出 APK 并发布到 GitHub Release
-- 本地验证：开发机（aarch64 Linux）`cargo test --workspace` 与 CI 同样全绿；本地无 clippy。
+- 本地验证：开发机（aarch64 Linux）`cargo test --workspace` 与 CI 同样全绿；本地 clippy 已装。
 
 ## 单元/集成测试结果
 
 | crate | 测试数 | 说明 |
 | --- | --- | --- |
 | zynova-ai | 16 | SSE 解析、Agent 循环、工具注册、会话 |
-| zynova-app | 4 | 错误展示等；性能基准另计 |
+| zynova-app | 6 | 错误展示等；性能基准另计 |
 | zynova-auth | 32 | 离线 UUID、微软设备码流程、authlib、令牌脱敏 |
-| zynova-config | 12 | v1→v2 迁移、损坏自愈、备份、原子写 |
+| zynova-config | 15 | v1→v2 迁移、损坏自愈、备份、原子写、KvStore 键值存储 |
 | zynova-core | 16 | 错误/事件/路径/安全路径/工具函数 |
 | zynova-download | 6 + 7 | 引擎单测 + 本地假 HTTP 服务器集成测试（分段/续传/暂停恢复/取消/优先级/校验失败/恢复） |
 | zynova-game | 55 | 清单/版本 JSON 宽容解析/规则/库与 natives/资产/实例/Java 发现/启动命令 golden |
@@ -32,7 +32,7 @@
 | zynova-storage | 6 | 迁移、下载历史、实例、账号、会话、缓存 TTL |
 | zynova-ui | 0 | 仅 Slint 编译，无逻辑单测 |
 | zynova-update | 5 | 版本比较、节流缓存 |
-| **合计** | **约 215** | 全部通过 |
+| **合计** | **约 220** | 全部通过 |
 
 Android arm64 `cargo check`：通过（含 zynova-platform 的 JNI 实现）。
 
@@ -85,4 +85,4 @@ PERF build_task_rows x1000: 3.209049ms (per refresh)
 - AI 工具集未接（仅对话）。
 - 微软登录已接 Rust 账号仓（M5），待真机验收。
 - Android 首次启动需手动授予「所有文件访问」，未做引导页。
-- 正式签名 keystore 尚未配置（当前 Release 使用 CI 生成的调试签名）。
+- 正式签名 keystore 尚未配置（当前 Release 使用上游 debug keystore，密文入库、口令存 Actions Secret）。

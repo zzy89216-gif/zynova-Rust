@@ -55,11 +55,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: 安装 Android NDK r27c
+      - name: 安装 Android NDK r30（与 android-build/release 全线对齐）
         uses: nttld/setup-ndk@v1
         id: ndk
         with:
-          ndk-version: r27c
+          ndk-version: r30
           add-to-path: false
 
       - name: 安装 Rust（arm64 Android 目标）

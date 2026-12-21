@@ -38,7 +38,7 @@ fn android_main(app: AndroidApp) {
     zynova_platform::android::register(vm, activity_ref);
 
     // 应用私有目录 → Paths；有「所有文件访问」权限时游戏根目录走公共存储
-    // /storage/emulated/0/zynova-Rust（本项目独立目录，不与上游共用文件夹）。
+    // /storage/emulated/0/ZyNovaRust（本项目独立目录，不与上游共用文件夹）。
     let base = match zynova_platform::current().app_base_dir() {
         Ok(p) => Some(p),
         Err(e) => {

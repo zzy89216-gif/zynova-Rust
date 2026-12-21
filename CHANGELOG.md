@@ -3,6 +3,23 @@
 本文件记录 zynova-Rust 的每个阶段进展与版本变更。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [未发布]
+
+### 新增（Added）
+
+- **项目网站**：`website/` 静态站（深色液态玻璃、中文），GitHub Pages 部署
+  （`.github/workflows/pages.yml`，push main 且 `website/**` 变更时部署；
+  需在仓库 Settings → Pages 选择 GitHub Actions 启用）。
+
+### 修正（Fixed）
+
+- **CI NDK 对齐 r30**：`ci.yml` 的 Android check 此前用 r27c，与
+  android-build/release 的 r30 不一致，现全线对齐，避免 CI 绿而发版链出问题。
+- **公有游戏目录名统一为 `ZyNovaRust`**：Rust 侧常量与平台层此前仍是
+  `zynova-Rust`，与上游 UI 的 `PUBLIC_GAME_DIR_NAME` 不一致，现已对齐。
+- 文档全面复查：修正 NativeActivity 入口、微软登录暂缓、本地无 clippy、
+  测试计数、签名方式等过期表述。
+
 ## [0.2.2] — 2026-12-21 — M2-M5 底层 Rust 化
 
 ### 新增（Added）

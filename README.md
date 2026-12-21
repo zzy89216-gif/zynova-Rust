@@ -76,7 +76,7 @@ cargo check --workspace --target aarch64-linux-android
 
 Android APK 由 GitHub Actions 构建（`.github/workflows/android-build.yml`）：
 NDK r30（clang 21，与 skia 预编译库同工具链）编译 Rust 动态库 → 给 vendored 上游源码打补丁（包名 `com.zzy89216.zynovarust`、
-NativeActivity 启动入口、Kotlin 桥、.so）→ Gradle `:ZalithLauncher:assembleRelease`。
+上游 SplashActivity 入口保留、NativeActivity 降级开发面、Kotlin 桥、.so）→ Gradle `:ZalithLauncher:assembleRelease`。
 打 tag `vX.Y.Z` 触发 `release.yml` 自动发布 APK。
 
 ## 文档
@@ -87,6 +87,7 @@ NativeActivity 启动入口、Kotlin 桥、.so）→ Gradle `:ZalithLauncher:ass
 - [更新日志](CHANGELOG.md)
 - [交接文档](docs/HANDOVER.md)
 - [致谢与上游](docs/CREDITS.md)
+- 项目网站：<https://zzy89216-gif.github.io/zynova-Rust/>（源码在 `website/`，GitHub Pages 部署）
 
 ## 许可证
 

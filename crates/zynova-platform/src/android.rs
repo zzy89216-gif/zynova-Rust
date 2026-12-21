@@ -314,7 +314,7 @@ impl Platform for AndroidPlatform {
     }
 
     fn public_games_dir(&self) -> Option<PathBuf> {
-        // 有「所有文件访问」权限：/storage/emulated/0/zynova-Rust（本项目独立的公共游戏目录，
+        // 有「所有文件访问」权限：/storage/emulated/0/ZyNovaRust（本项目独立的公共游戏目录，
         // 不与上游 ZyNova 的 /ZyNova/.Minecraft 共用文件夹）。
         // 没有权限：返回 None，退回私有目录 base/games（仍可浏览，装/启动前会要求授权）。
         let granted = self
@@ -358,7 +358,7 @@ impl Platform for AndroidPlatform {
         if base.is_empty() {
             return None;
         }
-        Some(PathBuf::from(base).join("zynova-Rust"))
+        Some(PathBuf::from(base).join("ZyNovaRust"))
     }
 
     fn ensure_external_storage(&self) -> CoreResult<()> {

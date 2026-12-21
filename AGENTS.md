@@ -24,6 +24,8 @@
 ## 构建与发布
 
 - 全云端编译：GitHub Actions（ci.yml 检查、android-build.yml 手动出包、
-  release.yml 打 `v*` tag 发版）。
+  release.yml 打 `v*` tag 发版、pages.yml 部署 `website/` 静态站）。
+- NDK 全线 r30（ci.yml 的 Android check 与 android-build/release 一致，
+  避免工具链不一致导致 CI 绿而发版链出问题）。
 - APK 交叉校验是发布守门员：核心库的 C++ 符号必须能被 APK 内 libc++_shared
   ∪ bionic 解析，缺一拒发。
