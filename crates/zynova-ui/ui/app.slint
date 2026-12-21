@@ -11,7 +11,7 @@ import { AccountsPage, AccountItem } from "pages/accounts.slint";
 import { AiPage, AiMessage } from "pages/ai.slint";
 import { TaskDetailPage, SegmentRow } from "pages/taskdetail.slint";
 import { LogsPage, LogLine } from "pages/logs.slint";
-import { SettingsPage, SettingRow, AboutLink } from "pages/settings.slint";
+import { SettingsPage, SettingGroup, AboutLink } from "pages/settings.slint";
 
 export enum PageKind {
     home,
@@ -59,7 +59,7 @@ export component AppWindow inherits Window {
     in property <[AccountItem]> accounts;
     in property <[AiMessage]> ai-messages;
     in property <bool> ai-busy: false;
-    in property <[SettingRow]> settings-rows;
+    in property <[SettingGroup]> settings-groups;
     in property <[AboutLink]> about-links;
     in property <[SegmentRow]> task-segments;
     in property <string> task-name;
@@ -236,7 +236,7 @@ export component AppWindow inherits Window {
                 open-page(i) => { root.navigate(i); }
             }
             if Nav.current == PageKind.settings : SettingsPage {
-                rows: root.settings-rows;
+                groups: root.settings-groups;
                 about-links: root.about-links;
                 app-version: root.app-version;
                 ai-base-url <=> root.ai-base-url;

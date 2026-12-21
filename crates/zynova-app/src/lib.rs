@@ -531,39 +531,45 @@ pub(crate) fn refresh_settings(ui: &AppWindow) {
         return;
     };
     let cfg = ctx.config.get();
-    let rows = vec![
-        zynova_ui::SettingRow {
-            key: "download.concurrent_tasks".into(),
-            label: "同时下载任务数".into(),
-            value: cfg.download.concurrent_tasks.to_string().into(),
+    let row = |key: &str, label: &str, value: String| zynova_ui::SettingRow {
+        key: key.into(),
+        label: label.into(),
+        value: value.into(),
+    };
+    let groups = vec![
+        zynova_ui::SettingGroup {
+            title: "外观".into(),
+            rows: Rc::new(VecModel::from(vec![row(
+                "appearance.reduce_motion",
+                "减弱动效",
+                if cfg.appearance.reduce_motion { "开".into() } else { "关".into() },
+            )])),
         },
-        zynova_ui::SettingRow {
-            key: "download.max_retries".into(),
-            label: "下载重试次数".into(),
-            value: cfg.download.max_retries.to_string().into(),
+        zynova_ui::SettingGroup {
+            title: "下载".into(),
+            rows: Rc::new(VecModel::from(vec![
+                row(
+                    "download.concurrent_tasks",
+                    "同时下载任务数",
+                    cfg.download.concurrent_tasks.to_string(),
+                ),
+                row(
+                    "download.max_retries",
+                    "下载重试次数",
+                    cfg.download.max_retries.to_string(),
+                ),
+            ])),
         },
-        zynova_ui::SettingRow {
-            key: "network.use_bmclapi_mirror".into(),
-            label: "国内镜像加速（BMCLAPI）".into(),
-            value: if cfg.network.use_bmclapi_mirror {
-                "开"
-            } else {
-                "关"
-            }
-            .into(),
-        },
-        zynova_ui::SettingRow {
-            key: "appearance.reduce_motion".into(),
-            label: "减弱动效".into(),
-            value: if cfg.appearance.reduce_motion {
-                "开"
-            } else {
-                "关"
-            }
-            .into(),
+        zynova_ui::SettingGroup {
+            title: "网络".into(),
+            rows: Rc::new(VecModel::from(vec![row(
+                "network.use_bmclapi_mirror",
+                "国内镜像加速（BMCLAPI）",
+                if cfg.network.use_bmclapi_mirror { "开".into() } else { "关".into() },
+            )])),
         },
     ];
-    ui.set_settings_rows(ModelRc::from(Rc::new(VecModel::from(rows))));
+    ui.set_settings_groups(ModelRc::from(Rc::new(VecModel::from(groups))));
     ui.set_ai_base_url(cfg.ai.base_url.clone().into());
 }
 

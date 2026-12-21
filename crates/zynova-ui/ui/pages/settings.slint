@@ -8,13 +8,19 @@ export struct SettingRow {
     value: string,
 }
 
+// 设置分组（对齐上游的分屏结构：外观 / 下载 / 网络 / 游戏 / 关于）
+export struct SettingGroup {
+    title: string,
+    rows: [SettingRow],
+}
+
 export struct AboutLink {
     label: string,
     url: string,
 }
 
 export component SettingsPage inherits Rectangle {
-    in property <[SettingRow]> rows;
+    in property <[SettingGroup]> groups;
     in property <[AboutLink]> about-links;
     in property <string> app-version: "";
     in-out property <string> ai-base-url: "";
@@ -33,13 +39,23 @@ export component SettingsPage inherits Rectangle {
 
         PageHeader { title: "设置"; }
 
-        for row in root.rows : GlassPanel {
-            ListRow {
-                title: row.label;
-                subtitle: row.value;
-                badge: "调整";
-                badge-color: Theme.text-faint;
-                clicked => { root.value-changed(row.key, row.value); }
+        for group in root.groups : VerticalLayout {
+            spacing: Theme.space-2;
+
+            Text {
+                text: group.title;
+                color: Theme.text-dim;
+                font-size: Theme.font-xs;
+                letter-spacing: 2px;
+            }
+            GlassPanel {
+                for row in group.rows : ListRow {
+                    title: row.label;
+                    subtitle: row.value;
+                    badge: "调整";
+                    badge-color: Theme.text-faint;
+                    clicked => { root.value-changed(row.key, row.value); }
+                }
             }
         }
 
