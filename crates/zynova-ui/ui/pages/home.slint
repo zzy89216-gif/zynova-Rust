@@ -184,20 +184,20 @@ export component HomePage inherits Rectangle {
 
                 for inst in root.recent-instances : Rectangle {
                     horizontal-stretch: 1;
-                    min-height: 76px;
+                    min-height: 104px;
+
                     GlassPanel {
-                        border-radius: Theme.radius-md;
+                        border-radius: Theme.radius-lg;
 
                         VerticalLayout {
-                            padding: Theme.space-3;
-                            spacing: 2px;
-                            alignment: center;
+                            padding: Theme.space-4;
+                            spacing: Theme.space-1;
 
                             Text {
                                 text: inst.name;
                                 color: Theme.text;
-                                font-size: Theme.font-sm;
-                                font-weight: 600;
+                                font-size: Theme.font-md;
+                                font-weight: 700;
                                 overflow: elide;
                             }
                             Text {
@@ -206,12 +206,25 @@ export component HomePage inherits Rectangle {
                                 font-size: Theme.font-xs;
                                 overflow: elide;
                             }
+                            Rectangle { vertical-stretch: 1; }
+                            Text {
+                                text: inst.last-played;
+                                color: Theme.text-faint;
+                                font-size: Theme.font-xs;
+                                overflow: elide;
+                            }
+                            NeoButton {
+                                label: "启动";
+                                primary: false;
+                                min-height: 32px;
+                                clicked => { root.launch-instance(inst.name); }
+                            }
                         }
+                    }
 
-                        TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { root.launch-instance(inst.name); }
-                        }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.launch-instance(inst.name); }
                     }
                 }
             }
