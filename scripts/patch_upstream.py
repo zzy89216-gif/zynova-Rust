@@ -405,6 +405,28 @@ if "RustDownload" not in text:
     )
     print("[patch] BatchDownloader 已接入 Rust 下载引擎（M3）")
 
+# M4 版本/实例 Rust 化：注入 RustGame.kt，版本清单优先经 Rust 拉取+缓存
+rustgame_src = repo / "android" / "bridge" / "RustGame.kt"
+rustgame_dst = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "bridge" / "RustGame.kt"
+shutil.copyfile(rustgame_src, rustgame_dst)
+
+mc_versions = (
+    module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher"
+    / "game" / "versioninfo" / "MinecraftVersions.kt"
+)
+text = mc_versions.read_text(encoding="utf-8")
+if "RustGame" not in text:
+    replace_once(
+        mc_versions,
+        """            withRetry("MinecraftVersions", maxRetries = 2) {
+                val rawJson = fetchStringFromUrls(URL_MINECRAFT_VERSION_REPOS.mapBMCLMirrorUrls())""",
+        """            withRetry("MinecraftVersions", maxRetries = 2) {
+                // ZyNova Rust M4：版本清单优先经 Rust 拉取+缓存，失败回退上游
+                val rawJson = com.movtery.zalithlauncher.bridge.RustGame.manifestJson(force = true)
+                    ?: fetchStringFromUrls(URL_MINECRAFT_VERSION_REPOS.mapBMCLMirrorUrls())""",
+    )
+    print("[patch] MinecraftVersions 已接入 Rust 版本清单（M4）")
+
 # ZLApplication.onCreate 里挂上 Rust 初始化（super.onCreate 之后第一件事）
 zlapp = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "ZLApplication.kt"
 text = zlapp.read_text(encoding="utf-8")

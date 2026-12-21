@@ -266,6 +266,12 @@ fn bridge_dispatch(method: &str, arg: &str) -> String {
         "download.cancel" => api::download_cancel(arg),
         "download.pause" => api::download_pause(arg),
         "download.resume" => api::download_resume(arg),
+        "game.manifest" => api::game_manifest(arg == "true"),
+        "game.install" => api::game_install(arg),
+        "instance.list" => api::instance_list(arg),
+        "instance.create" => api::instance_create(arg),
+        "instance.delete" => api::instance_delete(arg),
+        "instance.config" => api::instance_config(arg),
         _ => format!("{{\"error\":\"未知桥接方法: {method}\"}}"),
     }
 }

@@ -1,0 +1,106 @@
+/*
+ * Rust 版本/实例服务的 Kotlin 入口（M4：版本清单/安装/实例 Rust 化）。
+ *
+ * - 版本清单：Rust 拉取 + 磁盘缓存（BMCLAPI 镜像按 Rust 配置），
+ *   上游 MinecraftVersions 优先用这里的原始 JSON，失败回退上游下载；
+ * - 原版安装：清单 → 版本 JSON → 客户端/库/资产任务全部入 Rust 下载引擎，
+ *   落盘布局与上游一致（versions/libraries/assets），进度经 RustDownload 查询；
+ * - 实例 CRUD/配置：Rust InstanceManager（数据库 + 实例目录 + config.json）。
+ */
+package com.movtery.zalithlauncher.bridge
+
+import androidx.annotation.Keep
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+
+@Keep
+object RustGame {
+
+    /**
+     * 版本清单原始 JSON；Rust 不可用或失败时返回 null（调用方回退上游）。
+     * 阻塞调用（可能联网），请在 IO 线程使用。
+     */
+    fun manifestJson(force: Boolean = false): String? {
+        val reply = RustCore.bridgeCall("game.manifest", force.toString()) ?: return null
+        // 清单本体含 versions 数组；error JSON 不含
+        return reply.takeIf { it.contains("\"versions\"") }
+    }
+
+    /**
+     * 安装原版版本（任务入 Rust 下载引擎后立即返回任务 id 列表）。
+     * @throws IOException Rust 服务不可用或安装计划生成失败
+     */
+    suspend fun installVersion(version: String, gameDir: File): List<String> =
+        withContext(Dispatchers.IO) {
+            val request = JSONObject().apply {
+                put("version", version)
+                put("gameDir", gameDir.absolutePath)
+            }
+            val reply = RustCore.bridgeCall("game.install", request.toString())
+                ?: throw IOException("Rust 游戏服务不可用")
+            val json = JSONObject(reply)
+            json.optString("error").takeIf { it.isNotEmpty() }?.let {
+                throw IOException("Rust 安装失败: $it")
+            }
+            val ids = json.optJSONArray("taskIds") ?: return@withContext emptyList()
+            List(ids.length()) { ids.getString(it) }
+        }
+
+    /** 实例列表原始 JSON（instances 数组）；失败返回 null。阻塞调用，IO 线程使用。 */
+    fun instanceListJson(gameDir: File? = null): String? =
+        callJson("instance.list", gameDirRequest(gameDir))
+
+    /** 创建实例，返回实例 JSON；失败返回 null。阻塞调用，IO 线程使用。 */
+    fun instanceCreateJson(
+        name: String,
+        gameVersion: String,
+        loader: String = "vanilla",
+        gameDir: File? = null,
+    ): String? {
+        val request = gameDirRequest(gameDir).apply {
+            put("name", name)
+            put("gameVersion", gameVersion)
+            put("loader", loader)
+        }
+        return callJson("instance.create", request)
+    }
+
+    /** 删除实例；成功返回 true。阻塞调用，IO 线程使用。 */
+    fun instanceDelete(id: String, gameDir: File? = null): Boolean {
+        val request = gameDirRequest(gameDir).apply { put("id", id) }
+        val reply = callJson("instance.delete", request) ?: return false
+        return runCatching { JSONObject(reply).optBoolean("ok", false) }
+            .getOrDefault(false)
+    }
+
+    /**
+     * 读/写实例配置：configJson 为 null 时只读，带值时写入并回读。
+     * 返回配置 JSON；失败返回 null。阻塞调用，IO 线程使用。
+     */
+    fun instanceConfigJson(id: String, configJson: String? = null, gameDir: File? = null): String? {
+        val request = gameDirRequest(gameDir).apply {
+            put("id", id)
+            if (configJson != null) put("config", JSONObject(configJson))
+        }
+        val reply = callJson("instance.config", request) ?: return null
+        return runCatching { JSONObject(reply).getJSONObject("config").toString() }
+            .getOrNull()
+    }
+
+    private fun gameDirRequest(gameDir: File?): JSONObject = JSONObject().apply {
+        if (gameDir != null) put("gameDir", gameDir.absolutePath)
+    }
+
+    private fun callJson(method: String, request: JSONObject): String? {
+        val reply = RustCore.bridgeCall(method, request.toString()) ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty()) {
+            android.util.Log.w("RustGame", "$method 失败: ${json.optString("error")}")
+            return null
+        }
+        return reply
+    }
+}
