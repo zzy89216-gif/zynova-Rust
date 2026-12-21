@@ -836,6 +836,56 @@ replace_once(
 )
 print("[patch] 胶囊导航弹性形变已加入")
 
+# 全局覆盖：默认液态背景也算「背景可见」，否则无自设壁纸时所有卡片/表面
+# 被判定不透明，玻璃全被盖住（设置页一片纯色灰的根源）
+bg_vm = java_root / "viewmodel" / "BackgroundViewModel.kt"
+replace_once(
+    bg_vm,
+    "        get() = isValid && (isImage || (isVideo && BackgroundVideoController.firstFrameRendered))",
+    "        // ZyNova Rust：无自设壁纸时有默认液态彩色背景，同样算可见，\n"
+    "        // 全局卡片/侧边栏/对话框保持半透明玻璃而非纯色\n"
+    "        get() = !isValid || isImage || (isVideo && BackgroundVideoController.firstFrameRendered)",
+)
+# 设置侧边栏：选中指示器换白色玻璃
+settings_screen = java_root / "ui" / "screens" / "content" / "SettingsScreen.kt"
+replace_once(
+    settings_screen,
+    "import androidx.compose.material3.NavigationRailItem",
+    "import androidx.compose.material3.NavigationRailItem\n"
+    "import androidx.compose.material3.NavigationRailItemDefaults\n"
+    "import androidx.compose.ui.graphics.Color",
+)
+replace_once(
+    settings_screen,
+    """            NavigationRailItem(
+                selected = settingsScreenKey == item.key,""",
+    """            NavigationRailItem(
+                colors = NavigationRailItemDefaults.colors(
+                    indicatorColor = Color.White.copy(alpha = 0.20f)
+                ),
+                selected = settingsScreenKey == item.key,""",
+)
+# 对话框表面：半透明玻璃底色（原 cardColor(false) 纯色）
+dialogs = java_root / "ui" / "components" / "Dialogs.kt"
+text = dialogs.read_text(encoding="utf-8")
+n_dialog = text.count("color = cardColor(false)")
+if n_dialog:
+    dialogs.write_text(text.replace("color = cardColor(false)", "color = cardColor(true)"), encoding="utf-8")
+print(f"[patch] 对话框玻璃底色：{n_dialog} 处")
+# Rail 选中胶囊：白色玻璃 + 弹性扩散
+simple_rail = java_root / "ui" / "components" / "_SimpleRail.kt"
+replace_once(
+    simple_rail,
+    "    backgroundColor: Color = MaterialTheme.colorScheme.secondaryContainer,",
+    "    backgroundColor: Color = Color.White.copy(alpha = 0.20f),",
+)
+replace_once(
+    simple_rail,
+    "        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),",
+    "        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 320f),",
+)
+print("[patch] 全局玻璃覆盖：默认背景可见/侧边栏/对话框/Rail 已对齐")
+
 # ---- 4.7) 品牌字样对齐 ZyNova Rust（上游 UI 文案批量替换）----
 # 上游文案把本应用称作 ZyNova（原版名），与实际身份不符。规则：
 # - 公有目录路径 /ZyNova → /ZyNovaRust
