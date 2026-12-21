@@ -86,11 +86,8 @@ fn set_resource_icon(idx: usize, rgba: &IconRgba) {
         let Some(mut item) = vm.row_data(idx) else {
             return;
         };
-        item.icon = slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(
-            &rgba.2,
-            rgba.0,
-            rgba.1,
-        ));
+        item.icon =
+            slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(&rgba.2, rgba.0, rgba.1));
         item.has_icon = true;
         vm.set_row_data(idx, item);
     });
