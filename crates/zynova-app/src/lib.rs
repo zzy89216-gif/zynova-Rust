@@ -56,6 +56,7 @@ pub struct AppContext {
     pub files_path: parking_lot::Mutex<std::path::PathBuf>,
 }
 
+pub mod bridge_api;
 mod wire;
 
 /// 设置修改项（键, 值）。
@@ -65,6 +66,45 @@ static GLOBAL_CTX: parking_lot::Mutex<Option<Arc<AppContext>>> = parking_lot::Mu
 
 fn global_ctx() -> Option<Arc<AppContext>> {
     GLOBAL_CTX.lock().clone()
+}
+
+static RUNTIME: std::sync::OnceLock<tokio::runtime::Runtime> = std::sync::OnceLock::new();
+
+/// 全局 tokio 运行时（M3 起供 JNI 桥接层驱动异步服务；与 UI 共用同一运行时）。
+pub fn runtime() -> CoreResult<&'static tokio::runtime::Runtime> {
+    if let Some(rt) = RUNTIME.get() {
+        return Ok(rt);
+    }
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .map_err(|e| CoreError::Config(format!("Tokio 运行时初始化失败: {e}")))?;
+    let _ = RUNTIME.set(rt);
+    Ok(RUNTIME.get().expect("刚刚 set 成功"))
+}
+
+/// 确保后台服务已初始化（下载引擎 / 数据库 / 账号 / 资源等），返回全局上下文。
+///
+/// 架构反转后 Android 端上游 Compose UI 经 JNI 调用 Rust 服务，不走 Slint
+/// 的 [`run`]；本函数是那条路径的服务入口。幂等：重复调用返回同一上下文。
+pub fn ensure_services() -> CoreResult<Arc<AppContext>> {
+    if let Some(ctx) = global_ctx() {
+        return Ok(ctx);
+    }
+    init_tracing();
+    let rt = runtime()?;
+    let ctx = {
+        let _guard = rt.enter();
+        Arc::new(init_services()?)
+    };
+    let mut slot = GLOBAL_CTX.lock();
+    if let Some(existing) = slot.as_ref() {
+        return Ok(existing.clone());
+    }
+    *slot = Some(ctx.clone());
+    drop(slot);
+    bridge_api::spawn_download_event_recorder(ctx.clone());
+    Ok(ctx)
 }
 
 /// 一次性初始化日志。`RUST_LOG` 优先，默认 info。
@@ -106,7 +146,8 @@ fn init_services() -> CoreResult<AppContext> {
         cfg.network.use_bmclapi_mirror,
     ));
     let engine_cfg = EngineConfig {
-        concurrent_tasks: cfg.download.concurrent_tasks,
+        // 批量资产安装（上千小文件）需要足够并行度，配置值作为下限
+        concurrent_tasks: cfg.download.concurrent_tasks.max(16),
         max_retries: cfg.download.max_retries,
         max_segments: cfg.download.max_segments_per_file,
         segment_min_bytes: cfg.download.segment_min_bytes,

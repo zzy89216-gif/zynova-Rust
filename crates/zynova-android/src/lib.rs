@@ -145,6 +145,11 @@ fn jni_init_common(env: &mut jni::JNIEnv, context: &jni::objects::JObject) -> bo
             }
         }
     }
+    // M3 起：后台预热 Rust 服务（下载引擎/数据库等），不阻塞 UI 启动
+    std::thread::spawn(|| match zynova_app::ensure_services() {
+        Ok(_) => eprintln!("ZYNOVA-RUST: 服务层就绪"),
+        Err(e) => eprintln!("ZYNOVA-RUST: 服务层初始化失败: {e}"),
+    });
     eprintln!("ZYNOVA-RUST: 底层初始化完成");
     true
 }
@@ -222,4 +227,45 @@ pub extern "system" fn Java_com_movtery_zalithlauncher_bridge_RustCore_nativeVer
     env.new_string(concat!("zynova-rust/", env!("CARGO_PKG_VERSION")))
         .map(|s| s.into_raw())
         .unwrap_or(std::ptr::null_mut())
+}
+
+/// M3-M5 通用桥接入口：method + JSON 入参 → JSON 出参。
+/// 业务实现在 zynova_app::bridge_api，本函数只做 JNI 字符串转换与 panic 隔离。
+#[no_mangle]
+pub extern "system" fn Java_com_movtery_zalithlauncher_bridge_RustCore_nativeBridgeCall<
+    'local,
+>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    method: jni::objects::JString<'local>,
+    arg: jni::objects::JString<'local>,
+) -> jni::sys::jstring {
+    let out = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let method: String = env
+            .get_string(&method)
+            .map(Into::into)
+            .unwrap_or_default();
+        let arg: String = env.get_string(&arg).map(Into::into).unwrap_or_default();
+        bridge_dispatch(&method, &arg)
+    }))
+    .unwrap_or_else(|_| "{\"error\":\"Rust 桥接内部错误\"}".to_string());
+    env.new_string(out)
+        .map(|s| s.into_raw())
+        .unwrap_or(std::ptr::null_mut())
+}
+
+fn bridge_dispatch(method: &str, arg: &str) -> String {
+    use zynova_app::bridge_api as api;
+    match method {
+        "download.enqueue" => api::download_enqueue(arg),
+        "download.status" => api::download_status(arg),
+        "download.snapshot" => {
+            let limit = arg.parse::<usize>().unwrap_or(150);
+            api::download_snapshot(limit)
+        }
+        "download.cancel" => api::download_cancel(arg),
+        "download.pause" => api::download_pause(arg),
+        "download.resume" => api::download_resume(arg),
+        _ => format!("{{\"error\":\"未知桥接方法: {method}\"}}"),
+    }
 }

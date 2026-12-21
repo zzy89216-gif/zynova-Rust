@@ -50,7 +50,19 @@ object RustCore {
         false
     }
 
+    /**
+     * M3-M5 通用桥接：method + JSON 入参 → JSON 出参。
+     * 失败返回带 error 字段的 JSON；底层未就绪时返回 null（调用方回退上游实现）。
+     */
+    fun bridgeCall(method: String, arg: String): String? = try {
+        nativeBridgeCall(method, arg)
+    } catch (t: Throwable) {
+        android.util.Log.e("RustCore", "bridgeCall 失败: $method", t)
+        null
+    }
+
     @Keep external fun nativeInit(appContext: Context): Boolean
+    @Keep external fun nativeBridgeCall(method: String, arg: String): String
     @Keep external fun nativeVersion(): String
     @Keep external fun nativeConfigGet(key: String): String?
     @Keep external fun nativeConfigSet(key: String, value: String): Boolean

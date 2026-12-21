@@ -311,6 +311,100 @@ if "RustConfig" not in text:
     )
     print("[patch] EnumSettingUnit 已接入 Rust 配置存储（M2）")
 
+# M3 下载引擎 Rust 化：注入 RustDownload.kt，单文件与批量下载优先走 Rust 引擎，
+# 失败回退上游 Kotlin 引擎（测试注入 client 时不走 Rust，保持上游测试语义）
+rustdl_src = repo / "android" / "bridge" / "RustDownload.kt"
+rustdl_dst = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "bridge" / "RustDownload.kt"
+shutil.copyfile(rustdl_src, rustdl_dst)
+
+dl_engine = (
+    module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher"
+    / "game" / "download" / "engine" / "DownloadEngine.kt"
+)
+text = dl_engine.read_text(encoding="utf-8")
+if "RustDownload" not in text:
+    replace_once(
+        dl_engine,
+        "        if (request.expectedSize > 0) stats.registerFile(request.expectedSize)",
+        """        // ZyNova Rust M3：优先 Rust 下载引擎，失败回退上游 Kotlin 引擎
+        var rustRegistered = false
+        if (client == null) {
+            var rustBytes = 0L
+            try {
+                if (request.expectedSize > 0) {
+                    stats.registerFile(request.expectedSize)
+                    rustRegistered = true
+                }
+                com.movtery.zalithlauncher.bridge.RustDownload.downloadFile(
+                    urls = request.urls,
+                    targetFile = request.targetFile,
+                    sha1 = request.sha1,
+                    expectedSize = request.expectedSize,
+                    onBytesDelta = { delta ->
+                        rustBytes += delta
+                        stats.addBytes(delta)
+                        sizeCallback(delta)
+                    }
+                )
+                stats.markFileFinished()
+                return
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // 回退上游引擎：撤销 Rust 侧已计入的字节，避免重复计数
+                if (rustBytes > 0) stats.addBytes(-rustBytes)
+                android.util.Log.w("RustDownload", "Rust 下载失败，回退上游引擎: " + e.message)
+            }
+        }
+
+        if (!rustRegistered && request.expectedSize > 0) stats.registerFile(request.expectedSize)""",
+    )
+    print("[patch] DownloadEngine 已接入 Rust 下载引擎（M3）")
+
+batch_dl = (
+    module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher"
+    / "game" / "download" / "engine" / "BatchDownloader.kt"
+)
+text = batch_dl.read_text(encoding="utf-8")
+if "RustDownload" not in text:
+    replace_once(
+        batch_dl,
+        """        var lastError: Throwable? = null
+        repeat(retryRounds + 1) {
+            try {
+                FileDownloader(""",
+        """        var lastError: Throwable? = null
+        // ZyNova Rust M3：批量下载优先 Rust 引擎，失败回退上游 FileDownloader
+        if (clientOverride == null) {
+            var rustBytes = 0L
+            try {
+                com.movtery.zalithlauncher.bridge.RustDownload.downloadFile(
+                    urls = request.urls,
+                    targetFile = request.targetFile,
+                    sha1 = request.sha1,
+                    expectedSize = request.expectedSize,
+                    onBytesDelta = { delta ->
+                        rustBytes += delta
+                        stats.addBytes(delta)
+                    }
+                )
+                onFileSuccess?.invoke(request)
+                stats.markFileFinished()
+                unfinished.remove(request.targetFile.absolutePath)
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (rustBytes > 0) stats.addBytes(-rustBytes)
+                Logger.warning(TAG, "Rust 下载失败，回退上游引擎: " + request.targetFile.name)
+            }
+        }
+        repeat(retryRounds + 1) {
+            try {
+                FileDownloader(""",
+    )
+    print("[patch] BatchDownloader 已接入 Rust 下载引擎（M3）")
+
 # ZLApplication.onCreate 里挂上 Rust 初始化（super.onCreate 之后第一件事）
 zlapp = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "ZLApplication.kt"
 text = zlapp.read_text(encoding="utf-8")
