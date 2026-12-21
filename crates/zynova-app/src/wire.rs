@@ -6,7 +6,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use slint::{ComponentHandle, ModelRc, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, VecModel};
 use tokio_util::sync::CancellationToken;
 use zynova_core::{CoreError, CoreResult};
 use zynova_download::{Priority, TaskSpec};
@@ -654,11 +654,7 @@ async fn do_launch(ctx: Arc<AppContext>, name: String) -> CoreResult<()> {
     Ok(())
 }
 
-async fn do_search(
-    ctx: &AppContext,
-    page: i32,
-    query: &str,
-) -> CoreResult<Vec<ResourceRow>> {
+async fn do_search(ctx: &AppContext, page: i32, query: &str) -> CoreResult<Vec<ResourceRow>> {
     match page {
         4 | 7 | 8 => {
             let ptype = match page {
@@ -695,7 +691,7 @@ async fn do_search(
         5 => {
             let cf = curseforge(ctx);
             if !cf.has_api_key() {
-                return Ok((Vec::new(), Vec::new()));
+                return Ok(Vec::new());
             }
             let resp = cf
                 .search_cached(
@@ -1392,7 +1388,7 @@ pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
                             toast(&msg);
                         }
                         if page == 6 {
-                            if let Ok((items, _)) = do_search(&ctx, 6, "").await {
+                            if let Ok(items) = do_search(&ctx, 6, "").await {
                                 ui_call(&ui_weak, move |ui| {
                                     ui.set_resource_items(ModelRc::from(Rc::new(VecModel::from(
                                         items,
