@@ -19,12 +19,14 @@ Compose UI 不动，失败时回退上游 Kotlin 实现兜底）。Slint 界面�
 
 ## 当前版本
 
-**v0.2.3**（2026-12-21）— 全局液态玻璃 + 品牌对齐版：打开即上游 ZyNova 原版 UI
-（跳过首启引导），默认开启背景模糊/液态玻璃（卡片三段渐变、高光描边、背景遮罩
-保文字对比度）；UI 文案品牌统一为 ZyNova Rust，更新检查改查本项目 Release；
+**v0.2.6**（2026-12-21）— UI 回滚版：撤销 v0.2.3–v0.2.5 的液态玻璃视觉改造，
+恢复上游默认 UI（默认背景/卡片/顶栏/设置侧边栏固定布局/默认字体）；
+打开即上游 ZyNova 原版 UI（跳过首启引导、移除数据迁移页），
+UI 文案品牌统一为 ZyNova Rust，更新检查改查本项目 Release，
+正版登录共用原版 ZyNova 配置；
 M2-M5 底层（配置/下载引擎/版本清单与安装/实例/账号/资源搜索）全部经 Rust（JNI）提供；
 公有游戏目录独立为 `ZyNovaRust`（不与原版 App 冲突）。
-仅发 arm64-v8a（versionCode 10，可覆盖安装 v0.2.2）。真机验收进行中。APK 见
+仅发 arm64-v8a（versionCode 13，可覆盖安装 v0.2.5）。真机验收进行中。APK 见
 [GitHub Releases](https://github.com/zzy89216-gif/zynova-Rust/releases)。
 
 | 能力 | 状态 |
