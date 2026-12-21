@@ -511,7 +511,16 @@ if "mutableStateOf(!OnboardingState.needsOnboarding())" in text:
         "androidx.compose.runtime.mutableStateOf(true) // ZyNova Rust：跳过首启引导",
         1,
     )
+# 移除数据迁移页：本项目是新项目，无上游老用户数据要迁，启动直达主页
+# （上游 needsMigration 在私有目录有残留时每次启动都弹迁移完成页）
+if "GameDirMigration.needsMigration()" in text:
+    text = text.replace(
+        "mutableStateOf(com.movtery.zalithlauncher.path.GameDirMigration.needsMigration())",
+        "mutableStateOf(false) // ZyNova Rust：移除迁移页，启动直达主页",
+        1,
+    )
 main_activity.write_text(text, encoding="utf-8")
+print("[patch] 已跳过首启引导并移除数据迁移页")
 
 # ---- 4.6) 全局液态玻璃（ZyNova Rust 视觉身份）----
 # 上游默认：背景模糊关（0）、玻璃强度 2、首页按钮透明材质——玻璃感很弱。
@@ -899,12 +908,16 @@ for strings_xml in sorted(res_root.glob("values*/strings*.xml")):
     if "ZyNova" not in text:
         continue
     new = text
+    # 防双重替换：先保护已正确的 ZyNovaRust，避免 ZyNova→ZyNova Rust 二次命中
+    new = new.replace("ZyNovaRust", "@@ZYRUSTDIR@@")
     new = new.replace("ZyNova Discord", "@@ZYDISCORD@@")
     new = new.replace("ZyNova 的 Discord", "@@ZYDISCORD2@@")
-    new = new.replace("/ZyNova/", "/ZyNovaRust/")
-    new = new.replace("/ZyNova ", "/ZyNovaRust ")
-    new = new.replace("ZyNova Launcher", "ZyNova Rust")
+    new = new.replace("/ZyNova/", "/@@ZYRUSTDIR@@/")
+    new = new.replace("/ZyNova ", "/@@ZYRUSTDIR@@ ")
+    new = new.replace("ZyNova Launcher", "@@ZYBRAND@@")
     new = new.replace("ZyNova", "ZyNova Rust")
+    new = new.replace("@@ZYBRAND@@", "ZyNova Rust")
+    new = new.replace("@@ZYRUSTDIR@@", "ZyNovaRust")
     new = new.replace("@@ZYDISCORD@@", "ZyNova Discord")
     new = new.replace("@@ZYDISCORD2@@", "ZyNova 的 Discord")
     if new != text:
@@ -953,7 +966,11 @@ for legal in sorted((java_root / "onboarding").glob("*.kt")):
     text = legal.read_text(encoding="utf-8")
     if "ZyNova" in text:
         legal.write_text(
-            text.replace("ZyNova Launcher", "ZyNova Rust").replace("ZyNova", "ZyNova Rust"),
+            text.replace("ZyNovaRust", "@@ZYRUSTDIR@@")
+            .replace("ZyNova Launcher", "@@ZYBRAND@@")
+            .replace("ZyNova", "ZyNova Rust")
+            .replace("@@ZYBRAND@@", "ZyNova Rust")
+            .replace("@@ZYRUSTDIR@@", "ZyNovaRust"),
             encoding="utf-8",
         )
         legal_files += 1
