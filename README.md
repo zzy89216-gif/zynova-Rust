@@ -8,9 +8,10 @@
 > 把上游代码**拷贝进本仓库的 `upstream/zynova/` vendored 目录**，绝不推回上游。
 > —— 此条为项目最高约束，任何任务与之冲突时以本条为准。
 
-ZyNova Launcher 的 Rust 重构版：启动器的界面（Slint）、下载引擎、配置、游戏安装/实例管理、
-账号、资源（Modrinth/CurseForge）、AI 助手都用 Rust 实现；Android 上的游戏启动复用上游
-ZyNova/ZalithLauncher2 引擎（经最小 JNI 桥调用）。桌面 Linux 也可运行（作为开发循环）。
+ZyNova Launcher 的 Rust 重构版。**v0.2.0 起架构反转**：Android 端界面直接采用
+上游 ZyNova 的 Compose UI（成熟、横屏原生），底层业务逻辑（配置/下载引擎/版本/实例/
+账号/资源搜索）**逐步替换为 Rust 并经 JNI 挂载**（当前已完成骨架：`RustCore` 初始化与
+路径体系）。Slint 界面保留为桌面端开发循环与开发面（可 adb 启动），不再作为 Android 入口。
 
 > 本项目是 [ZyNova](https://github.com/zzy89216-gif/zynova)（基于 ZalithLauncher2）的
 > 独立重构。上游 ZyNova 源码（GPL-3.0）以原样 vendored 形式放在 `upstream/zynova/` 目录，
@@ -18,9 +19,9 @@ ZyNova/ZalithLauncher2 引擎（经最小 JNI 桥调用）。桌面 Linux 也可
 
 ## 当前版本
 
-**v0.1.3**（2026-12-20）— 修复 Android 启动链：v0.1.1 的加载崩溃（构建全线对齐
-NDK r30，匹配 skia 预编译库的 clang 21 工具链）与 v0.1.2 的首开目录解析失败。
-仅发 arm64-v8a。APK 见
+**v0.2.1**（2026-12-21）— 架构反转版：打开即上游 ZyNova 原版 UI（跳过首启引导），
+Rust 底层经 `RustCore` JNI 挂载；公有游戏目录独立为 `ZyNovaRust`（不与原版 App 冲突）；
+品牌指向本项目。仅发 arm64-v8a。APK 见
 [GitHub Releases](https://github.com/zzy89216-gif/zynova-Rust/releases)。
 
 | 能力 | 状态 |

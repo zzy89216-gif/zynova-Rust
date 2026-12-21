@@ -9,9 +9,10 @@
 
 ## 1. 项目一句话
 
-ZyNova Launcher 的 Rust 完整重构版：UI 与全部业务逻辑用 Rust（Slint + tokio + SQLite），
-Minecraft 运行时通过最小 JNI 桥复用 ZalithLauncher2 引擎（GPL-3.0 合规，上游源码 vendored 在 `upstream/zynova/`）。
-目标平台 Android arm64（桌面 Linux 同时支持，作为开发循环）。
+ZyNova Launcher 的 Rust 重构版。**v0.2.0 架构反转**：Android 端直接用上游 ZyNova 的
+Compose UI（vendored，GPL-3.0 合规），底层业务逻辑**逐步 Rust 化并经 JNI 暴露**
+（骨架已挂载：RustCore.init + 路径体系；路线图见 GitHub Issues M2-M5）。
+Slint UI 保留为桌面开发循环。目标平台 Android arm64。
 
 ## 2. 当前状态（截至本文档创建）
 
@@ -23,10 +24,10 @@ Minecraft 运行时通过最小 JNI 桥复用 ZalithLauncher2 引擎（GPL-3.0 �
 | mods | ✅ 可用 | Modrinth 完整 / CurseForge 需 Key / mrpack / 本地模组 |
 | auth | ✅ 可用 | 离线可用；微软代码完整但 UI 未接（v1 决策）；authlib 完整 |
 | ai | ✅ 可用 | OpenAI 兼容 + SSE + 工具注册表 + Agent 循环 |
-| ui | ✅ 可用 | 15 页面 + 导航 + 设计系统 + 数据全部接线 |
+| ui | ✅ 可用（降级为开发面） | Slint 15 页面保留，Android 入口已切换为上游 ZyNova UI（v0.2.0） |
 | platform | ✅ 可用 | 桌面实现 + Android JNI（路径/SAF/通知/Toast） |
 | app | ✅ 可用 | 全部回调已接线（安装/启动/资源/账号/AI/文件/更新/设置） |
-| android | ✅ 可用 | Rust 界面 + 上游启动引擎 Gradle 整包构建；CI 产出 APK |
+| android | ✅ 可用 | 上游 ZyNova UI 作为应用入口（本地化补丁：跳过首启引导/公有目录隔离/品牌指向）+ RustCore JNI 挂载；CI 产出 APK |
 | 启动链桥接（能玩的关键） | ✅ 已接入 | Kotlin 桥 `ZynovaBridge.launchGame` + JNI；首次启动需「所有文件访问」权限，自动解包 components + JRE + JNA；v0.1.3 已发布（v0.1.2 修复 dlopen 崩溃后暴露的目录解析 bug 已修），待真机验收 |
 
 ## 3. 开发循环（重要：云端编译）
@@ -89,17 +90,14 @@ git push --porcelain origin main                # 推送后核对远端 sha（�
 - 更新：`update::service::UpdateService::check_for_update(force)` +
   `enqueue_apk_download(&engine, &release, dest_dir)`。
 
-## 6. 下一步工作（按优先级）
+## 6. 下一步工作（按优先级，见 GitHub Issues M2-M5）
 
-1. **验证 Android 真机启动（最高优先）**：从 GitHub Releases 安装 `v0.1.3` 的 APK →
-   授予「所有文件访问」→ 添加离线账号 → 版本管理安装 1.20.1 → 实例页启动（首次解包
-   components/JRE/JNA，需等待）→ 进世界；失败时看 Toast，或 logcat 过滤 `ZYNOVA` /
-   `ZynovaBridge`，上游日志在公共目录 `zynova-Rust/logs`（如存在）。
-2. **启动桥接完善**：Fabric/Quilt/Forge/NeoForge 安装器；实例目录与上游版本目录对齐
-   （目前游戏存档/模组目录以上游版本目录为准）；模组/资源包目录对齐。
-3. **AI 工具集**（8-10 个高价值工具：装版本、读日志、改设置等）。
-4. **正式签名**：生成 keystore → Actions Secret → release.yml 接入（当前为 CI 调试签名）。
-5. 微软登录 UI（可延后）；其它体验优化。
+1. **验证 v0.2.1 真机**：上游 UI 可进 + logcat `RustCore: init = true`（v0.2.0 已实测可进）。
+2. **M2 配置存储 Rust 化**（JNI get/set，最小闭环）。
+3. **M3 下载引擎 Rust 化**（镜像/重试/限速能力直接进场）。
+4. **M4 版本清单/安装/实例管理 Rust 化**。
+5. **M5 账号 + 资源搜索 Rust 化**。
+6. 后续：AI 工具集、正式签名（当前为上游 debug keystore）。
 
 ## 7. 环境备忘（本机）
 
