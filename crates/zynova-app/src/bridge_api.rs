@@ -926,7 +926,7 @@ pub fn resource_install_modrinth(request_json: &str) -> String {
         return err_json("该资源版本没有可下载文件");
     };
     let file_name = file.filename.clone();
-    match version.download_task(std::path::Path::new(dest_dir)) {
+    match file.download_task(std::path::Path::new(dest_dir)) {
         Ok(spec) => {
             let id = ctx.engine.enqueue(spec);
             json!({ "taskId": id.to_string(), "fileName": file_name }).to_string()
