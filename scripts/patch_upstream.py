@@ -44,8 +44,8 @@ text = re.sub(
 )
 text = re.sub(r"^launcher_app_name=.*$", "launcher_app_name=ZyNova Rust", text, flags=re.M)
 text = re.sub(r"^launcher_short_name=.*$", "launcher_short_name=ZyNova Rust", text, flags=re.M)
-text = re.sub(r"^launcher_version_code=.*$", "launcher_version_code=11", text, flags=re.M)
-text = re.sub(r"^launcher_version_name=.*$", "launcher_version_name=0.2.4", text, flags=re.M)
+text = re.sub(r"^launcher_version_code=.*$", "launcher_version_code=12", text, flags=re.M)
+text = re.sub(r"^launcher_version_name=.*$", "launcher_version_name=0.2.5", text, flags=re.M)
 props.write_text(text, encoding="utf-8")
 
 # ---- 2) build.gradle.kts ----
@@ -532,7 +532,7 @@ all_settings = java_root / "setting" / "AllSettings.kt"
 replace_once(
     all_settings,
     'val launcherBackgroundOpacity = intSetting("launcherBackgroundOpacity", 80, 20..100)',
-    'val launcherBackgroundOpacity = intSetting("launcherBackgroundOpacity", 68, 20..100)',
+    'val launcherBackgroundOpacity = intSetting("launcherBackgroundOpacity", 28, 20..100)',
 )
 replace_once(
     all_settings,
@@ -549,7 +549,7 @@ replace_once(
     'val homeButtonMaterial = enumSetting("homeButtonMaterial", HomeButtonMaterial.Transparent)',
     'val homeButtonMaterial = enumSetting("homeButtonMaterial", HomeButtonMaterial.LiquidGlass)',
 )
-print("[patch] 液态玻璃默认值已开启（模糊 28 / 强度 12 / 首页按钮液态玻璃）")
+print("[patch] 液态玻璃默认值已开启（模糊 28 / 强度 12 / 卡片灰底不透明度 28 / 首页按钮液态玻璃）")
 
 # 卡片玻璃：三段渐变（顶部高光更亮）+ 更清晰的描边 + 顶部 1dp 高光线
 launcher_elements = java_root / "ui" / "screens" / "content" / "elements" / "LauncherElements.kt"
@@ -571,19 +571,19 @@ replace_once(
     val base = if (dark) Color.White else Color.Black
 
     return this.drawBehind {
-        // ZyNova Rust 液态玻璃 v2：白 10% 叠层打底，颜色不发灰
+        // ZyNova Rust 液态玻璃 v3：白 10% 叠层打底，颜色不发灰
         drawRect(color = Color.White.copy(alpha = if (dark) 0.10f else 0.16f))
         // 顶部高光 → 中部通透 → 底部收暗，模拟玻璃厚度与折射层次
         drawRect(
             brush = Brush.verticalGradient(
-                0f to base.copy(alpha = strength * 1.6f),
-                0.4f to base.copy(alpha = strength * 0.7f),
-                1f to Color.Black.copy(alpha = if (dark) 0.10f else 0.04f)
+                0f to base.copy(alpha = strength * 1.15f),
+                0.4f to base.copy(alpha = strength * 0.35f),
+                1f to Color.Black.copy(alpha = if (dark) 0.06f else 0.03f)
             )
         )
         // 1dp 亮边：整圈高光描边带出厚感，顶部最亮
         drawRect(
-            color = Color.White.copy(alpha = if (dark) 0.38f else 0.55f),
+            color = Color.White.copy(alpha = if (dark) 0.50f else 0.60f),
             style = Stroke(width = 1.dp.toPx())
         )
         drawRect(
@@ -640,8 +640,8 @@ replace_once(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color.Black.copy(alpha = if (dark) 0.10f else 0.04f),
-                            Color.Black.copy(alpha = if (dark) 0.28f else 0.12f)
+                            Color.Black.copy(alpha = if (dark) 0.03f else 0.02f),
+                            Color.Black.copy(alpha = if (dark) 0.24f else 0.10f)
                         )
                     )
                 )
@@ -657,7 +657,7 @@ replace_once(
     launcher_elements,
     "        if (viewModel.isValid) {",
     """        if (!viewModel.isValid) {
-            // ZyNova Rust 默认液态背景：大块柔和径向色团，主色深蓝+粉紫
+            // ZyNova Rust 默认液态背景：大海+沙丘大块柔和色团，主色海蓝+沙金
             val darkBg = isLauncherInDarkTheme()
             Box(
                 modifier = Modifier
@@ -665,8 +665,8 @@ replace_once(
                     .background(
                         Brush.verticalGradient(
                             listOf(
-                                if (darkBg) Color(0xFF101A33) else Color(0xFFDCE9FF),
-                                if (darkBg) Color(0xFF1B1030) else Color(0xFFF3E4F5)
+                                if (darkBg) Color(0xFF0F3D63) else Color(0xFFDCE9FF),
+                                if (darkBg) Color(0xFF0B2A44) else Color(0xFFF3E4F5)
                             )
                         )
                     )
@@ -674,7 +674,7 @@ replace_once(
                         drawRect(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color(0xFF3D7BFF).copy(alpha = if (darkBg) 0.55f else 0.35f),
+                                    Color(0xFF2FA8E0).copy(alpha = if (darkBg) 0.75f else 0.45f),
                                     Color.Transparent
                                 ),
                                 center = androidx.compose.ui.geometry.Offset(size.width * 0.15f, size.height * 0.1f),
@@ -684,7 +684,7 @@ replace_once(
                         drawRect(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color(0xFFFF7AC3).copy(alpha = if (darkBg) 0.45f else 0.30f),
+                                    Color(0xFF7FE3D4).copy(alpha = if (darkBg) 0.45f else 0.32f),
                                     Color.Transparent
                                 ),
                                 center = androidx.compose.ui.geometry.Offset(size.width * 0.9f, size.height * 0.35f),
@@ -694,7 +694,7 @@ replace_once(
                         drawRect(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    Color(0xFF37D6C2).copy(alpha = if (darkBg) 0.35f else 0.22f),
+                                    Color(0xFFF2C078).copy(alpha = if (darkBg) 0.50f else 0.38f),
                                     Color.Transparent
                                 ),
                                 center = androidx.compose.ui.geometry.Offset(size.width * 0.45f, size.height * 1.05f),
@@ -730,7 +730,7 @@ replace_once(
         contentDescription = null,
         contentScale = ContentScale.Crop,
         // ZyNova Rust：饱和度增强，模糊后颜色不发灰
-        colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.55f) })
+        colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.7f) })
     )""",
 )
 # 模糊半径上限提高：默认可达 36dp，低端机 16dp
@@ -746,7 +746,7 @@ codex_glass = java_root / "ui" / "components" / "CodexGlass.kt"
 replace_once(
     codex_glass,
     "    strength: Float = 0.08f,",
-    "    strength: Float = 0.14f,",
+    "    strength: Float = 0.10f,",
 )
 replace_once(
     codex_glass,
@@ -758,15 +758,15 @@ replace_once(
         .clip(shape)
         .background(Brush.verticalGradient(listOf(top, bottom)))
         .border(borderWidth, borderColor, shape)""",
-    """    val borderColor = Color.White.copy(alpha = if (dark) 0.38f else 0.55f)
+    """    val borderColor = Color.White.copy(alpha = if (dark) 0.50f else 0.60f)
 
     return this
         .clip(shape)
         .background(
             Brush.verticalGradient(
-                0f to base.copy(alpha = strength * 1.8f),
-                0.45f to base.copy(alpha = strength),
-                1f to base.copy(alpha = strength * 0.3f)
+                0f to base.copy(alpha = strength * 1.4f),
+                0.45f to base.copy(alpha = strength * 0.7f),
+                1f to base.copy(alpha = strength * 0.25f)
             )
         )
         .border(borderWidth, borderColor, shape)""",
@@ -823,12 +823,12 @@ replace_once(
             }
             .clip(RoundedCornerShape(22.dp))
             .background(
-                if (selected) Color.White.copy(alpha = 0.18f)
+                if (selected) Color.White.copy(alpha = 0.24f)
                 else Color.Transparent
             )
             .border(
                 width = 1.dp,
-                color = if (selected) Color.White.copy(alpha = 0.40f) else Color.Transparent,
+                color = if (selected) Color.White.copy(alpha = 0.55f) else Color.Transparent,
                 shape = RoundedCornerShape(22.dp)
             )
             .clickable(onClick = onClick)
@@ -870,7 +870,7 @@ replace_once(
                 selected = settingsScreenKey == item.key,""",
     """            NavigationRailItem(
                 colors = NavigationRailItemDefaults.colors(
-                    indicatorColor = Color.White.copy(alpha = 0.20f)
+                    indicatorColor = Color.Transparent
                 ),
                 selected = settingsScreenKey == item.key,""",
 )
@@ -886,7 +886,7 @@ simple_rail = java_root / "ui" / "components" / "_SimpleRail.kt"
 replace_once(
     simple_rail,
     "    backgroundColor: Color = MaterialTheme.colorScheme.secondaryContainer,",
-    "    backgroundColor: Color = Color.White.copy(alpha = 0.20f),",
+    "    backgroundColor: Color = Color.White.copy(alpha = 0.26f),",
 )
 replace_once(
     simple_rail,
@@ -894,6 +894,228 @@ replace_once(
     "        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 320f),",
 )
 print("[patch] 全局玻璃覆盖：默认背景可见/侧边栏/对话框/Rail 已对齐")
+
+# 字体：全局无衬线现代字体（用户反馈字体扁/不好看）。
+# 上游字阶未指定 fontFamily，走系统默认，部分机型默认字体偏扁/衬线感；
+# 显式锁定 FontFamily.SansSerif（Roboto / Noto Sans CJK），标题字重提到 Bold。
+type_kt = java_root / "ui" / "theme" / "Type.kt"
+replace_once(
+    type_kt,
+    "import androidx.compose.ui.text.font.FontWeight",
+    "import androidx.compose.ui.text.font.FontFamily\n"
+    "import androidx.compose.ui.text.font.FontWeight",
+)
+# 所有字阶 copy(...) 注入 fontFamily；正文三阶原本直接引用 materialBase，改 copy 注入
+text = type_kt.read_text(encoding="utf-8")
+text = text.replace("fontWeight = FontWeight.SemiBold,", "fontFamily = FontFamily.SansSerif,\n        fontWeight = FontWeight.Bold,")
+text = text.replace("labelLarge = materialBase.labelLarge.copy(fontWeight = FontWeight.SemiBold)",
+                    "labelLarge = materialBase.labelLarge.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold)")
+text = text.replace("labelMedium = materialBase.labelMedium.copy(fontWeight = FontWeight.SemiBold)",
+                    "labelMedium = materialBase.labelMedium.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold)")
+text = text.replace("labelSmall = materialBase.labelSmall.copy(fontWeight = FontWeight.Medium)",
+                    "labelSmall = materialBase.labelSmall.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium)")
+for style in ("bodyLarge", "bodyMedium", "bodySmall"):
+    text = text.replace(f"{style} = materialBase.{style},",
+                        f"{style} = materialBase.{style}.copy(fontFamily = FontFamily.SansSerif),")
+# 经典字阶同样锁定无衬线
+styles = ["displayLarge","displayMedium","displaySmall","headlineLarge","headlineMedium","headlineSmall",
+          "titleLarge","titleMedium","titleSmall","bodyLarge","bodyMedium","bodySmall",
+          "labelLarge","labelMedium","labelSmall"]
+classic = "val ClassicTypography: Typography = Typography(\n" + ",\n".join(
+    f"    {st} = materialBase.{st}.copy(fontFamily = FontFamily.SansSerif)" for st in styles) + "\n)"
+text = text.replace("val ClassicTypography: Typography = Typography()", classic)
+type_kt.write_text(text, encoding="utf-8")
+print("[patch] 全局无衬线字体已锁定（SansSerif + 标题 Bold）")
+
+# 自定义壁纸玻璃失效修复（v3）：
+# 1) MainScreen 整屏 Surface 用 launcherBackgroundOpacity(旧默认 68%) 灰色盖住壁纸，
+#    自定义壁纸被灰层闷死、玻璃全失效 → Surface alpha 降为该值的 45%。
+# 2) 背景模糊被「不透明度>=100 就跳过」门控 → 去掉门控，模糊恒开。
+# 3) 老用户 MMKV 里存着旧默认值（模糊 0 / 不透明度 68~100 / 玻璃强度 2），
+#    只改默认值对他们无效 → 一次性迁移把旧默认值抬到玻璃参数。
+# 4) 无壁纸时自适应 scrim 不应再压暗默认液态背景。
+main_screen = java_root / "ui" / "screens" / "main" / "MainScreen.kt"
+replace_once(
+    main_screen,
+    "        targetValue = if (isBackgroundVisible) launcherBackgroundOpacity else 1f,",
+    "        // ZyNova Rust v3：整屏底色只留薄薄一层，壁纸/默认背景透出来给玻璃折射\n"
+    "        targetValue = if (isBackgroundVisible) launcherBackgroundOpacity * 0.45f else 1f,",
+)
+replace_once(
+    main_screen,
+    "        !isBackgroundVisible -> 0f          //没有壁纸时不需要",
+    "        LocalBackgroundViewModel.current?.isValid != true -> 0f // ZyNova Rust：默认液态背景不压 scrim",
+)
+replace_once(
+    launcher_elements,
+    "    if (blur <= 0 || AllSettings.launcherBackgroundOpacity.state >= 100) return this",
+    "    if (blur <= 0) return this // ZyNova Rust：模糊不被不透明度门控，自定义壁纸同样实时模糊",
+)
+replace_once(
+    all_settings,
+    """    fun migrateAppearanceDefaults() {
+        if (appearanceDefaultsMigrated.getValue()) return""",
+    """    fun migrateAppearanceDefaults() {
+        // ZyNova Rust v3 一次性迁移：老存档的旧默认值会让液态玻璃失效
+        // （自定义壁纸时尤甚），把停在旧默认值上的项抬到玻璃参数
+        if (!glassV3Migrated.getValue()) {
+            runCatching {
+                if (backgroundBlur.getValue() == 0) backgroundBlur.save(28)
+                if (launcherBackgroundOpacity.getValue() >= 68) launcherBackgroundOpacity.save(28)
+                if (codexGlassStrength.getValue() <= 2 || codexGlassStrength.getValue() == 8) codexGlassStrength.save(12)
+                glassV3Migrated.save(true)
+            }
+        }
+        if (appearanceDefaultsMigrated.getValue()) return""",
+)
+replace_once(
+    all_settings,
+    '    private val appearanceDefaultsMigrated = boolSetting("appearanceDefaultsMigrated", false)',
+    '    private val appearanceDefaultsMigrated = boolSetting("appearanceDefaultsMigrated", false)\n'
+    '    private val glassV3Migrated = boolSetting("glassV3Migrated", false)',
+)
+print("[patch] 自定义壁纸玻璃修复：Surface 薄层/模糊去门控/旧默认值迁移")
+
+# 设置侧边栏滑动玻璃指示器（参考 Apple Music 选中胶囊滑动形变）：
+# 一颗液态玻璃胶囊在侧边栏内 spring 过冲滑动跟随选中项，移动中拉伸形变；
+# NavigationRailItem 自带指示器已关透明，避免双影。顶栏胶囊弹动同步加强。
+replace_once(
+    top_bar,
+    "        targetValue = if (selected) 1.07f else 1f,",
+    "        targetValue = if (selected) 1.10f else 1f,",
+)
+replace_once(
+    settings_screen,
+    "import androidx.compose.foundation.basicMarquee",
+    "import androidx.compose.animation.core.animateFloatAsState\n"
+    "import androidx.compose.animation.core.spring\n"
+    "import androidx.compose.foundation.background\n"
+    "import androidx.compose.foundation.basicMarquee\n"
+    "import androidx.compose.foundation.border\n"
+    "import androidx.compose.foundation.layout.size\n"
+    "import androidx.compose.foundation.shape.RoundedCornerShape\n"
+    "import androidx.compose.runtime.mutableStateMapOf\n"
+    "import androidx.compose.runtime.remember\n"
+    "import androidx.compose.ui.graphics.Brush\n"
+    "import androidx.compose.ui.graphics.graphicsLayer\n"
+    "import androidx.compose.ui.layout.onGloballyPositioned\n"
+    "import androidx.compose.ui.layout.positionInParent\n"
+    "import androidx.compose.ui.platform.LocalDensity",
+)
+text = settings_screen.read_text(encoding="utf-8")
+start_marker = "    val scrollState = rememberScrollState()"
+end_marker = "\n@Composable\nprivate fun NavigationUI("
+i = text.index(start_marker)
+j = text.index(end_marker)
+new_tabmenu = """    val scrollState = rememberScrollState()
+    // ZyNova Rust：滑动玻璃指示器——记录每项位置，胶囊 spring 过冲跟随选中项
+    val itemBounds = remember { mutableStateMapOf<Int, Triple<Float, Float, Float>>() }
+    val selectedIndex = settingItems.indexOfFirst { it.key == settingsScreenKey }
+    val target = itemBounds[selectedIndex]
+    val indicatorY by animateFloatAsState(
+        targetValue = target?.first ?: 0f,
+        animationSpec = spring(dampingRatio = 0.52f, stiffness = 300f),
+        label = "sidebarIndicatorY"
+    )
+    val indicatorH by animateFloatAsState(
+        targetValue = target?.second ?: 0f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 340f),
+        label = "sidebarIndicatorH"
+    )
+    Column(
+        modifier = modifier
+            .fadeEdge(scrollState)
+            .width(IntrinsicSize.Min)
+            .padding(start = 8.dp)
+            .offset { IntOffset(x = xOffset.roundToPx(), y = 0) }
+            .verticalScroll(scrollState),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box {
+            if (target != null && indicatorH > 0f) {
+                val density = LocalDensity.current
+                val stretch = 1f + (kotlin.math.abs(indicatorY - target.first) / 260f).coerceAtMost(0.22f)
+                Box(
+                    modifier = Modifier
+                        .offset {
+                            IntOffset(
+                                x = ((target.third - 60.dp.toPx()) / 2f).toInt(),
+                                y = indicatorY.toInt()
+                            )
+                        }
+                        .size(
+                            width = 60.dp,
+                            height = with(density) { indicatorH.toDp() }
+                        )
+                        .graphicsLayer {
+                            scaleY = stretch
+                            scaleX = 2f - stretch
+                        }
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = 0.22f),
+                                    Color.White.copy(alpha = 0.10f)
+                                )
+                            ),
+                            RoundedCornerShape(28.dp)
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = Color.White.copy(alpha = 0.50f),
+                            shape = RoundedCornerShape(28.dp)
+                        )
+                )
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(modifier = Modifier.height(12.dp))
+                settingItems.forEachIndexed { index, item ->
+                    if (item.division) {
+                        HorizontalDivider(
+                            modifier = Modifier
+                                .padding(vertical = 12.dp)
+                                .fillMaxWidth(0.4f)
+                                .alpha(0.4f),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Box(
+                        modifier = Modifier.onGloballyPositioned { coords ->
+                            itemBounds[index] = Triple(
+                                coords.positionInParent().y,
+                                coords.size.height.toFloat(),
+                                coords.size.width.toFloat()
+                            )
+                        }
+                    ) {
+                        NavigationRailItem(
+                            colors = NavigationRailItemDefaults.colors(
+                                indicatorColor = Color.Transparent
+                            ),
+                            selected = settingsScreenKey == item.key,
+                            onClick = { navigateTo(item.key) },
+                            icon = { item.icon() },
+                            label = {
+                                Text(
+                                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
+                                    text = stringResource(item.textRes),
+                                    maxLines = 1,
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            }
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+            }
+        }
+    }
+}
+"""
+text = text[:i] + new_tabmenu + text[j:]
+settings_screen.write_text(text, encoding="utf-8")
+print("[patch] 设置侧边栏滑动玻璃指示器已加入")
+
 
 # ---- 4.7) 品牌字样对齐 ZyNova Rust（上游 UI 文案批量替换）----
 # 上游文案把本应用称作 ZyNova（原版名），与实际身份不符。规则：
