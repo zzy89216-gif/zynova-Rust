@@ -44,8 +44,8 @@ text = re.sub(
 )
 text = re.sub(r"^launcher_app_name=.*$", "launcher_app_name=ZyNova Rust", text, flags=re.M)
 text = re.sub(r"^launcher_short_name=.*$", "launcher_short_name=ZyNova Rust", text, flags=re.M)
-text = re.sub(r"^launcher_version_code=.*$", "launcher_version_code=10", text, flags=re.M)
-text = re.sub(r"^launcher_version_name=.*$", "launcher_version_name=0.2.3", text, flags=re.M)
+text = re.sub(r"^launcher_version_code=.*$", "launcher_version_code=11", text, flags=re.M)
+text = re.sub(r"^launcher_version_name=.*$", "launcher_version_name=0.2.4", text, flags=re.M)
 props.write_text(text, encoding="utf-8")
 
 # ---- 2) build.gradle.kts ----
@@ -523,24 +523,24 @@ all_settings = java_root / "setting" / "AllSettings.kt"
 replace_once(
     all_settings,
     'val launcherBackgroundOpacity = intSetting("launcherBackgroundOpacity", 80, 20..100)',
-    'val launcherBackgroundOpacity = intSetting("launcherBackgroundOpacity", 76, 20..100)',
+    'val launcherBackgroundOpacity = intSetting("launcherBackgroundOpacity", 68, 20..100)',
 )
 replace_once(
     all_settings,
     'val backgroundBlur = intSetting("backgroundBlur", 0, 0..40)',
-    'val backgroundBlur = intSetting("backgroundBlur", 20, 0..40)',
+    'val backgroundBlur = intSetting("backgroundBlur", 28, 0..40)',
 )
 replace_once(
     all_settings,
     'val codexGlassStrength = intSetting("codexGlassStrength", 2, 2..16)',
-    'val codexGlassStrength = intSetting("codexGlassStrength", 9, 2..16)',
+    'val codexGlassStrength = intSetting("codexGlassStrength", 12, 2..16)',
 )
 replace_once(
     all_settings,
     'val homeButtonMaterial = enumSetting("homeButtonMaterial", HomeButtonMaterial.Transparent)',
     'val homeButtonMaterial = enumSetting("homeButtonMaterial", HomeButtonMaterial.LiquidGlass)',
 )
-print("[patch] 液态玻璃默认值已开启（模糊 20 / 强度 9 / 首页按钮液态玻璃）")
+print("[patch] 液态玻璃默认值已开启（模糊 28 / 强度 12 / 首页按钮液态玻璃）")
 
 # 卡片玻璃：三段渐变（顶部高光更亮）+ 更清晰的描边 + 顶部 1dp 高光线
 launcher_elements = java_root / "ui" / "screens" / "content" / "elements" / "LauncherElements.kt"
@@ -560,21 +560,41 @@ replace_once(
     }""",
     """    val dark = isLauncherInDarkTheme()
     val base = if (dark) Color.White else Color.Black
-    val edge = base.copy(alpha = if (dark) 0.22f else 0.14f)
 
     return this.drawBehind {
-        // ZyNova Rust 液态玻璃：顶部高光 → 中部通透 → 底部收暗，模拟玻璃折射层次
+        // ZyNova Rust 液态玻璃 v2：白 10% 叠层打底，颜色不发灰
+        drawRect(color = Color.White.copy(alpha = if (dark) 0.10f else 0.16f))
+        // 顶部高光 → 中部通透 → 底部收暗，模拟玻璃厚度与折射层次
         drawRect(
             brush = Brush.verticalGradient(
-                0f to base.copy(alpha = strength * 1.8f),
-                0.45f to base.copy(alpha = strength),
-                1f to base.copy(alpha = strength * 0.3f)
+                0f to base.copy(alpha = strength * 1.6f),
+                0.4f to base.copy(alpha = strength * 0.7f),
+                1f to Color.Black.copy(alpha = if (dark) 0.10f else 0.04f)
             )
         )
-        drawRect(color = edge, style = Stroke(width = 1.dp.toPx()))
-        // 顶部高光线：玻璃上沿的反光
+        // 1dp 亮边：整圈高光描边带出厚感，顶部最亮
         drawRect(
-            color = Color.White.copy(alpha = if (dark) 0.18f else 0.35f),
+            color = Color.White.copy(alpha = if (dark) 0.38f else 0.55f),
+            style = Stroke(width = 1.dp.toPx())
+        )
+        drawRect(
+            color = Color.White.copy(alpha = if (dark) 0.55f else 0.8f),
+            size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())
+        )
+        // 边缘折射：左右边缘微彩色色散线（左青右品红），液态感来源
+        drawRect(
+            color = Color(0xFF7FD4FF).copy(alpha = 0.20f),
+            size = androidx.compose.ui.geometry.Size(1.5.dp.toPx(), size.height)
+        )
+        drawRect(
+            color = Color(0xFFFF9AD5).copy(alpha = 0.18f),
+            topLeft = androidx.compose.ui.geometry.Offset(size.width - 1.5.dp.toPx(), 0f),
+            size = androidx.compose.ui.geometry.Size(1.5.dp.toPx(), size.height)
+        )
+        // 底部内侧暗边：玻璃下沿的阴影厚度
+        drawRect(
+            color = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f),
+            topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()),
             size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())
         )
     }""",
@@ -622,12 +642,102 @@ replace_once(
 )
 print("[patch] 卡片玻璃渐变/高光/背景遮罩已增强")
 
+# 默认背景：无自设壁纸时用大块柔和色团（深蓝+粉紫，水面/云朵感），
+# 玻璃才有东西可折射；自设壁纸时不覆盖。壁纸叠加饱和度增强，颜色不发灰。
+replace_once(
+    launcher_elements,
+    "        if (viewModel.isValid) {",
+    """        if (!viewModel.isValid) {
+            // ZyNova Rust 默认液态背景：大块柔和径向色团，主色深蓝+粉紫
+            val darkBg = isLauncherInDarkTheme()
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                if (darkBg) Color(0xFF101A33) else Color(0xFFDCE9FF),
+                                if (darkBg) Color(0xFF1B1030) else Color(0xFFF3E4F5)
+                            )
+                        )
+                    )
+                    .drawBehind {
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFF3D7BFF).copy(alpha = if (darkBg) 0.55f else 0.35f),
+                                    Color.Transparent
+                                ),
+                                center = androidx.compose.ui.geometry.Offset(size.width * 0.15f, size.height * 0.1f),
+                                radius = size.maxDimension * 0.75f
+                            )
+                        )
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFFFF7AC3).copy(alpha = if (darkBg) 0.45f else 0.30f),
+                                    Color.Transparent
+                                ),
+                                center = androidx.compose.ui.geometry.Offset(size.width * 0.9f, size.height * 0.35f),
+                                radius = size.maxDimension * 0.7f
+                            )
+                        )
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFF37D6C2).copy(alpha = if (darkBg) 0.35f else 0.22f),
+                                    Color.Transparent
+                                ),
+                                center = androidx.compose.ui.geometry.Offset(size.width * 0.45f, size.height * 1.05f),
+                                radius = size.maxDimension * 0.8f
+                            )
+                        )
+                    }
+            )
+        }
+        if (viewModel.isValid) {""",
+)
+# 壁纸饱和度增强（1.55 倍），配合模糊避免发灰
+replace_once(
+    launcher_elements,
+    "import androidx.compose.ui.graphics.Brush",
+    "import androidx.compose.ui.graphics.Brush\n"
+    "import androidx.compose.ui.graphics.ColorFilter\n"
+    "import androidx.compose.ui.graphics.ColorMatrix",
+)
+replace_once(
+    launcher_elements,
+    """    AsyncImage(
+        modifier = modifier,
+        model = request,
+        imageLoader = imageLoader,
+        contentDescription = null,
+        contentScale = ContentScale.Crop
+    )""",
+    """    AsyncImage(
+        modifier = modifier,
+        model = request,
+        imageLoader = imageLoader,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        // ZyNova Rust：饱和度增强，模糊后颜色不发灰
+        colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.55f) })
+    )""",
+)
+# 模糊半径上限提高：默认可达 36dp，低端机 16dp
+replace_once(
+    launcher_elements,
+    "    val cap = if (Runtime.getRuntime().availableProcessors() <= 4) 12 else 24",
+    "    val cap = if (Runtime.getRuntime().availableProcessors() <= 4) 16 else 36",
+)
+print("[patch] 默认柔和彩色背景 + 壁纸饱和度 + 模糊上限已增强")
+
 # 顶栏/胶囊导航/迷你播放器的 codexGlass 同步增强
 codex_glass = java_root / "ui" / "components" / "CodexGlass.kt"
 replace_once(
     codex_glass,
     "    strength: Float = 0.08f,",
-    "    strength: Float = 0.11f,",
+    "    strength: Float = 0.14f,",
 )
 replace_once(
     codex_glass,
@@ -639,7 +749,7 @@ replace_once(
         .clip(shape)
         .background(Brush.verticalGradient(listOf(top, bottom)))
         .border(borderWidth, borderColor, shape)""",
-    """    val borderColor = base.copy(alpha = if (dark) 0.24f else 0.15f)
+    """    val borderColor = Color.White.copy(alpha = if (dark) 0.38f else 0.55f)
 
     return this
         .clip(shape)
@@ -653,6 +763,78 @@ replace_once(
         .border(borderWidth, borderColor, shape)""",
 )
 print("[patch] codexGlass（顶栏/导航/播放器）已增强")
+
+# 胶囊导航弹动感（参考 Apple Music 液态玻璃导航）：选中胶囊弹性形变拉伸，
+# 切换时 spring 过冲回弹，选中底色换白色玻璃 + 亮边
+top_bar = java_root / "ui" / "screens" / "main" / "LauncherTopBar.kt"
+replace_once(
+    top_bar,
+    "import androidx.compose.animation.core.animateDpAsState",
+    "import androidx.compose.animation.core.animateDpAsState\n"
+    "import androidx.compose.animation.core.animateFloatAsState\n"
+    "import androidx.compose.animation.core.spring\n"
+    "import androidx.compose.animation.expandHorizontally\n"
+    "import androidx.compose.animation.shrinkHorizontally\n"
+    "import androidx.compose.foundation.border\n"
+    "import androidx.compose.ui.graphics.graphicsLayer",
+)
+replace_once(
+    top_bar,
+    """    val horizontalPadding by animateDpAsState(
+        targetValue = if (selected) 12.dp else 10.dp,
+        label = "capsuleItemPadding"
+    )
+
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(22.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                else Color.Transparent
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = horizontalPadding, vertical = 8.dp),""",
+    """    // ZyNova Rust：弹性形变——选中时胶囊拉伸过冲再回弹，液态弹动感
+    val horizontalPadding by animateDpAsState(
+        targetValue = if (selected) 14.dp else 10.dp,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 380f),
+        label = "capsuleItemPadding"
+    )
+    val capsuleScale by animateFloatAsState(
+        targetValue = if (selected) 1.07f else 1f,
+        animationSpec = spring(dampingRatio = 0.45f, stiffness = 320f),
+        label = "capsuleItemScale"
+    )
+
+    Row(
+        modifier = Modifier
+            .graphicsLayer {
+                scaleX = capsuleScale
+                scaleY = 2f - capsuleScale
+            }
+            .clip(RoundedCornerShape(22.dp))
+            .background(
+                if (selected) Color.White.copy(alpha = 0.18f)
+                else Color.Transparent
+            )
+            .border(
+                width = 1.dp,
+                color = if (selected) Color.White.copy(alpha = 0.40f) else Color.Transparent,
+                shape = RoundedCornerShape(22.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = horizontalPadding, vertical = 8.dp),""",
+)
+replace_once(
+    top_bar,
+    "        AnimatedVisibility(visible = selected) {",
+    """        AnimatedVisibility(
+            visible = selected,
+            enter = expandHorizontally(spring(dampingRatio = 0.6f, stiffness = 380f)) + fadeIn(),
+            exit = shrinkHorizontally(spring(dampingRatio = 0.8f, stiffness = 500f)) + fadeOut()
+        ) {""",
+)
+print("[patch] 胶囊导航弹性形变已加入")
 
 # ---- 4.7) 品牌字样对齐 ZyNova Rust（上游 UI 文案批量替换）----
 # 上游文案把本应用称作 ZyNova（原版名），与实际身份不符。规则：
