@@ -217,73 +217,162 @@ export component HomePage inherits Rectangle {
             }
         }
 
-        // 快捷入口（对齐上游主界面入口分组）
-        VerticalLayout {
-            spacing: Theme.space-3;
+        // 横屏双栏：左 hero + 下载摘要；右快捷入口网格
+        HorizontalLayout {
+            spacing: Theme.space-4;
 
-            Text {
-                text: "快捷入口";
-                color: Theme.text-dim;
-                font-size: Theme.font-xs;
-                letter-spacing: 2px;
+            VerticalLayout {
+                spacing: Theme.space-4;
+                horizontal-stretch: 3;
+
+                // HERO：继续游玩（模型索引直取，无中间拷贝）
+                if root.recent-instances.length > 0 : Rectangle {
+                    height: 128px;
+                    GlassPanel {
+                        border-radius: Theme.radius-xl;
+
+                        HorizontalLayout {
+                            padding: Theme.space-5;
+                            spacing: Theme.space-4;
+                            alignment: center;
+
+                            Rectangle {
+                                width: 4px;
+                                border-radius: 2px;
+                                background: Theme.accent;
+                            }
+
+                            VerticalLayout {
+                                spacing: Theme.space-1;
+                                alignment: center;
+
+                                Text {
+                                    text: "继续游玩";
+                                    color: Theme.text-dim;
+                                    font-size: Theme.font-xs;
+                                    letter-spacing: 2px;
+                                }
+                                Text {
+                                    text: root.recent-instances[0].name;
+                                    color: Theme.text;
+                                    font-size: 24px;
+                                    font-weight: 700;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: root.recent-instances[0].version
+                                        + " · " + root.recent-instances[0].loader
+                                        + " · 上次 " + root.recent-instances[0].last-played;
+                                    color: Theme.text-dim;
+                                    font-size: Theme.font-sm;
+                                    overflow: elide;
+                                }
+                            }
+
+                            Rectangle { horizontal-stretch: 1; }
+
+                            NeoButton {
+                                label: "启动";
+                                min-width: 110px;
+                                min-height: 52px;
+                                clicked => { root.launch-instance(root.recent-instances[0].name); }
+                            }
+                        }
+                    }
+                }
+
+                // 无实例时的引导卡
+                if root.recent-instances.length == 0 : Rectangle {
+                    height: 128px;
+                    GlassPanel {
+                        border-radius: Theme.radius-xl;
+
+                        VerticalLayout {
+                            padding: Theme.space-5;
+                            spacing: Theme.space-3;
+                            alignment: center;
+
+                            Text {
+                                text: "开始你的第一局";
+                                color: Theme.text;
+                                font-size: Theme.font-lg;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                            }
+                            Text {
+                                text: "还没有游戏实例，从版本管理安装一个 Minecraft 开始。";
+                                color: Theme.text-dim;
+                                font-size: Theme.font-sm;
+                                horizontal-alignment: center;
+                                wrap: word-wrap;
+                            }
+                            NeoButton {
+                                label: "去安装 Minecraft";
+                                clicked => { root.open-page(1); }
+                            }
+                        }
+                    }
+                }
+
+                // 下载摘要
+                Rectangle {
+                    GlassPanel {
+                        VerticalLayout {
+                            padding: Theme.space-4;
+                            spacing: Theme.space-2;
+
+                            Text {
+                                text: "下载";
+                                color: Theme.text-dim;
+                                font-size: Theme.font-xs;
+                                letter-spacing: 2px;
+                            }
+                            Text {
+                                text: root.active-download-summary == "" ? "暂无进行中的下载任务" : root.active-download-summary;
+                                color: root.active-download-summary == "" ? Theme.text-faint : Theme.text;
+                                font-size: Theme.font-md;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                    height: 96px;
+
+                    TouchArea {
+                        clicked => { root.open-page(3); }
+                    }
+                }
             }
-            HorizontalLayout {
+
+            VerticalLayout {
                 spacing: Theme.space-3;
+                horizontal-stretch: 2;
+
+                Text {
+                    text: "快捷入口";
+                    color: Theme.text-dim;
+                    font-size: Theme.font-xs;
+                    letter-spacing: 2px;
+                }
                 QuickCard {
-                    horizontal-stretch: 1;
                     title: "下载游戏";
                     caption: "官方版本清单一键安装";
                     clicked => { root.open-page(1); }
                 }
                 QuickCard {
-                    horizontal-stretch: 1;
                     title: "资源中心";
                     caption: "Modrinth / CurseForge";
                     clicked => { root.open-page(4); }
                 }
-            }
-            HorizontalLayout {
-                spacing: Theme.space-3;
                 QuickCard {
-                    horizontal-stretch: 1;
                     title: "文件管理";
                     caption: "存档 · 模组 · 资源包";
                     clicked => { root.open-page(9); }
                 }
                 QuickCard {
-                    horizontal-stretch: 1;
                     title: "AI 助手";
                     caption: "装版本 / 读日志 / 答疑";
                     clicked => { root.open-page(11); }
                 }
-            }
-        }
-
-        // 下载摘要
-        Rectangle {
-            GlassPanel {
-                VerticalLayout {
-                    padding: Theme.space-4;
-                    spacing: Theme.space-2;
-
-                    Text {
-                        text: "下载";
-                        color: Theme.text-dim;
-                        font-size: Theme.font-xs;
-                        letter-spacing: 2px;
-                    }
-                    Text {
-                        text: root.active-download-summary == "" ? "暂无进行中的下载任务" : root.active-download-summary;
-                        color: root.active-download-summary == "" ? Theme.text-faint : Theme.text;
-                        font-size: Theme.font-md;
-                        wrap: word-wrap;
-                    }
-                }
-            }
-            height: 84px;
-
-            TouchArea {
-                clicked => { root.open-page(3); }
             }
         }
     }

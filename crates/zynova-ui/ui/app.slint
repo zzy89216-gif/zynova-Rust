@@ -33,7 +33,6 @@ export enum PageKind {
 
 export global Nav {
     in-out property <PageKind> current: PageKind.home;
-    in-out property <bool> drawer-open: false;
 }
 
 export component AppWindow inherits Window {
@@ -111,7 +110,6 @@ export component AppWindow inherits Window {
     callback check-update();
 
     function navigate(i: int) {
-        Nav.drawer-open = false;
         if (i == 0) { Nav.current = PageKind.home; }
         else if (i == 1) { Nav.current = PageKind.versions; }
         else if (i == 2) { Nav.current = PageKind.instances; }
@@ -129,7 +127,150 @@ export component AppWindow inherits Window {
         else if (i == 14) { Nav.current = PageKind.logs; }
     }
 
+    // 当前页面标题（顶栏中央显示，对齐上游 MainScreen 标题行为）
+    public pure function page-title() -> string {
+        if (Nav.current == PageKind.home) { return "主页"; }
+        else if (Nav.current == PageKind.versions) { return "版本管理"; }
+        else if (Nav.current == PageKind.instances) { return "游戏实例"; }
+        else if (Nav.current == PageKind.downloads) { return "下载中心"; }
+        else if (Nav.current == PageKind.modrinth) { return "Modrinth"; }
+        else if (Nav.current == PageKind.curseforge) { return "CurseForge"; }
+        else if (Nav.current == PageKind.mods) { return "模组管理"; }
+        else if (Nav.current == PageKind.resourcepacks) { return "资源包"; }
+        else if (Nav.current == PageKind.shaders) { return "光影包"; }
+        else if (Nav.current == PageKind.files) { return "文件管理"; }
+        else if (Nav.current == PageKind.accounts) { return "账号管理"; }
+        else if (Nav.current == PageKind.ai) { return "AI 助手"; }
+        else if (Nav.current == PageKind.settings) { return "设置"; }
+        else if (Nav.current == PageKind.task-detail) { return "任务详情"; }
+        else { return "日志诊断"; }
+    }
+
+    // 顶栏胶囊 Tab（对齐上游 LauncherTopBar 的 CapsuleItem）
+    component CapsuleTab inherits Rectangle {
+        in property <string> label;
+        in property <bool> selected;
+        callback clicked;
+
+        height: 34px;
+        border-radius: 999px;
+        background: self.selected ? Theme.accent-soft : transparent;
+        border-width: self.selected ? 1px : 0px;
+        border-color: Theme.accent;
+        animate background { duration: Theme.motion(Theme.motion-fast); }
+
+        HorizontalLayout {
+            padding-left: Theme.space-3;
+            padding-right: Theme.space-3;
+
+            Text {
+                text: root.label;
+                color: root.selected ? Theme.accent : Theme.text-dim;
+                font-size: Theme.font-sm;
+                font-weight: root.selected ? 600 : 400;
+                vertical-alignment: center;
+            }
+        }
+
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+    }
+
     VerticalLayout {
+
+        // ===== 顶栏（横屏：左标题 / 中页面名 / 右胶囊 Tab）=====
+        Rectangle {
+            min-height: 56px;
+            max-height: 56px;
+            background: Theme.bg-elevated;
+
+            HorizontalLayout {
+                padding-left: Theme.space-5;
+                padding-right: Theme.space-5;
+                spacing: Theme.space-2;
+                alignment: center;
+
+                // 左：非主页时的返回 / 主页
+                if Nav.current != PageKind.home : NeoButton {
+                    label: "‹ 返回主页";
+                    primary: false;
+                    min-width: 96px;
+                    clicked => { root.navigate(0); }
+                }
+
+                Text {
+                    text: "ZyNova Rust";
+                    color: Theme.text;
+                    font-size: Theme.font-lg;
+                    font-weight: 800;
+                    vertical-alignment: center;
+                }
+
+                Text {
+                    text: "· " + root.page-title();
+                    color: Theme.text-dim;
+                    font-size: Theme.font-md;
+                    vertical-alignment: center;
+                }
+
+                Rectangle { horizontal-stretch: 1; }
+
+                // 右：胶囊 Tab
+                CapsuleTab {
+                    label: "版本";
+                    selected: Nav.current == PageKind.versions;
+                    clicked => { root.navigate(1); }
+                }
+                CapsuleTab {
+                    label: "实例";
+                    selected: Nav.current == PageKind.instances;
+                    clicked => { root.navigate(2); }
+                }
+                CapsuleTab {
+                    label: "下载";
+                    selected: Nav.current == PageKind.downloads;
+                    clicked => { root.navigate(3); }
+                }
+                CapsuleTab {
+                    label: "资源";
+                    selected: Nav.current == PageKind.modrinth
+                        || Nav.current == PageKind.curseforge
+                        || Nav.current == PageKind.mods
+                        || Nav.current == PageKind.resourcepacks
+                        || Nav.current == PageKind.shaders;
+                    clicked => { root.navigate(4); }
+                }
+                CapsuleTab {
+                    label: "文件";
+                    selected: Nav.current == PageKind.files;
+                    clicked => { root.navigate(9); }
+                }
+                CapsuleTab {
+                    label: "账号";
+                    selected: Nav.current == PageKind.accounts;
+                    clicked => { root.navigate(10); }
+                }
+                CapsuleTab {
+                    label: "AI";
+                    selected: Nav.current == PageKind.ai;
+                    clicked => { root.navigate(11); }
+                }
+                CapsuleTab {
+                    label: "设置";
+                    selected: Nav.current == PageKind.settings;
+                    clicked => { root.navigate(12); }
+                }
+            }
+        }
+
+        // 分隔线
+        Rectangle {
+            min-height: 1px;
+            max-height: 1px;
+            background: Theme.border;
+        }
 
         // ===== 页面区 =====
         Rectangle {
@@ -269,70 +410,6 @@ export component AppWindow inherits Window {
                 open-page(i) => { root.navigate(i); }
             }
         }
-
-        // ===== 底部导航 =====
-        Rectangle {
-            min-height: 64px;
-            max-height: 64px;
-            background: Theme.surface-strong;
-            border-width: 1px;
-            border-color: Theme.border;
-
-            HorizontalLayout {
-                spacing: 0;
-                padding: Theme.space-2;
-
-                NeoButton { label: "首页"; primary: Nav.current == PageKind.home; clicked => { root.navigate(0); } }
-                NeoButton { label: "版本"; primary: Nav.current == PageKind.versions; clicked => { root.navigate(1); } }
-                NeoButton { label: "实例"; primary: Nav.current == PageKind.instances; clicked => { root.navigate(2); } }
-                NeoButton { label: "下载"; primary: Nav.current == PageKind.downloads; clicked => { root.navigate(3); } }
-                NeoButton { label: "AI"; primary: Nav.current == PageKind.ai; clicked => { root.navigate(11); } }
-                NeoButton { label: "更多"; primary: Nav.drawer-open; clicked => { Nav.drawer-open = !Nav.drawer-open; } }
-            }
-        }
     }
 
-    // ===== 抽屉（全部页面入口）=====
-    if Nav.drawer-open : Rectangle {
-        background: rgba(4, 6, 10, 0.6);
-
-        TouchArea { clicked => { Nav.drawer-open = false; } }
-
-        GlassPanel {
-            x: 0;
-            y: 0;
-            width: min(parent.width - 60px, 300px);
-            height: parent.height;
-            radius: 0;
-            border-width: 1px;
-            border-color: Theme.border;
-
-            VerticalLayout {
-                padding: Theme.space-5;
-                spacing: Theme.space-2;
-
-                Text {
-                    text: "全部页面";
-                    color: Theme.text-dim;
-                    font-size: Theme.font-xs;
-                    letter-spacing: 2px;
-                }
-                NeoButton { label: "首页"; primary: Nav.current == PageKind.home; clicked => { root.navigate(0); } }
-                NeoButton { label: "版本管理"; primary: Nav.current == PageKind.versions; clicked => { root.navigate(1); } }
-                NeoButton { label: "游戏实例"; primary: Nav.current == PageKind.instances; clicked => { root.navigate(2); } }
-                NeoButton { label: "下载中心"; primary: Nav.current == PageKind.downloads; clicked => { root.navigate(3); } }
-                NeoButton { label: "Modrinth"; primary: Nav.current == PageKind.modrinth; clicked => { root.navigate(4); } }
-                NeoButton { label: "CurseForge"; primary: Nav.current == PageKind.curseforge; clicked => { root.navigate(5); } }
-                NeoButton { label: "模组管理"; primary: Nav.current == PageKind.mods; clicked => { root.navigate(6); } }
-                NeoButton { label: "资源包"; primary: Nav.current == PageKind.resourcepacks; clicked => { root.navigate(7); } }
-                NeoButton { label: "光影包"; primary: Nav.current == PageKind.shaders; clicked => { root.navigate(8); } }
-                NeoButton { label: "文件管理"; primary: Nav.current == PageKind.files; clicked => { root.navigate(9); } }
-                NeoButton { label: "账号管理"; primary: Nav.current == PageKind.accounts; clicked => { root.navigate(10); } }
-                NeoButton { label: "AI 助手"; primary: Nav.current == PageKind.ai; clicked => { root.navigate(11); } }
-                NeoButton { label: "设置"; primary: Nav.current == PageKind.settings; clicked => { root.navigate(12); } }
-                NeoButton { label: "任务详情"; primary: Nav.current == PageKind.task-detail; clicked => { root.navigate(13); } }
-                NeoButton { label: "日志诊断"; primary: Nav.current == PageKind.logs; clicked => { root.navigate(14); } }
-            }
-        }
-    }
 }
