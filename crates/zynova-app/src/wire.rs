@@ -113,7 +113,9 @@ fn version_type_label(kind: zynova_game::VersionType) -> &'static str {
 // ===========================================================================
 
 pub fn refresh_instances(ui: &AppWindow, ctx: &AppContext) {
-    let rows = ctx.instances.list().unwrap_or_default();
+    let mut rows = ctx.instances.list().unwrap_or_default();
+    // 最近游玩优先（与首页「继续游玩」语义一致），默认选中 = 最新游玩的实例
+    rows.sort_by(|a, b| b.last_played.cmp(&a.last_played));
     {
         let mut guard = ctx.target_instance.lock();
         let valid = guard
@@ -127,6 +129,7 @@ pub fn refresh_instances(ui: &AppWindow, ctx: &AppContext) {
     let items: Vec<zynova_ui::InstanceItem> = rows
         .iter()
         .map(|r| zynova_ui::InstanceItem {
+            id: r.id.clone().into(),
             name: r.name.clone().into(),
             game_version: r.game_version.clone().into(),
             loader: r.loader.clone().into(),
@@ -1119,6 +1122,24 @@ pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
                 match do_launch(ctx.clone(), name).await {
                     Ok(()) => ui_call(&ui_weak, move |ui| refresh_instances(ui, &ctx)),
                     Err(e) => toast(&format!("启动失败: {e}")),
+                }
+            });
+        });
+    }
+    {
+        let ctx = ctx.clone();
+        let ui_weak = ui_weak.clone();
+        ui.on_delete_instance(move |id| {
+            let id = id.to_string();
+            let ctx = ctx.clone();
+            let ui_weak = ui_weak.clone();
+            tokio::spawn(async move {
+                match ctx.instances.delete(&id).await {
+                    Ok(()) => {
+                        toast("实例已删除");
+                        ui_call(&ui_weak, move |ui| refresh_instances(ui, &ctx));
+                    }
+                    Err(e) => toast(&format!("删除失败: {e}")),
                 }
             });
         });

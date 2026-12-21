@@ -1,8 +1,9 @@
-// 实例管理：已安装实例列表 + 创建入口。
+// 实例管理：卡片式列表 + 启动 + 二次确认删除（对齐上游实例管理体验）。
 import { Theme } from "../tokens.slint";
 import { GlassPanel, NeoButton, PageHeader, EmptyHint } from "../widgets.slint";
 
 export struct InstanceItem {
+    id: string,
     name: string,
     game-version: string,
     loader: string,
@@ -12,6 +13,7 @@ export struct InstanceItem {
 export component InstancesPage inherits Rectangle {
     in property <[InstanceItem]> instances;
     callback launch(string);
+    callback delete-instance(string);
     callback create();
     callback open-page(int);
 
@@ -30,17 +32,28 @@ export component InstancesPage inherits Rectangle {
         if root.instances.length == 0 : EmptyHint {
             hint: "还没有实例。先到「版本管理」安装 Minecraft，或安装整合包一键创建。";
         }
-        for inst in root.instances : GlassPanel {
-            VerticalLayout {
-                padding: Theme.space-4;
-                spacing: Theme.space-3;
+
+        for inst in root.instances : card := Rectangle {
+            height: 96px;
+
+            GlassPanel {
+                border-radius: Theme.radius-lg;
 
                 HorizontalLayout {
+                    padding: Theme.space-4;
                     spacing: Theme.space-3;
                     alignment: center;
 
+                    Rectangle {
+                        width: 4px;
+                        border-radius: 2px;
+                        background: Theme.accent;
+                    }
+
                     VerticalLayout {
                         spacing: Theme.space-1;
+                        alignment: center;
+
                         Text {
                             text: inst.name;
                             color: Theme.text;
@@ -49,16 +62,33 @@ export component InstancesPage inherits Rectangle {
                             overflow: elide;
                         }
                         Text {
-                            text: inst.game-version + " · " + inst.loader + (inst.last-played == "" ? "" : " · 上次游玩 " + inst.last-played);
+                            text: inst.game-version + " · " + inst.loader
+                                + (inst.last-played == "" ? "" : " · 上次游玩 " + inst.last-played);
                             color: Theme.text-dim;
                             font-size: Theme.font-sm;
                             overflow: elide;
                         }
                     }
+
                     Rectangle { horizontal-stretch: 1; }
+
                     NeoButton {
                         label: "启动";
+                        min-width: 76px;
                         clicked => { root.launch(inst.name); }
+                    }
+                    NeoButton {
+                        primary: card.confirming;
+                        label: card.confirming ? "确认删除?" : "删除";
+                        min-width: card.confirming ? 104px : 64px;
+                        clicked => {
+                            if (card.confirming) {
+                                root.delete-instance(inst.id);
+                                card.confirming = false;
+                            } else {
+                                card.confirming = true;
+                            }
+                        }
                     }
                 }
             }

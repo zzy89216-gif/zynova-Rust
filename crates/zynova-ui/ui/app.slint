@@ -83,6 +83,7 @@ export component AppWindow inherits Window {
 
     // ===== 动作（由 zynova-app 实现）=====
     callback launch-instance(string);
+    callback delete-instance(string);
     callback install-version(string);
     callback download-pause(int);
     callback download-resume(int);
@@ -148,6 +149,7 @@ export component AppWindow inherits Window {
             if Nav.current == PageKind.instances : InstancesPage {
                 instances: root.instances;
                 launch(name) => { root.launch-instance(name); }
+                delete-instance(id) => { root.delete-instance(id); }
                 create => { root.new-instance(); }
                 open-page(i) => { root.navigate(i); }
             }
