@@ -136,7 +136,17 @@ pub fn download_enqueue(request_json: &str) -> String {
 pub fn download_status(id: &str) -> String {
     let ctx = match ensure_services() {
         Ok(c) => c,
-        Err(e) => return err_json(e),
+        // 服务未就绪时任务必然不存在，按 unknown 返回（Kotlin 侧据此回退）
+        Err(_) => {
+            return json!({
+                "state": "unknown",
+                "downloaded": 0,
+                "total": Value::Null,
+                "speed": 0.0,
+                "error": Value::Null,
+            })
+            .to_string()
+        }
     };
     for task in ctx.engine.list() {
         if task.id.to_string() == id {
