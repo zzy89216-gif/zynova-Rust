@@ -115,7 +115,7 @@ fn version_type_label(kind: zynova_game::VersionType) -> &'static str {
 pub fn refresh_instances(ui: &AppWindow, ctx: &AppContext) {
     let mut rows = ctx.instances.list().unwrap_or_default();
     // 最近游玩优先（与首页「继续游玩」语义一致），默认选中 = 最新游玩的实例
-    rows.sort_by(|a, b| b.last_played.cmp(&a.last_played));
+    rows.sort_by_key(|r| std::cmp::Reverse(r.last_played));
     {
         let mut guard = ctx.target_instance.lock();
         let valid = guard
@@ -141,7 +141,7 @@ pub fn refresh_instances(ui: &AppWindow, ctx: &AppContext) {
     // 「继续游玩」语义：按上次游玩时间倒序（从未游玩的排最后），
     // hero 卡用模型索引直取，条内零拷贝，避免中间转换。
     let mut sorted: Vec<_> = rows.iter().collect();
-    sorted.sort_by(|a, b| b.last_played.cmp(&a.last_played));
+    sorted.sort_by_key(|r| std::cmp::Reverse(r.last_played));
     let recent: Vec<zynova_ui::HomeInstance> = sorted
         .iter()
         .take(5)
