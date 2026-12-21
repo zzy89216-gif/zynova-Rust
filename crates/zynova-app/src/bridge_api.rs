@@ -251,9 +251,7 @@ async fn fetch_text(ctx: &AppContext, url: &str) -> Result<String, String> {
     if !resp.status().is_success() {
         return Err(format!("HTTP {}", resp.status().as_u16()));
     }
-    resp.text()
-        .await
-        .map_err(|e| format!("读取响应失败: {e}"))
+    resp.text().await.map_err(|e| format!("读取响应失败: {e}"))
 }
 
 /// 版本清单原始 JSON（含缓存；arg 为 "true" 时强制联网刷新）。
@@ -355,12 +353,11 @@ async fn install_version(
         .ok_or_else(|| format!("版本不存在: {version_id}"))?;
     let vjson_url = zynova_game::manifest::mirror_url(&entry.url, use_mirror);
     let text = fetch_text(ctx, &vjson_url).await?;
-    let version = zynova_game::version_json::parse_version_json(&text)
-        .map_err(|e| e.to_string())?;
+    let version =
+        zynova_game::version_json::parse_version_json(&text).map_err(|e| e.to_string())?;
     let vdir = game_dir.join("versions").join(version_id);
     std::fs::create_dir_all(&vdir).map_err(|e| e.to_string())?;
-    std::fs::write(vdir.join(format!("{version_id}.json")), &text)
-        .map_err(|e| e.to_string())?;
+    std::fs::write(vdir.join(format!("{version_id}.json")), &text).map_err(|e| e.to_string())?;
 
     let mut batch: Vec<TaskSpec> = Vec::new();
     if let Some(client) = version
@@ -400,17 +397,13 @@ async fn install_version(
         .as_ref()
         .filter(|a| !a.id.is_empty() && !a.url.is_empty())
     {
-        let idx_text = fetch_text(
-            ctx,
-            &zynova_game::manifest::mirror_url(&ai.url, use_mirror),
-        )
-        .await?;
+        let idx_text =
+            fetch_text(ctx, &zynova_game::manifest::mirror_url(&ai.url, use_mirror)).await?;
         let idx_dir = game_dir.join("assets").join("indexes");
         std::fs::create_dir_all(&idx_dir).map_err(|e| e.to_string())?;
         std::fs::write(idx_dir.join(format!("{}.json", ai.id)), &idx_text)
             .map_err(|e| e.to_string())?;
-        let index = zynova_game::assets::parse_asset_index(&idx_text)
-            .map_err(|e| e.to_string())?;
+        let index = zynova_game::assets::parse_asset_index(&idx_text).map_err(|e| e.to_string())?;
         batch.extend(
             zynova_game::assets::asset_tasks(&index, &game_dir.join("assets"), use_mirror)
                 .map_err(|e| e.to_string())?,
@@ -420,10 +413,7 @@ async fn install_version(
     Ok(ctx.engine.enqueue_many(batch))
 }
 
-fn instance_manager(
-    ctx: &AppContext,
-    req: &Value,
-) -> zynova_game::InstanceManager {
+fn instance_manager(ctx: &AppContext, req: &Value) -> zynova_game::InstanceManager {
     match req
         .get("gameDir")
         .and_then(Value::as_str)
@@ -562,9 +552,8 @@ pub fn instance_config(request_json: &str) -> String {
     };
     let result = rt.block_on(async {
         if let Some(cfg_value) = req.get("config").filter(|v| !v.is_null()) {
-            let cfg: zynova_game::InstanceConfig =
-                serde_json::from_value(cfg_value.clone())
-                    .map_err(|e| format!("实例配置非法: {e}"))?;
+            let cfg: zynova_game::InstanceConfig = serde_json::from_value(cfg_value.clone())
+                .map_err(|e| format!("实例配置非法: {e}"))?;
             manager
                 .save_config(id, &cfg)
                 .await
@@ -578,6 +567,445 @@ pub fn instance_config(request_json: &str) -> String {
     }
 }
 
+// ============================================================================
+// M5：账号 + 资源搜索
+// ============================================================================
+
+fn account_row_json(row: &zynova_storage::AccountRow) -> Value {
+    json!({
+        "id": row.id,
+        "kind": row.kind,
+        "username": row.username,
+        "uuid": row.uuid,
+    })
+}
+
+/// 账号列表 + 当前账号 id。返回 `{"accounts":[...],"currentId":"..."|null}`。
+pub fn account_list() -> String {
+    let ctx = match ensure_services() {
+        Ok(c) => c,
+        Err(e) => return err_json(e),
+    };
+    let accounts = match ctx.accounts.list_accounts() {
+        Ok(rows) => rows,
+        Err(e) => return err_json(e),
+    };
+    let current_id = ctx
+        .accounts
+        .current_account()
+        .ok()
+        .flatten()
+        .map(|row| row.id);
+    json!({
+        "accounts": accounts.iter().map(account_row_json).collect::<Vec<_>>(),
+        "currentId": current_id,
+    })
+    .to_string()
+}
+
+/// 添加离线账号。入参：`{"name":"Steve"}`。返回 `{"account":{...}}`。
+pub fn account_add_offline(request_json: &str) -> String {
+    let ctx = match ensure_services() {
+        Ok(c) => c,
+        Err(e) => return err_json(e),
+    };
+    let req: Value = serde_json::from_str(request_json).unwrap_or_else(|_| json!({}));
+    let name = req.get("name").and_then(Value::as_str).unwrap_or_default();
+    if name.trim().is_empty() {
+        return err_json("name 不能为空");
+    }
+    match ctx.accounts.add_offline(name.trim()) {
+        Ok(row) => json!({ "account": account_row_json(&row) }).to_string(),
+        Err(e) => err_json(e),
+    }
+}
+
+/// 删除账号。入参：`{"id":"..."}`。返回 `{"ok":true}`。
+pub fn account_remove(request_json: &str) -> String {
+    let ctx = match ensure_services() {
+        Ok(c) => c,
+        Err(e) => return err_json(e),
+    };
+    let req: Value = serde_json::from_str(request_json).unwrap_or_else(|_| json!({}));
+    let id = req.get("id").and_then(Value::as_str).unwrap_or_default();
+    if id.is_empty() {
+        return err_json("id 不能为空");
+    }
+    match ctx.accounts.remove_account(id) {
+        Ok(()) => json!({ "ok": true }).to_string(),
+        Err(e) => err_json(e),
+    }
+}
+
+/// 设置当前账号。入参：`{"id":"..."}`。返回 `{"ok":true}`。
+pub fn account_set_current(request_json: &str) -> String {
+    let ctx = match ensure_services() {
+        Ok(c) => c,
+        Err(e) => return err_json(e),
+    };
+    let req: Value = serde_json::from_str(request_json).unwrap_or_else(|_| json!({}));
+    let id = req.get("id").and_then(Value::as_str).unwrap_or_default();
+    if id.is_empty() {
+        return err_json("id 不能为空");
+    }
+    match ctx.accounts.set_current(id) {
+        Ok(()) => json!({ "ok": true }).to_string(),
+        Err(e) => err_json(e),
+    }
+}
+
+/// 微软设备码登录第一步：获取设备码。
+/// 入参：`{"clientId":"..."}`。返回 userCode/verificationUri/deviceCode/interval/expiresIn。
+/// deviceCode 仅供下一步轮询使用，Kotlin 侧不得落盘或记日志。
+pub fn account_microsoft_device_code(request_json: &str) -> String {
+    let ctx = match ensure_services() {
+        Ok(c) => c,
+        Err(e) => return err_json(e),
+    };
+    let req: Value = serde_json::from_str(request_json).unwrap_or_else(|_| json!({}));
+    let client_id = req
+        .get("clientId")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if client_id.is_empty() {
+        return err_json("clientId 不能为空");
+    }
+    let auth =
+        zynova_auth::microsoft::MicrosoftAuth::new(ctx.http.raw().clone(), client_id.to_string());
+    let rt = match runtime() {
+        Ok(rt) => rt,
+        Err(e) => return err_json(e),
+    };
+    match rt.block_on(auth.fetch_device_code()) {
+        Ok(device) => json!({
+            "userCode": device.user_code,
+            "verificationUri": device.verification_uri,
+            "deviceCode": device.device_code,
+            "interval": device.interval,
+            "expiresIn": device.expires_in,
+            "message": device.message,
+        })
+        .to_string(),
+        Err(e) => err_json(e),
+    }
+}
+
+/// 微软设备码登录第二步：轮询令牌并完成 Xbox/Minecraft 登录，账号入 Rust 账号仓。
+/// 入参：`{"clientId":"...","deviceCode":"...","interval":5,"expiresIn":900}`。
+/// 阻塞轮询（最长 expiresIn 秒），Kotlin 侧须在 IO 线程调用。
+pub fn account_microsoft_poll(request_json: &str) -> String {
+    let ctx = match ensure_services() {
+        Ok(c) => c,
+        Err(e) => return err_json(e),
+    };
+    let req: Value = serde_json::from_str(request_json).unwrap_or_else(|_| json!({}));
+    let client_id = req
+        .get("clientId")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let device_code = req
+        .get("deviceCode")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if client_id.is_empty() || device_code.is_empty() {
+        return err_json("clientId 与 deviceCode 不能为空");
+    }
+    let device = zynova_auth::microsoft::DeviceCodeResponse {
+        device_code: device_code.to_string(),
+        user_code: String::new(),
+        verification_uri: String::new(),
+        expires_in: req.get("expiresIn").and_then(Value::as_u64).unwrap_or(900),
+        interval: req.get("interval").and_then(Value::as_u64).unwrap_or(5),
+        message: None,
+    };
+    let auth =
+        zynova_auth::microsoft::MicrosoftAuth::new(ctx.http.raw().clone(), client_id.to_string());
+    let rt = match runtime() {
+        Ok(rt) => rt,
+        Err(e) => return err_json(e),
+    };
+    match rt.block_on(auth.login_full(&device)) {
+        Ok(login) => match ctx.accounts.add_microsoft(&login) {
+            Ok(row) => json!({ "account": account_row_json(&row) }).to_string(),
+            Err(e) => err_json(e),
+        },
+        Err(e) => err_json(e),
+    }
+}
+
+/// 外置验证（authlib/Yggdrasil）登录，账号入 Rust 账号仓。
+/// 入参：`{"server":"https://...","username":"...","password":"..."}`。
+/// 密码仅用于本次请求，不落盘、不记日志。
+pub fn account_authlib_login(request_json: &str) -> String {
+    let ctx = match ensure_services() {
+        Ok(c) => c,
+        Err(e) => return err_json(e),
+    };
+    let req: Value = serde_json::from_str(request_json).unwrap_or_else(|_| json!({}));
+    let server = req
+        .get("server")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let username = req
+        .get("username")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let password = req
+        .get("password")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if server.is_empty() || username.is_empty() || password.is_empty() {
+        return err_json("server/username/password 不能为空");
+    }
+    let client = zynova_auth::authlib::AuthlibClient::new(
+        ctx.http.raw().clone(),
+        server.to_string(),
+        ctx.accounts.client_token().to_string(),
+    );
+    let rt = match runtime() {
+        Ok(rt) => rt,
+        Err(e) => return err_json(e),
+    };
+    match rt.block_on(client.authenticate(username, password)) {
+        Ok(result) => match ctx.accounts.add_authlib(client.root(), &result) {
+            Ok(row) => json!({ "account": account_row_json(&row) }).to_string(),
+            Err(e) => err_json(e),
+        },
+        Err(e) => err_json(e),
+    }
+}
+
+/// Modrinth 搜索（带缓存）。
+/// 入参：`{"query":"sodium","projectType":"mod","limit":20,"offset":0,"index":"relevance"}`。
+/// 返回 `{"hits":[...],"total":n}`。
+pub fn resource_search_modrinth(request_json: &str) -> String {
+    let ctx = match ensure_services() {
+        Ok(c) => c,
+        Err(e) => return err_json(e),
+    };
+    let req: Value = serde_json::from_str(request_json).unwrap_or_else(|_| json!({}));
+    let mut search = zynova_mods::modrinth::SearchRequest::new(
+        req.get("query")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string(),
+    );
+    if let Some(kind) = req
+        .get("projectType")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+    {
+        search = search.with_project_type(kind);
+    }
+    if let Some(limit) = req.get("limit").and_then(Value::as_u64) {
+        search = search.with_limit(limit.min(100) as u32);
+    }
+    if let Some(offset) = req.get("offset").and_then(Value::as_u64) {
+        search = search.with_offset(offset as u32);
+    }
+    if let Some(index) = req
+        .get("index")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+    {
+        search = search.with_index(index.to_string());
+    }
+    let rt = match runtime() {
+        Ok(rt) => rt,
+        Err(e) => return err_json(e),
+    };
+    match rt.block_on(ctx.modrinth.search_cached(&ctx.db, &search)) {
+        Ok(resp) => {
+            serde_json::to_string(&resp).unwrap_or_else(|e| err_json(format!("序列化失败: {e}")))
+        }
+        Err(e) => err_json(e),
+    }
+}
+
+/// Modrinth 项目版本列表（带缓存）。
+/// 入参：`{"projectId":"...","loaders":["fabric"],"gameVersions":["1.20.1"]}`。
+/// 返回 `{"versions":[...]}`。
+pub fn resource_modrinth_versions(request_json: &str) -> String {
+    let ctx = match ensure_services() {
+        Ok(c) => c,
+        Err(e) => return err_json(e),
+    };
+    let req: Value = serde_json::from_str(request_json).unwrap_or_else(|_| json!({}));
+    let project_id = req
+        .get("projectId")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if project_id.is_empty() {
+        return err_json("projectId 不能为空");
+    }
+    let string_list = |key: &str| -> Vec<String> {
+        req.get(key)
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let loaders = string_list("loaders");
+    let game_versions = string_list("gameVersions");
+    let rt = match runtime() {
+        Ok(rt) => rt,
+        Err(e) => return err_json(e),
+    };
+    match rt.block_on(ctx.modrinth.get_versions_cached(
+        Some(&ctx.db),
+        project_id,
+        &loaders,
+        &game_versions,
+    )) {
+        Ok(versions) => json!({ "versions": versions }).to_string(),
+        Err(e) => err_json(e),
+    }
+}
+
+/// 安装 Modrinth 资源：取指定版本（或最新版）主文件入 Rust 下载引擎。
+/// 入参：`{"projectId":"...","versionId":"..."|null,"destDir":"/abs/mods","loaders":[],"gameVersions":[]}`。
+/// 返回 `{"taskId":"...","fileName":"..."}`。
+pub fn resource_install_modrinth(request_json: &str) -> String {
+    let ctx = match ensure_services() {
+        Ok(c) => c,
+        Err(e) => return err_json(e),
+    };
+    let req: Value = serde_json::from_str(request_json).unwrap_or_else(|_| json!({}));
+    let project_id = req
+        .get("projectId")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let dest_dir = req
+        .get("destDir")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if project_id.is_empty() || dest_dir.is_empty() {
+        return err_json("projectId 与 destDir 不能为空");
+    }
+    let string_list = |key: &str| -> Vec<String> {
+        req.get(key)
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let loaders = string_list("loaders");
+    let game_versions = string_list("gameVersions");
+    let version_id = req
+        .get("versionId")
+        .and_then(Value::as_str)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+    let rt = match runtime() {
+        Ok(rt) => rt,
+        Err(e) => return err_json(e),
+    };
+    let versions = match rt.block_on(ctx.modrinth.get_versions_cached(
+        Some(&ctx.db),
+        project_id,
+        &loaders,
+        &game_versions,
+    )) {
+        Ok(v) => v,
+        Err(e) => return err_json(e),
+    };
+    let version = match &version_id {
+        Some(id) => versions.iter().find(|v| &v.id == id),
+        None => versions.first(),
+    };
+    let Some(version) = version else {
+        return err_json("没有符合条件的资源版本");
+    };
+    let Some(file) = version.primary_file() else {
+        return err_json("该资源版本没有可下载文件");
+    };
+    let file_name = file.filename.clone();
+    match version.download_task(std::path::Path::new(dest_dir)) {
+        Ok(spec) => {
+            let id = ctx.engine.enqueue(spec);
+            json!({ "taskId": id.to_string(), "fileName": file_name }).to_string()
+        }
+        Err(e) => err_json(e),
+    }
+}
+
+/// CurseForge 搜索（带缓存；需已配置 API Key）。
+/// 入参：`{"query":"jei","classId":6}`。返回搜索响应 JSON。
+pub fn resource_search_curseforge(request_json: &str) -> String {
+    let ctx = match ensure_services() {
+        Ok(c) => c,
+        Err(e) => return err_json(e),
+    };
+    let req: Value = serde_json::from_str(request_json).unwrap_or_else(|_| json!({}));
+    let query = req
+        .get("query")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_string();
+    let class_id = req.get("classId").and_then(Value::as_u64).map(|v| v as u32);
+    let client = ctx.curseforge.lock().clone();
+    let rt = match runtime() {
+        Ok(rt) => rt,
+        Err(e) => return err_json(e),
+    };
+    match rt.block_on(client.search_cached(
+        &ctx.db,
+        class_id,
+        &query,
+        zynova_mods::curseforge::CfSort::Popularity,
+    )) {
+        Ok(resp) => {
+            serde_json::to_string(&resp).unwrap_or_else(|e| err_json(format!("序列化失败: {e}")))
+        }
+        Err(e) => err_json(e),
+    }
+}
+
+/// 安装 CurseForge 资源：取某游戏版本下最新文件入 Rust 下载引擎。
+/// 入参：`{"modId":123,"gameVersion":"1.20.1","destDir":"/abs/mods"}`。
+/// 返回 `{"taskId":"...","fileName":"..."}`。
+pub fn resource_install_curseforge(request_json: &str) -> String {
+    let ctx = match ensure_services() {
+        Ok(c) => c,
+        Err(e) => return err_json(e),
+    };
+    let req: Value = serde_json::from_str(request_json).unwrap_or_else(|_| json!({}));
+    let mod_id = req.get("modId").and_then(Value::as_u64).unwrap_or(0);
+    let game_version = req
+        .get("gameVersion")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let dest_dir = req
+        .get("destDir")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    if mod_id == 0 || game_version.is_empty() || dest_dir.is_empty() {
+        return err_json("modId/gameVersion/destDir 不能为空");
+    }
+    let client = ctx.curseforge.lock().clone();
+    let rt = match runtime() {
+        Ok(rt) => rt,
+        Err(e) => return err_json(e),
+    };
+    let file = match rt.block_on(client.get_latest_file(mod_id, game_version, None)) {
+        Ok(f) => f,
+        Err(e) => return err_json(e),
+    };
+    let file_name = file.disk_filename();
+    match file.download_task(mod_id, std::path::Path::new(dest_dir)) {
+        Ok(spec) => {
+            let id = ctx.engine.enqueue(spec);
+            json!({ "taskId": id.to_string(), "fileName": file_name }).to_string()
+        }
+        Err(e) => err_json(e),
+    }
+}
 
 #[cfg(test)]
 mod tests {

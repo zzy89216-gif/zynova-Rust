@@ -427,6 +427,35 @@ if "RustGame" not in text:
     )
     print("[patch] MinecraftVersions 已接入 Rust 版本清单（M4）")
 
+# M5 账号/资源 Rust 化：注入 RustAccount.kt / RustResource.kt；
+# 账号保存时镜像进 Rust 账号仓（离线账号按用户名同步，失败不影响上游流程）
+for bridge_name in ("RustAccount.kt", "RustResource.kt"):
+    shutil.copyfile(
+        repo / "android" / "bridge" / bridge_name,
+        module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "bridge" / bridge_name,
+    )
+
+accounts_mgr = (
+    module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher"
+    / "game" / "account" / "AccountsManager.kt"
+)
+text = accounts_mgr.read_text(encoding="utf-8")
+if "RustAccount" not in text:
+    replace_once(
+        accounts_mgr,
+        """            accountDao.saveAccount(account)
+            Logger.info(TAG, "Saved account: ${account.username}")""",
+        """            accountDao.saveAccount(account)
+            Logger.info(TAG, "Saved account: ${account.username}")
+            // ZyNova Rust M5：镜像进 Rust 账号仓（离线账号；失败不影响上游流程）
+            runCatching {
+                if (account.accountType == AccountType.LOCAL.tag) {
+                    com.movtery.zalithlauncher.bridge.RustAccount.addOfflineJson(account.username)
+                }
+            }""",
+    )
+    print("[patch] AccountsManager 已镜像账号到 Rust 账号仓（M5）")
+
 # ZLApplication.onCreate 里挂上 Rust 初始化（super.onCreate 之后第一件事）
 zlapp = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "ZLApplication.kt"
 text = zlapp.read_text(encoding="utf-8")

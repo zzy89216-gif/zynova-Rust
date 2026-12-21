@@ -272,6 +272,18 @@ fn bridge_dispatch(method: &str, arg: &str) -> String {
         "instance.create" => api::instance_create(arg),
         "instance.delete" => api::instance_delete(arg),
         "instance.config" => api::instance_config(arg),
+        "account.list" => api::account_list(),
+        "account.addOffline" => api::account_add_offline(arg),
+        "account.remove" => api::account_remove(arg),
+        "account.setCurrent" => api::account_set_current(arg),
+        "account.microsoftDeviceCode" => api::account_microsoft_device_code(arg),
+        "account.microsoftPoll" => api::account_microsoft_poll(arg),
+        "account.authlibLogin" => api::account_authlib_login(arg),
+        "resource.searchModrinth" => api::resource_search_modrinth(arg),
+        "resource.modrinthVersions" => api::resource_modrinth_versions(arg),
+        "resource.installModrinth" => api::resource_install_modrinth(arg),
+        "resource.searchCurseForge" => api::resource_search_curseforge(arg),
+        "resource.installCurseForge" => api::resource_install_curseforge(arg),
         _ => format!("{{\"error\":\"未知桥接方法: {method}\"}}"),
     }
 }
