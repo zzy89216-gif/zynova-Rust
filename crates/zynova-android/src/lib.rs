@@ -77,7 +77,7 @@ pub extern "system" fn Java_com_movtery_zalithlauncher_bridge_RustCore_nativeIni
     env: jni::JNIEnv,
     _class: jni::objects::JClass,
     context: jni::objects::JObject,
-) -> jboolean {
+) -> jni::sys::jboolean {
     let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         jni_init_common(&env, &context)
     }))
@@ -101,7 +101,7 @@ fn jni_init_common(env: &jni::JNIEnv, context: &jni::objects::JObject) -> bool {
     let _ = APP_JVM.set(vm);
 
     // 取 App 私有目录作为 Rust 底层根目录（filesDir/files）
-    let files_dir = (|| {
+    let files_dir = (|| -> Option<String> {
         let f = env
             .call_method(context, "getFilesDir", "()Ljava/io/File;", &[])
             .ok()?
