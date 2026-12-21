@@ -44,8 +44,8 @@ text = re.sub(
 )
 text = re.sub(r"^launcher_app_name=.*$", "launcher_app_name=ZyNova Rust", text, flags=re.M)
 text = re.sub(r"^launcher_short_name=.*$", "launcher_short_name=ZyNova Rust", text, flags=re.M)
-text = re.sub(r"^launcher_version_code=.*$", "launcher_version_code=12", text, flags=re.M)
-text = re.sub(r"^launcher_version_name=.*$", "launcher_version_name=0.2.5", text, flags=re.M)
+text = re.sub(r"^launcher_version_code=.*$", "launcher_version_code=10", text, flags=re.M)
+text = re.sub(r"^launcher_version_name=.*$", "launcher_version_name=0.2.3", text, flags=re.M)
 props.write_text(text, encoding="utf-8")
 
 # ---- 2) build.gradle.kts ----
@@ -532,24 +532,24 @@ all_settings = java_root / "setting" / "AllSettings.kt"
 replace_once(
     all_settings,
     'val launcherBackgroundOpacity = intSetting("launcherBackgroundOpacity", 80, 20..100)',
-    'val launcherBackgroundOpacity = intSetting("launcherBackgroundOpacity", 28, 20..100)',
+    'val launcherBackgroundOpacity = intSetting("launcherBackgroundOpacity", 76, 20..100)',
 )
 replace_once(
     all_settings,
     'val backgroundBlur = intSetting("backgroundBlur", 0, 0..40)',
-    'val backgroundBlur = intSetting("backgroundBlur", 28, 0..40)',
+    'val backgroundBlur = intSetting("backgroundBlur", 20, 0..40)',
 )
 replace_once(
     all_settings,
     'val codexGlassStrength = intSetting("codexGlassStrength", 2, 2..16)',
-    'val codexGlassStrength = intSetting("codexGlassStrength", 12, 2..16)',
+    'val codexGlassStrength = intSetting("codexGlassStrength", 9, 2..16)',
 )
 replace_once(
     all_settings,
     'val homeButtonMaterial = enumSetting("homeButtonMaterial", HomeButtonMaterial.Transparent)',
     'val homeButtonMaterial = enumSetting("homeButtonMaterial", HomeButtonMaterial.LiquidGlass)',
 )
-print("[patch] 液态玻璃默认值已开启（模糊 28 / 强度 12 / 卡片灰底不透明度 28 / 首页按钮液态玻璃）")
+print("[patch] 液态玻璃默认值已开启（模糊 20 / 强度 9 / 首页按钮液态玻璃）")
 
 # 卡片玻璃：三段渐变（顶部高光更亮）+ 更清晰的描边 + 顶部 1dp 高光线
 launcher_elements = java_root / "ui" / "screens" / "content" / "elements" / "LauncherElements.kt"
@@ -569,41 +569,21 @@ replace_once(
     }""",
     """    val dark = isLauncherInDarkTheme()
     val base = if (dark) Color.White else Color.Black
+    val edge = base.copy(alpha = if (dark) 0.22f else 0.14f)
 
     return this.drawBehind {
-        // ZyNova Rust 液态玻璃 v3：白 10% 叠层打底，颜色不发灰
-        drawRect(color = Color.White.copy(alpha = if (dark) 0.10f else 0.16f))
-        // 顶部高光 → 中部通透 → 底部收暗，模拟玻璃厚度与折射层次
+        // ZyNova Rust 液态玻璃：顶部高光 → 中部通透 → 底部收暗，模拟玻璃折射层次
         drawRect(
             brush = Brush.verticalGradient(
-                0f to base.copy(alpha = strength * 1.15f),
-                0.4f to base.copy(alpha = strength * 0.35f),
-                1f to Color.Black.copy(alpha = if (dark) 0.06f else 0.03f)
+                0f to base.copy(alpha = strength * 1.8f),
+                0.45f to base.copy(alpha = strength),
+                1f to base.copy(alpha = strength * 0.3f)
             )
         )
-        // 1dp 亮边：整圈高光描边带出厚感，顶部最亮
+        drawRect(color = edge, style = Stroke(width = 1.dp.toPx()))
+        // 顶部高光线：玻璃上沿的反光
         drawRect(
-            color = Color.White.copy(alpha = if (dark) 0.50f else 0.60f),
-            style = Stroke(width = 1.dp.toPx())
-        )
-        drawRect(
-            color = Color.White.copy(alpha = if (dark) 0.55f else 0.8f),
-            size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())
-        )
-        // 边缘折射：左右边缘微彩色色散线（左青右品红），液态感来源
-        drawRect(
-            color = Color(0xFF7FD4FF).copy(alpha = 0.20f),
-            size = androidx.compose.ui.geometry.Size(1.5.dp.toPx(), size.height)
-        )
-        drawRect(
-            color = Color(0xFFFF9AD5).copy(alpha = 0.18f),
-            topLeft = androidx.compose.ui.geometry.Offset(size.width - 1.5.dp.toPx(), 0f),
-            size = androidx.compose.ui.geometry.Size(1.5.dp.toPx(), size.height)
-        )
-        // 底部内侧暗边：玻璃下沿的阴影厚度
-        drawRect(
-            color = Color.Black.copy(alpha = if (dark) 0.22f else 0.10f),
-            topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()),
+            color = Color.White.copy(alpha = if (dark) 0.18f else 0.35f),
             size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())
         )
     }""",
@@ -640,8 +620,8 @@ replace_once(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color.Black.copy(alpha = if (dark) 0.03f else 0.02f),
-                            Color.Black.copy(alpha = if (dark) 0.24f else 0.10f)
+                            Color.Black.copy(alpha = if (dark) 0.10f else 0.04f),
+                            Color.Black.copy(alpha = if (dark) 0.28f else 0.12f)
                         )
                     )
                 )
@@ -651,102 +631,12 @@ replace_once(
 )
 print("[patch] 卡片玻璃渐变/高光/背景遮罩已增强")
 
-# 默认背景：无自设壁纸时用大块柔和色团（深蓝+粉紫，水面/云朵感），
-# 玻璃才有东西可折射；自设壁纸时不覆盖。壁纸叠加饱和度增强，颜色不发灰。
-replace_once(
-    launcher_elements,
-    "        if (viewModel.isValid) {",
-    """        if (!viewModel.isValid) {
-            // ZyNova Rust 默认液态背景：大海+沙丘大块柔和色团，主色海蓝+沙金
-            val darkBg = isLauncherInDarkTheme()
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                if (darkBg) Color(0xFF0F3D63) else Color(0xFFDCE9FF),
-                                if (darkBg) Color(0xFF0B2A44) else Color(0xFFF3E4F5)
-                            )
-                        )
-                    )
-                    .drawBehind {
-                        drawRect(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    Color(0xFF2FA8E0).copy(alpha = if (darkBg) 0.75f else 0.45f),
-                                    Color.Transparent
-                                ),
-                                center = androidx.compose.ui.geometry.Offset(size.width * 0.15f, size.height * 0.1f),
-                                radius = size.maxDimension * 0.75f
-                            )
-                        )
-                        drawRect(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    Color(0xFF7FE3D4).copy(alpha = if (darkBg) 0.45f else 0.32f),
-                                    Color.Transparent
-                                ),
-                                center = androidx.compose.ui.geometry.Offset(size.width * 0.9f, size.height * 0.35f),
-                                radius = size.maxDimension * 0.7f
-                            )
-                        )
-                        drawRect(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    Color(0xFFF2C078).copy(alpha = if (darkBg) 0.50f else 0.38f),
-                                    Color.Transparent
-                                ),
-                                center = androidx.compose.ui.geometry.Offset(size.width * 0.45f, size.height * 1.05f),
-                                radius = size.maxDimension * 0.8f
-                            )
-                        )
-                    }
-            )
-        }
-        if (viewModel.isValid) {""",
-)
-# 壁纸饱和度增强（1.55 倍），配合模糊避免发灰
-replace_once(
-    launcher_elements,
-    "import androidx.compose.ui.graphics.Brush",
-    "import androidx.compose.ui.graphics.Brush\n"
-    "import androidx.compose.ui.graphics.ColorFilter\n"
-    "import androidx.compose.ui.graphics.ColorMatrix",
-)
-replace_once(
-    launcher_elements,
-    """    AsyncImage(
-        modifier = modifier,
-        model = request,
-        imageLoader = imageLoader,
-        contentDescription = null,
-        contentScale = ContentScale.Crop
-    )""",
-    """    AsyncImage(
-        modifier = modifier,
-        model = request,
-        imageLoader = imageLoader,
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        // ZyNova Rust：饱和度增强，模糊后颜色不发灰
-        colorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.7f) })
-    )""",
-)
-# 模糊半径上限提高：默认可达 36dp，低端机 16dp
-replace_once(
-    launcher_elements,
-    "    val cap = if (Runtime.getRuntime().availableProcessors() <= 4) 12 else 24",
-    "    val cap = if (Runtime.getRuntime().availableProcessors() <= 4) 16 else 36",
-)
-print("[patch] 默认柔和彩色背景 + 壁纸饱和度 + 模糊上限已增强")
-
 # 顶栏/胶囊导航/迷你播放器的 codexGlass 同步增强
 codex_glass = java_root / "ui" / "components" / "CodexGlass.kt"
 replace_once(
     codex_glass,
     "    strength: Float = 0.08f,",
-    "    strength: Float = 0.10f,",
+    "    strength: Float = 0.11f,",
 )
 replace_once(
     codex_glass,
@@ -758,689 +648,20 @@ replace_once(
         .clip(shape)
         .background(Brush.verticalGradient(listOf(top, bottom)))
         .border(borderWidth, borderColor, shape)""",
-    """    val borderColor = Color.White.copy(alpha = if (dark) 0.50f else 0.60f)
+    """    val borderColor = base.copy(alpha = if (dark) 0.24f else 0.15f)
 
     return this
         .clip(shape)
         .background(
             Brush.verticalGradient(
-                0f to base.copy(alpha = strength * 1.4f),
-                0.45f to base.copy(alpha = strength * 0.7f),
-                1f to base.copy(alpha = strength * 0.25f)
+                0f to base.copy(alpha = strength * 1.8f),
+                0.45f to base.copy(alpha = strength),
+                1f to base.copy(alpha = strength * 0.3f)
             )
         )
         .border(borderWidth, borderColor, shape)""",
 )
 print("[patch] codexGlass（顶栏/导航/播放器）已增强")
-
-# 胶囊导航弹动感（参考 Apple Music 液态玻璃导航）：选中胶囊弹性形变拉伸，
-# 切换时 spring 过冲回弹，选中底色换白色玻璃 + 亮边
-top_bar = java_root / "ui" / "screens" / "main" / "LauncherTopBar.kt"
-replace_once(
-    top_bar,
-    "import androidx.compose.animation.core.animateDpAsState",
-    "import androidx.compose.animation.core.animateDpAsState\n"
-    "import androidx.compose.animation.core.animateFloatAsState\n"
-    "import androidx.compose.animation.core.spring\n"
-    "import androidx.compose.animation.expandHorizontally\n"
-    "import androidx.compose.animation.shrinkHorizontally\n"
-    "import androidx.compose.foundation.border\n"
-    "import androidx.compose.ui.graphics.graphicsLayer",
-)
-replace_once(
-    top_bar,
-    """    val horizontalPadding by animateDpAsState(
-        targetValue = if (selected) 12.dp else 10.dp,
-        label = "capsuleItemPadding"
-    )
-
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(22.dp))
-            .background(
-                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                else Color.Transparent
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = horizontalPadding, vertical = 8.dp),""",
-    """    // ZyNova Rust：弹性形变——选中时胶囊拉伸过冲再回弹，液态弹动感
-    val horizontalPadding by animateDpAsState(
-        targetValue = if (selected) 14.dp else 10.dp,
-        animationSpec = spring(dampingRatio = 0.55f, stiffness = 380f),
-        label = "capsuleItemPadding"
-    )
-    val capsuleScale by animateFloatAsState(
-        targetValue = if (selected) 1.07f else 1f,
-        animationSpec = spring(dampingRatio = 0.45f, stiffness = 320f),
-        label = "capsuleItemScale"
-    )
-
-    Row(
-        modifier = Modifier
-            .graphicsLayer {
-                scaleX = capsuleScale
-                scaleY = 2f - capsuleScale
-            }
-            .clip(RoundedCornerShape(22.dp))
-            .background(
-                if (selected) Color.White.copy(alpha = 0.24f)
-                else Color.Transparent
-            )
-            .border(
-                width = 1.dp,
-                color = if (selected) Color.White.copy(alpha = 0.55f) else Color.Transparent,
-                shape = RoundedCornerShape(22.dp)
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = horizontalPadding, vertical = 8.dp),""",
-)
-replace_once(
-    top_bar,
-    "        AnimatedVisibility(visible = selected) {",
-    """        AnimatedVisibility(
-            visible = selected,
-            enter = expandHorizontally(spring(dampingRatio = 0.6f, stiffness = 380f)) + fadeIn(),
-            exit = shrinkHorizontally(spring(dampingRatio = 0.8f, stiffness = 500f)) + fadeOut()
-        ) {""",
-)
-print("[patch] 胶囊导航弹性形变已加入")
-
-# 全局覆盖：默认液态背景也算「背景可见」，否则无自设壁纸时所有卡片/表面
-# 被判定不透明，玻璃全被盖住（设置页一片纯色灰的根源）
-bg_vm = java_root / "viewmodel" / "BackgroundViewModel.kt"
-replace_once(
-    bg_vm,
-    "        get() = isValid && (isImage || (isVideo && BackgroundVideoController.firstFrameRendered))",
-    "        // ZyNova Rust：无自设壁纸时有默认液态彩色背景，同样算可见，\n"
-    "        // 全局卡片/侧边栏/对话框保持半透明玻璃而非纯色\n"
-    "        get() = !isValid || isImage || (isVideo && BackgroundVideoController.firstFrameRendered)",
-)
-# 设置侧边栏：选中指示器换白色玻璃
-settings_screen = java_root / "ui" / "screens" / "content" / "SettingsScreen.kt"
-replace_once(
-    settings_screen,
-    "import androidx.compose.material3.NavigationRailItem",
-    "import androidx.compose.material3.NavigationRailItem\n"
-    "import androidx.compose.material3.NavigationRailItemDefaults\n"
-    "import androidx.compose.ui.graphics.Color",
-)
-replace_once(
-    settings_screen,
-    """            NavigationRailItem(
-                selected = settingsScreenKey == item.key,""",
-    """            NavigationRailItem(
-                colors = NavigationRailItemDefaults.colors(
-                    indicatorColor = Color.Transparent
-                ),
-                selected = settingsScreenKey == item.key,""",
-)
-# 对话框表面：半透明玻璃底色（原 cardColor(false) 纯色）
-dialogs = java_root / "ui" / "components" / "Dialogs.kt"
-text = dialogs.read_text(encoding="utf-8")
-n_dialog = text.count("color = cardColor(false)")
-if n_dialog:
-    dialogs.write_text(text.replace("color = cardColor(false)", "color = cardColor(true)"), encoding="utf-8")
-print(f"[patch] 对话框玻璃底色：{n_dialog} 处")
-# Rail 选中胶囊：白色玻璃 + 弹性扩散
-simple_rail = java_root / "ui" / "components" / "_SimpleRail.kt"
-replace_once(
-    simple_rail,
-    "    backgroundColor: Color = MaterialTheme.colorScheme.secondaryContainer,",
-    "    backgroundColor: Color = Color.White.copy(alpha = 0.26f),",
-)
-replace_once(
-    simple_rail,
-    "        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),",
-    "        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.55f, stiffness = 320f),",
-)
-print("[patch] 全局玻璃覆盖：默认背景可见/侧边栏/对话框/Rail 已对齐")
-
-# 字体：全局无衬线现代字体（用户反馈字体扁/不好看）。
-# 上游字阶未指定 fontFamily，走系统默认，部分机型默认字体偏扁/衬线感；
-# 显式锁定 FontFamily.SansSerif（Roboto / Noto Sans CJK），标题字重提到 Bold。
-type_kt = java_root / "ui" / "theme" / "Type.kt"
-replace_once(
-    type_kt,
-    "import androidx.compose.ui.text.font.FontWeight",
-    "import androidx.compose.ui.text.font.FontFamily\n"
-    "import androidx.compose.ui.text.font.FontWeight",
-)
-# 所有字阶 copy(...) 注入 fontFamily；正文三阶原本直接引用 materialBase，改 copy 注入
-text = type_kt.read_text(encoding="utf-8")
-text = text.replace("fontWeight = FontWeight.SemiBold,", "fontFamily = FontFamily.SansSerif,\n        fontWeight = FontWeight.Bold,")
-text = text.replace("labelLarge = materialBase.labelLarge.copy(fontWeight = FontWeight.SemiBold)",
-                    "labelLarge = materialBase.labelLarge.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold)")
-text = text.replace("labelMedium = materialBase.labelMedium.copy(fontWeight = FontWeight.SemiBold)",
-                    "labelMedium = materialBase.labelMedium.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold)")
-text = text.replace("labelSmall = materialBase.labelSmall.copy(fontWeight = FontWeight.Medium)",
-                    "labelSmall = materialBase.labelSmall.copy(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Medium)")
-for style in ("bodyLarge", "bodyMedium", "bodySmall"):
-    text = text.replace(f"{style} = materialBase.{style},",
-                        f"{style} = materialBase.{style}.copy(fontFamily = FontFamily.SansSerif),")
-# 经典字阶同样锁定无衬线
-styles = ["displayLarge","displayMedium","displaySmall","headlineLarge","headlineMedium","headlineSmall",
-          "titleLarge","titleMedium","titleSmall","bodyLarge","bodyMedium","bodySmall",
-          "labelLarge","labelMedium","labelSmall"]
-classic = "val ClassicTypography: Typography = Typography(\n" + ",\n".join(
-    f"    {st} = materialBase.{st}.copy(fontFamily = FontFamily.SansSerif)" for st in styles) + "\n)"
-text = text.replace("val ClassicTypography: Typography = Typography()", classic)
-type_kt.write_text(text, encoding="utf-8")
-print("[patch] 全局无衬线字体已锁定（SansSerif + 标题 Bold）")
-
-# 自定义壁纸玻璃失效修复（v3）：
-# 1) MainScreen 整屏 Surface 用 launcherBackgroundOpacity(旧默认 68%) 灰色盖住壁纸，
-#    自定义壁纸被灰层闷死、玻璃全失效 → Surface alpha 降为该值的 45%。
-# 2) 背景模糊被「不透明度>=100 就跳过」门控 → 去掉门控，模糊恒开。
-# 3) 老用户 MMKV 里存着旧默认值（模糊 0 / 不透明度 68~100 / 玻璃强度 2），
-#    只改默认值对他们无效 → 一次性迁移把旧默认值抬到玻璃参数。
-# 4) 无壁纸时自适应 scrim 不应再压暗默认液态背景。
-main_screen = java_root / "ui" / "screens" / "main" / "MainScreen.kt"
-replace_once(
-    main_screen,
-    "        targetValue = if (isBackgroundVisible) launcherBackgroundOpacity else 1f,",
-    "        // ZyNova Rust v3：整屏底色只留薄薄一层，壁纸/默认背景透出来给玻璃折射\n"
-    "        targetValue = if (isBackgroundVisible) launcherBackgroundOpacity * 0.45f else 1f,",
-)
-replace_once(
-    main_screen,
-    "        !isBackgroundVisible -> 0f          //没有壁纸时不需要",
-    "        LocalBackgroundViewModel.current?.isValid != true -> 0f // ZyNova Rust：默认液态背景不压 scrim",
-)
-replace_once(
-    launcher_elements,
-    "    if (blur <= 0 || AllSettings.launcherBackgroundOpacity.state >= 100) return this",
-    "    if (blur <= 0) return this // ZyNova Rust：模糊不被不透明度门控，自定义壁纸同样实时模糊",
-)
-replace_once(
-    all_settings,
-    """    fun migrateAppearanceDefaults() {
-        if (appearanceDefaultsMigrated.getValue()) return""",
-    """    fun migrateAppearanceDefaults() {
-        // ZyNova Rust v3 一次性迁移：老存档的旧默认值会让液态玻璃失效
-        // （自定义壁纸时尤甚），把停在旧默认值上的项抬到玻璃参数
-        if (!glassV3Migrated.getValue()) {
-            runCatching {
-                if (backgroundBlur.getValue() == 0) backgroundBlur.save(28)
-                if (launcherBackgroundOpacity.getValue() >= 68) launcherBackgroundOpacity.save(28)
-                if (codexGlassStrength.getValue() <= 2 || codexGlassStrength.getValue() == 8) codexGlassStrength.save(12)
-                glassV3Migrated.save(true)
-            }
-        }
-        if (appearanceDefaultsMigrated.getValue()) return""",
-)
-replace_once(
-    all_settings,
-    '    private val appearanceDefaultsMigrated = boolSetting("appearanceDefaultsMigrated", false)',
-    '    private val appearanceDefaultsMigrated = boolSetting("appearanceDefaultsMigrated", false)\n'
-    '    private val glassV3Migrated = boolSetting("glassV3Migrated", false)',
-)
-print("[patch] 自定义壁纸玻璃修复：Surface 薄层/模糊去门控/旧默认值迁移")
-
-# 设置侧边栏滑动玻璃指示器（参考 Apple Music 选中胶囊滑动形变）：
-# 一颗液态玻璃胶囊在侧边栏内 spring 过冲滑动跟随选中项，移动中拉伸形变；
-# NavigationRailItem 自带指示器已关透明，避免双影。顶栏胶囊弹动同步加强。
-replace_once(
-    top_bar,
-    "        targetValue = if (selected) 1.07f else 1f,",
-    "        targetValue = if (selected) 1.10f else 1f,",
-)
-replace_once(
-    settings_screen,
-    "import androidx.compose.foundation.basicMarquee",
-    "import androidx.compose.animation.core.animateFloatAsState\n"
-    "import androidx.compose.animation.core.spring\n"
-    "import androidx.compose.foundation.background\n"
-    "import androidx.compose.foundation.basicMarquee\n"
-    "import androidx.compose.foundation.border\n"
-    "import androidx.compose.foundation.layout.size\n"
-    "import androidx.compose.foundation.shape.RoundedCornerShape\n"
-    "import androidx.compose.runtime.mutableStateMapOf\n"
-    "import androidx.compose.runtime.remember\n"
-    "import androidx.compose.ui.graphics.Brush\n"
-    "import androidx.compose.ui.graphics.graphicsLayer\n"
-    "import androidx.compose.ui.layout.onGloballyPositioned\n"
-    "import androidx.compose.ui.layout.positionInParent\n"
-    "import androidx.compose.ui.platform.LocalDensity",
-)
-text = settings_screen.read_text(encoding="utf-8")
-start_marker = "    val scrollState = rememberScrollState()"
-end_marker = "\n@Composable\nprivate fun NavigationUI("
-i = text.index(start_marker)
-j = text.index(end_marker)
-new_tabmenu = """    val scrollState = rememberScrollState()
-    // ZyNova Rust：滑动玻璃指示器——记录每项位置，胶囊 spring 过冲跟随选中项
-    val itemBounds = remember { mutableStateMapOf<Int, Triple<Float, Float, Float>>() }
-    val selectedIndex = settingItems.indexOfFirst { it.key == settingsScreenKey }
-    val target = itemBounds[selectedIndex]
-    val indicatorY by animateFloatAsState(
-        targetValue = target?.first ?: 0f,
-        animationSpec = spring(dampingRatio = 0.52f, stiffness = 300f),
-        label = "sidebarIndicatorY"
-    )
-    val indicatorH by animateFloatAsState(
-        targetValue = target?.second ?: 0f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 340f),
-        label = "sidebarIndicatorH"
-    )
-    Column(
-        modifier = modifier
-            .fadeEdge(scrollState)
-            .width(IntrinsicSize.Min)
-            .padding(start = 8.dp)
-            .offset { IntOffset(x = xOffset.roundToPx(), y = 0) }
-            .verticalScroll(scrollState),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box {
-            if (target != null && indicatorH > 0f) {
-                val density = LocalDensity.current
-                val stretch = 1f + (kotlin.math.abs(indicatorY - target.first) / 260f).coerceAtMost(0.22f)
-                Box(
-                    modifier = Modifier
-                        .offset {
-                            IntOffset(
-                                x = ((target.third - 60.dp.toPx()) / 2f).toInt(),
-                                y = indicatorY.toInt()
-                            )
-                        }
-                        .size(
-                            width = 60.dp,
-                            height = with(density) { indicatorH.toDp() }
-                        )
-                        .graphicsLayer {
-                            scaleY = stretch
-                            scaleX = 2f - stretch
-                        }
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(
-                                    Color.White.copy(alpha = 0.22f),
-                                    Color.White.copy(alpha = 0.10f)
-                                )
-                            ),
-                            RoundedCornerShape(28.dp)
-                        )
-                        .border(
-                            width = 1.dp,
-                            color = Color.White.copy(alpha = 0.50f),
-                            shape = RoundedCornerShape(28.dp)
-                        )
-                )
-            }
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Spacer(modifier = Modifier.height(12.dp))
-                settingItems.forEachIndexed { index, item ->
-                    if (item.division) {
-                        HorizontalDivider(
-                            modifier = Modifier
-                                .padding(vertical = 12.dp)
-                                .fillMaxWidth(0.4f)
-                                .alpha(0.4f),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    Box(
-                        modifier = Modifier.onGloballyPositioned { coords ->
-                            itemBounds[index] = Triple(
-                                coords.positionInParent().y,
-                                coords.size.height.toFloat(),
-                                coords.size.width.toFloat()
-                            )
-                        }
-                    ) {
-                        NavigationRailItem(
-                            colors = NavigationRailItemDefaults.colors(
-                                indicatorColor = Color.Transparent
-                            ),
-                            selected = settingsScreenKey == item.key,
-                            onClick = { navigateTo(item.key) },
-                            icon = { item.icon() },
-                            label = {
-                                Text(
-                                    modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),
-                                    text = stringResource(item.textRes),
-                                    maxLines = 1,
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            }
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                }
-            }
-        }
-    }
-}
-"""
-text = text[:i] + new_tabmenu + text[j:]
-settings_screen.write_text(text, encoding="utf-8")
-print("[patch] 设置侧边栏滑动玻璃指示器已加入")
-
-# 设置侧边栏抽屉交互（用户规格）：左边缘右滑呼出、左滑/点空白收起、
-# 拖动 1:1 跟手可中途打断反向、松手按位置+速度判定、弹簧阻尼比 0.75
-# 中低刚度轻微过冲、拖过最大宽度橡皮筋阻力、列表上下弹性回弹、
-# 图标点击缩小 0.92 再弹回。面板保持液态玻璃（codexGlass）。
-replace_once(
-    settings_screen,
-    "import androidx.compose.foundation.basicMarquee",
-    "import androidx.compose.animation.core.Animatable\n"
-    "import androidx.compose.animation.core.Spring\n"
-    "import androidx.compose.foundation.basicMarquee\n"
-    "import androidx.compose.foundation.clickable\n"
-    "import androidx.compose.foundation.gestures.detectHorizontalDragGestures\n"
-    "import androidx.compose.foundation.interaction.MutableInteractionSource\n"
-    "import androidx.compose.foundation.interaction.collectIsPressedAsState\n"
-    "import androidx.compose.runtime.mutableStateOf\n"
-    "import androidx.compose.runtime.rememberCoroutineScope\n"
-    "import androidx.compose.runtime.setValue\n"
-    "import androidx.compose.ui.geometry.Offset\n"
-    "import androidx.compose.ui.input.nestedscroll.NestedScrollConnection\n"
-    "import androidx.compose.ui.input.nestedscroll.NestedScrollSource\n"
-    "import androidx.compose.ui.input.nestedscroll.nestedScroll\n"
-    "import androidx.compose.ui.input.pointer.pointerInput\n"
-    "import androidx.compose.ui.input.pointer.util.VelocityTracker\n"
-    "import androidx.compose.ui.unit.Velocity\n"
-    "import com.movtery.zalithlauncher.ui.components.codexGlass\n"
-    "import kotlinx.coroutines.Job\n"
-    "import kotlinx.coroutines.launch\n"
-    "import kotlin.math.roundToInt",
-)
-replace_once(
-    settings_screen,
-    "import androidx.compose.foundation.layout.Row\n",
-    "",
-)
-# 布局：内容全宽，侧边栏改为覆盖式玻璃抽屉（原 Row 并排）
-replace_once(
-    settings_screen,
-    """        Row(modifier = Modifier.fillMaxSize()) {
-            TabMenu(
-                modifier = Modifier.fillMaxHeight(),
-                isVisible = isVisible,
-                settingsScreenKey = backStackViewModel.settingsScreen.currentKey,
-                navigateTo = { settingKey ->
-                    key.backStack.navigateOnce(settingKey)
-                }
-            )
-            NavigationUI(""",
-    """        GlassSidebarDrawer(
-            isVisible = isVisible,
-            sidebar = {
-                TabMenu(
-                    modifier = Modifier.fillMaxHeight(),
-                    isVisible = isVisible,
-                    settingsScreenKey = backStackViewModel.settingsScreen.currentKey,
-                    navigateTo = { settingKey ->
-                        key.backStack.navigateOnce(settingKey)
-                    }
-                )
-            }
-        ) {
-            NavigationUI(""",
-)
-replace_once(
-    settings_screen,
-    """                eventViewModel = eventViewModel,
-                submitError = submitError,
-                modifier = Modifier.fillMaxHeight()
-            )
-        }
-    }
-}""",
-    """                eventViewModel = eventViewModel,
-                submitError = submitError,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-    }
-}
-
-/**
- * ZyNova Rust 设置侧边栏玻璃抽屉。
- * 左边缘右滑呼出、左滑或点空白收起；拖动 1:1 跟手、可中途打断反向拖；
- * 松手按位置与滑动速度判定展开/收起；弹簧阻尼比 0.75、中低刚度，
- * 轻微过冲回弹；拖过最大宽度有橡皮筋阻力。
- */
-@Composable
-private fun GlassSidebarDrawer(
-    isVisible: Boolean,
-    sidebar: @Composable () -> Unit,
-    content: @Composable () -> Unit
-) {
-    val density = LocalDensity.current
-    // 面板可见宽 104dp，左侧多留 28dp 玻璃余量，弹簧过冲时不露底
-    val panelWidthPx = with(density) { 104.dp.toPx() }
-    val extraPx = with(density) { 28.dp.toPx() }
-    val openPx = -extraPx
-    val hiddenPx = -(panelWidthPx + extraPx)
-    val offset = remember { Animatable(hiddenPx) }
-    val scope = rememberCoroutineScope()
-    var settleJob by remember { mutableStateOf<Job?>(null) }
-
-    fun rubber(raw: Float): Float = when {
-        // 拖过最大宽度：超出部分衰减，橡皮筋阻力
-        raw > openPx -> openPx + (raw - openPx) * 0.35f
-        raw < hiddenPx -> hiddenPx + (raw - hiddenPx) * 0.35f
-        else -> raw
-    }
-
-    fun settle(velocity: Float) {
-        settleJob?.cancel()
-        val midpoint = (openPx + hiddenPx) / 2f
-        val open = velocity > 500f || (velocity > -500f && offset.value > midpoint)
-        settleJob = scope.launch {
-            offset.animateTo(
-                targetValue = if (open) openPx else hiddenPx,
-                animationSpec = spring(
-                    dampingRatio = 0.75f,
-                    stiffness = Spring.StiffnessMediumLow
-                ),
-                initialVelocity = velocity
-            )
-        }
-    }
-
-    // 边缘区与面板共用同一套跟手拖动手势；新拖动打断正在进行的弹簧
-    fun dragModifier(): Modifier = Modifier.pointerInput(panelWidthPx) {
-        val tracker = VelocityTracker()
-        detectHorizontalDragGestures(
-            onDragStart = {
-                settleJob?.cancel()
-                tracker.resetTracking()
-                scope.launch { offset.stop() }
-            },
-            onHorizontalDrag = { change, dragAmount ->
-                tracker.addPosition(change.uptimeMillis, change.position)
-                change.consume()
-                scope.launch { offset.snapTo(rubber(offset.value + dragAmount)) }
-            },
-            onDragEnd = { settle(tracker.calculateVelocity().x) },
-            onDragCancel = { settle(0f) }
-        )
-    }
-
-    LaunchedEffect(isVisible) {
-        if (!isVisible) {
-            settleJob?.cancel()
-            offset.snapTo(hiddenPx)
-        }
-    }
-
-    val progress = ((offset.value - hiddenPx) / panelWidthPx).coerceIn(0f, 1f)
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        content()
-
-        // 空白遮罩：随展开进度渐显，点击收起
-        if (progress > 0.01f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.32f * progress))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { settle(-1000f) }
-            )
-        }
-
-        // 左边缘呼出手势区 + 玻璃小把手提示
-        if (progress < 0.99f) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .fillMaxHeight()
-                    .width(28.dp)
-                    .then(dragModifier())
-            ) {
-                if (progress < 0.05f) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = 4.dp)
-                            .size(width = 5.dp, height = 72.dp)
-                            .background(
-                                Color.White.copy(alpha = 0.30f),
-                                RoundedCornerShape(3.dp)
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = Color.White.copy(alpha = 0.50f),
-                                shape = RoundedCornerShape(3.dp)
-                            )
-                    )
-                }
-            }
-        }
-
-        // 液态玻璃面板本体：可左滑收起，同样 1:1 跟手
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .fillMaxHeight()
-                .width(132.dp)
-                .offset { IntOffset(x = offset.value.roundToInt(), y = 0) }
-                .codexGlass(
-                    shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
-                    strength = 0.10f
-                )
-                .then(dragModifier())
-                .padding(start = 28.dp)
-        ) {
-            sidebar()
-        }
-    }
-}""",
-)
-# 列表上下弹性回弹：嵌套滚动捕获到顶/到底的溢出量，橡皮筋衰减后弹簧回位
-replace_once(
-    settings_screen,
-    """    Column(
-        modifier = modifier
-            .fadeEdge(scrollState)""",
-    """    // ZyNova Rust：列表到顶/到底弹性回弹（溢出量衰减跟手，松手弹簧回位）
-    val overscrollY = remember { Animatable(0f) }
-    val overscrollScope = rememberCoroutineScope()
-    val overscrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                val current = overscrollY.value
-                if (current != 0f && available.y * current < 0f) {
-                    val consumedY = if (current > 0f) {
-                        maxOf(available.y, -current)
-                    } else {
-                        minOf(available.y, -current)
-                    }
-                    overscrollScope.launch { overscrollY.snapTo(current + consumedY) }
-                    return Offset(0f, consumedY)
-                }
-                return Offset.Zero
-            }
-
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                if (available.y != 0f) {
-                    overscrollScope.launch {
-                        val next = (overscrollY.value + available.y * 0.35f)
-                            .coerceIn(-140f, 140f)
-                        overscrollY.snapTo(next)
-                    }
-                    return Offset(0f, available.y)
-                }
-                return Offset.Zero
-            }
-
-            override suspend fun onPreFling(available: Velocity): Velocity {
-                overscrollScope.launch {
-                    overscrollY.animateTo(
-                        0f,
-                        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow)
-                    )
-                }
-                return Velocity.Zero
-            }
-
-            override suspend fun onPostFling(
-                consumed: Velocity,
-                available: Velocity
-            ): Velocity {
-                overscrollScope.launch {
-                    overscrollY.animateTo(
-                        0f,
-                        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow)
-                    )
-                }
-                return Velocity.Zero
-            }
-        }
-    }
-    LaunchedEffect(scrollState.isScrollInProgress) {
-        if (!scrollState.isScrollInProgress && overscrollY.value != 0f) {
-            overscrollY.animateTo(
-                0f,
-                spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow)
-            )
-        }
-    }
-    Column(
-        modifier = modifier
-            .graphicsLayer { translationY = overscrollY.value }
-            .nestedScroll(overscrollConnection)
-            .fadeEdge(scrollState)""",
-)
-# 图标点击：轻微缩小 0.92 再弹簧弹回
-replace_once(
-    settings_screen,
-    """                    Box(
-                        modifier = Modifier.onGloballyPositioned { coords ->""",
-    """                    val itemInteraction = remember { MutableInteractionSource() }
-                    val itemPressed by itemInteraction.collectIsPressedAsState()
-                    val itemScale by animateFloatAsState(
-                        targetValue = if (itemPressed) 0.92f else 1f,
-                        animationSpec = spring(dampingRatio = 0.55f, stiffness = 500f),
-                        label = "sidebarItemPressScale"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .graphicsLayer {
-                                scaleX = itemScale
-                                scaleY = itemScale
-                            }
-                            .onGloballyPositioned { coords ->""",
-)
-replace_once(
-    settings_screen,
-    """                            selected = settingsScreenKey == item.key,
-                            onClick = { navigateTo(item.key) },""",
-    """                            selected = settingsScreenKey == item.key,
-                            interactionSource = itemInteraction,
-                            onClick = { navigateTo(item.key) },""",
-)
-print("[patch] 设置侧边栏抽屉交互已加入（边缘呼出/跟手/弹簧/橡皮筋/弹性列表/图标按压）")
-
 
 # ---- 4.7) 品牌字样对齐 ZyNova Rust（上游 UI 文案批量替换）----
 # 上游文案把本应用称作 ZyNova（原版名），与实际身份不符。规则：
