@@ -49,8 +49,9 @@ struct ResourceRow {
 
 thread_local! {
     /// 当前资源列表模型（只在 UI 线程读写；图标回填用）。
-    static RESOURCE_MODEL: std::cell::RefCell<Option<Rc<slint::VecModel<zynova_ui::ResourceItem>>>> =
-        std::cell::RefCell::new(None);
+    static RESOURCE_MODEL: std::cell::RefCell<
+        Option<Rc<slint::VecModel<zynova_ui::ResourceItem>>>,
+    > = const { std::cell::RefCell::new(None) };
 }
 
 /// 资源图标缓存：URL → 解码后的 RGBA（宽、高、像素）。UI 线程转 Image。
