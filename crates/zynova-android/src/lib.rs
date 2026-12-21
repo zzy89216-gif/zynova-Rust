@@ -115,7 +115,6 @@ fn jni_init_common(env: &jni::JNIEnv, context: &jni::objects::JObject) -> bool {
         let jstr: jni::objects::JString = s.into();
         env.get_string(&jstr).ok().map(|x| x.to_string_lossy().into_owned())
     })()
-    .flatten()
     .unwrap_or_default();
 
     if files_dir.is_empty() {
