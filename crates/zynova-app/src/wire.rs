@@ -35,6 +35,24 @@ fn ui_call(ui: &slint::Weak<AppWindow>, f: impl FnOnce(&AppWindow) + Send + 'sta
     });
 }
 
+/// 资源搜索结果行（纯数据，可跨线程；slint 结构体在 UI 线程构建）。
+#[derive(Clone)]
+struct ResourceRow {
+    id: String,
+    title: String,
+    subtitle: String,
+    downloads: String,
+    icon_hint: String,
+    icon_url: Option<String>,
+    toggle: bool,
+}
+
+thread_local! {
+    /// 当前资源列表模型（只在 UI 线程读写；图标回填用）。
+    static RESOURCE_MODEL: std::cell::RefCell<Option<Rc<slint::VecModel<zynova_ui::ResourceItem>>>> =
+        std::cell::RefCell::new(None);
+}
+
 /// 资源图标缓存：URL → 解码后的 RGBA（宽、高、像素）。UI 线程转 Image。
 type IconRgba = (u32, u32, Vec<u8>);
 
@@ -59,25 +77,23 @@ fn decode_icon(bytes: &[u8]) -> Option<IconRgba> {
     Some((w, h, rgba.into_raw()))
 }
 
-/// 把解码好的图标写进资源列表第 idx 行（UI 线程调用）。
-fn set_resource_icon(ui: &AppWindow, idx: usize, rgba: &IconRgba) {
-    let model = ui.get_resource_items();
-    let Some(vm) = model
-        .as_any()
-        .downcast_ref::<slint::VecModel<zynova_ui::ResourceItem>>()
-    else {
-        return;
-    };
-    let Some(mut item) = vm.row_data(idx) else {
-        return;
-    };
-    item.icon = slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(
-        &rgba.2,
-        rgba.0,
-        rgba.1,
-    ));
-    item.has_icon = true;
-    vm.set_row_data(idx, item);
+/// 把解码好的图标写进资源列表第 idx 行（UI 线程调用，走 thread_local 模型）。
+fn set_resource_icon(idx: usize, rgba: &IconRgba) {
+    RESOURCE_MODEL.with(|cell| {
+        let Some(vm) = cell.borrow().as_ref() else {
+            return;
+        };
+        let Some(mut item) = vm.row_data(idx) else {
+            return;
+        };
+        item.icon = slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(
+            &rgba.2,
+            rgba.0,
+            rgba.1,
+        ));
+        item.has_icon = true;
+        vm.set_row_data(idx, item);
+    });
 }
 
 fn fmt_millis(ms: i64) -> String {
@@ -642,7 +658,7 @@ async fn do_search(
     ctx: &AppContext,
     page: i32,
     query: &str,
-) -> CoreResult<(Vec<zynova_ui::ResourceItem>, Vec<Option<String>>)> {
+) -> CoreResult<Vec<ResourceRow>> {
     match page {
         4 | 7 | 8 => {
             let ptype = match page {
@@ -661,23 +677,20 @@ async fn do_search(
                 .with_facets(facets)
                 .with_limit(20);
             let resp = ctx.modrinth.search_cached(&ctx.db, &req).await?;
-            let items: Vec<zynova_ui::ResourceItem> = resp
+            let items: Vec<ResourceRow> = resp
                 .hits
                 .iter()
-                .map(|h| zynova_ui::ResourceItem {
-                    id: h.project_id.clone().into(),
-                    title: h.title.clone().into(),
-                    subtitle: h.description.clone().into(),
-                    downloads: format!("{} 次下载", h.downloads).into(),
-                    icon_hint: h.title.chars().next().unwrap_or('?').to_string().into(),
-                    icon: slint::Image::default(),
-                    has_icon: false,
+                .map(|h| ResourceRow {
+                    id: h.project_id.clone(),
+                    title: h.title.clone(),
+                    subtitle: h.description.clone(),
+                    downloads: format!("{} 次下载", h.downloads),
+                    icon_hint: h.title.chars().next().unwrap_or('?').to_string(),
+                    icon_url: h.icon_url.clone(),
                     toggle: false,
                 })
                 .collect();
-            let icons: Vec<Option<String>> =
-                resp.hits.iter().map(|h| h.icon_url.clone()).collect();
-            Ok((items, icons))
+            Ok(items)
         }
         5 => {
             let cf = curseforge(ctx);
@@ -692,26 +705,20 @@ async fn do_search(
                     zynova_mods::curseforge::CfSort::Popularity,
                 )
                 .await?;
-            let items: Vec<zynova_ui::ResourceItem> = resp
+            let items: Vec<ResourceRow> = resp
                 .data
                 .iter()
-                .map(|p| zynova_ui::ResourceItem {
-                    id: p.id.to_string().into(),
-                    title: p.name.clone().into(),
-                    subtitle: p.summary.clone().into(),
-                    downloads: format!("{} 次下载", p.download_count).into(),
-                    icon_hint: p.name.chars().next().unwrap_or('?').to_string().into(),
-                    icon: slint::Image::default(),
-                    has_icon: false,
+                .map(|p| ResourceRow {
+                    id: p.id.to_string(),
+                    title: p.name.clone(),
+                    subtitle: p.summary.clone(),
+                    downloads: format!("{} 次下载", p.download_count),
+                    icon_hint: p.name.chars().next().unwrap_or('?').to_string(),
+                    icon_url: p.icon_url().map(str::to_string),
                     toggle: false,
                 })
                 .collect();
-            let icons: Vec<Option<String>> = resp
-                .data
-                .iter()
-                .map(|p| p.icon_url().map(str::to_string))
-                .collect();
-            Ok((items, icons))
+            Ok(items)
         }
         6 => {
             let Some(row) = target_instance(ctx) else {
@@ -720,7 +727,7 @@ async fn do_search(
             let dir = ctx.instances.instance_dir(&row.id)?;
             let mods = zynova_mods::local::list_mods(&dir)?;
             let q = query.to_lowercase();
-            let items: Vec<zynova_ui::ResourceItem> = mods
+            let items: Vec<ResourceRow> = mods
                 .into_iter()
                 .filter(|m| {
                     q.is_empty()
@@ -745,27 +752,25 @@ async fn do_search(
                         ),
                         None => (if m.disabled { "已禁用" } else { "已启用" }).to_string(),
                     };
-                    zynova_ui::ResourceItem {
-                        id: m.file_name.clone().into(),
-                        icon_hint: title.chars().next().unwrap_or('?').to_string().into(),
-                        title: title.into(),
-                        subtitle: subtitle.into(),
+                    ResourceRow {
+                        id: m.file_name.clone(),
+                        title,
+                        subtitle,
                         downloads: if m.disabled {
                             "点击启用"
                         } else {
                             "点击禁用"
                         }
-                        .into(),
-                        icon: slint::Image::default(),
-                        has_icon: false,
+                        .to_string(),
+                        icon_hint: title.chars().next().unwrap_or('?').to_string(),
+                        icon_url: None,
                         toggle: true,
                     }
                 })
                 .collect();
-            let icons = vec![None; items.len()];
-            Ok((items, icons))
+            Ok(items)
         }
-        _ => Ok((Vec::new(), Vec::new())),
+        _ => Ok(Vec::new()),
     }
 }
 
@@ -1303,14 +1308,15 @@ pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
             let ui_weak = ui_weak.clone();
             tokio::spawn(async move {
                 match do_search(&ctx, page, &query).await {
-                    Ok((items, icon_urls)) => {
+                    Ok(rows) => {
                         let needs_key = page == 5 && !curseforge(&ctx).has_api_key();
                         // 图标预载任务：先行渲染列表，图标逐个异步回填
-                        let jobs: Vec<(usize, String)> = icon_urls
+                        let jobs: Vec<(usize, String)> = rows
                             .iter()
                             .enumerate()
-                            .filter_map(|(i, u)| {
-                                u.as_ref()
+                            .filter_map(|(i, r)| {
+                                r.icon_url
+                                    .as_ref()
                                     .filter(|u| !u.is_empty())
                                     .map(|u| (i, u.clone()))
                             })
@@ -1319,7 +1325,25 @@ pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
                             if needs_key {
                                 ui.set_curseforge_needs_key(true);
                             }
-                            ui.set_resource_items(ModelRc::from(Rc::new(VecModel::from(items))));
+                            // slint 结构体（含 Image）只在 UI 线程构建
+                            let items: Vec<zynova_ui::ResourceItem> = rows
+                                .iter()
+                                .map(|r| zynova_ui::ResourceItem {
+                                    id: r.id.clone().into(),
+                                    title: r.title.clone().into(),
+                                    subtitle: r.subtitle.clone().into(),
+                                    downloads: r.downloads.clone().into(),
+                                    icon_hint: r.icon_hint.clone().into(),
+                                    icon: slint::Image::default(),
+                                    has_icon: false,
+                                    toggle: r.toggle,
+                                })
+                                .collect();
+                            let model = Rc::new(VecModel::from(items));
+                            RESOURCE_MODEL.with(|cell| {
+                                *cell.borrow_mut() = Some(model.clone());
+                            });
+                            ui.set_resource_items(ModelRc::from(model));
                         });
                         if !jobs.is_empty() {
                             tokio::spawn(async move {
@@ -1342,7 +1366,8 @@ pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
                                         rgba
                                     };
                                     ui_call(&ui_weak, move |ui| {
-                                        set_resource_icon(ui, idx, &entry);
+                                        let _ = ui;
+                                        set_resource_icon(idx, &entry);
                                     });
                                 }
                             });
