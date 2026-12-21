@@ -1,5 +1,13 @@
 # zynova-Rust
 
+> ## ⛔ 红线（不可逾越）
+>
+> **绝对不得改动上游原仓库 [`zzy89216-gif/zynova`](https://github.com/zzy89216-gif/zynova)
+> （及其镜像 `ZyNova`）。** 对上游只有只读权限的行为：clone 到临时目录、读取、比对。
+> 一切修改只发生在本仓库（`zzy89216-gif/zynova-Rust`）内；需要跟进上游时，
+> 把上游代码**拷贝进本仓库的 `upstream/zynova/` vendored 目录**，绝不推回上游。
+> —— 此条为项目最高约束，任何任务与之冲突时以本条为准。
+
 ZyNova Launcher 的 Rust 重构版：启动器的界面（Slint）、下载引擎、配置、游戏安装/实例管理、
 账号、资源（Modrinth/CurseForge）、AI 助手都用 Rust 实现；Android 上的游戏启动复用上游
 ZyNova/ZalithLauncher2 引擎（经最小 JNI 桥调用）。桌面 Linux 也可运行（作为开发循环）。

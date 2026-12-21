@@ -1,5 +1,9 @@
 # 交接文档（Handover）
 
+> ## ⛔ 先读红线：绝对不得改动上游原仓库（zzy89216-gif/zynova / ZyNova）。
+> 上游只读；同步 = 拷贝进本仓库 vendored 目录；一切推送只到 zynova-Rust。
+> 详见根目录 [AGENTS.md](../AGENTS.md)。
+
 > 给"下一个接手的人"（可能是未来的你、新的协作者或新的 AI）：读完这一页就能继续开发。
 > 配套阅读：[README](../README.md) · [架构说明](ARCHITECTURE.md) · [致谢](CREDITS.md) · [性能](PERFORMANCE.md) · [测试报告](TEST_REPORT.md) · [更新日志](../CHANGELOG.md)
 
