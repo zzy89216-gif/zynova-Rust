@@ -74,7 +74,7 @@ static APP_JVM: OnceLock<jni::JavaVM> = OnceLock::new();
 /// 上游应用启动时调用：保存 JVM，初始化底层目录（App 私有目录）。
 #[no_mangle]
 pub extern "system" fn Java_com_movtery_zalithlauncher_bridge_RustCore_nativeInit(
-    env: jni::JNIEnv,
+    mut env: jni::JNIEnv,
     _class: jni::objects::JClass,
     context: jni::objects::JObject,
 ) -> jni::sys::jboolean {
