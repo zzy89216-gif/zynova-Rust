@@ -513,6 +513,147 @@ if "mutableStateOf(!OnboardingState.needsOnboarding())" in text:
     )
 main_activity.write_text(text, encoding="utf-8")
 
+# ---- 4.6) 全局液态玻璃（ZyNova Rust 视觉身份）----
+# 上游默认：背景模糊关（0）、玻璃强度 2、首页按钮透明材质——玻璃感很弱。
+# 本项目默认开启全局液态玻璃：背景统一模糊 + 更强玻璃渐变/高光描边 +
+# 背景暗色遮罩保文字对比度。只调默认值与玻璃组件参数，用户仍可在设置里改。
+java_root = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher"
+
+all_settings = java_root / "setting" / "AllSettings.kt"
+replace_once(
+    all_settings,
+    'val launcherBackgroundOpacity = intSetting("launcherBackgroundOpacity", 80, 20..100)',
+    'val launcherBackgroundOpacity = intSetting("launcherBackgroundOpacity", 76, 20..100)',
+)
+replace_once(
+    all_settings,
+    'val backgroundBlur = intSetting("backgroundBlur", 0, 0..40)',
+    'val backgroundBlur = intSetting("backgroundBlur", 20, 0..40)',
+)
+replace_once(
+    all_settings,
+    'val codexGlassStrength = intSetting("codexGlassStrength", 2, 2..16)',
+    'val codexGlassStrength = intSetting("codexGlassStrength", 9, 2..16)',
+)
+replace_once(
+    all_settings,
+    'val homeButtonMaterial = enumSetting("homeButtonMaterial", HomeButtonMaterial.Transparent)',
+    'val homeButtonMaterial = enumSetting("homeButtonMaterial", HomeButtonMaterial.LiquidGlass)',
+)
+print("[patch] 液态玻璃默认值已开启（模糊 20 / 强度 9 / 首页按钮液态玻璃）")
+
+# 卡片玻璃：三段渐变（顶部高光更亮）+ 更清晰的描边 + 顶部 1dp 高光线
+launcher_elements = java_root / "ui" / "screens" / "content" / "elements" / "LauncherElements.kt"
+replace_once(
+    launcher_elements,
+    """    val dark = isLauncherInDarkTheme()
+    val base = if (dark) Color.White else Color.Black
+    val edge = base.copy(alpha = if (dark) 0.10f else 0.08f)
+
+    return this.drawBehind {
+        drawRect(
+            brush = Brush.verticalGradient(
+                listOf(base.copy(alpha = strength), base.copy(alpha = strength * 0.45f))
+            )
+        )
+        drawRect(color = edge, style = Stroke(width = 1.dp.toPx()))
+    }""",
+    """    val dark = isLauncherInDarkTheme()
+    val base = if (dark) Color.White else Color.Black
+    val edge = base.copy(alpha = if (dark) 0.22f else 0.14f)
+
+    return this.drawBehind {
+        // ZyNova Rust 液态玻璃：顶部高光 → 中部通透 → 底部收暗，模拟玻璃折射层次
+        drawRect(
+            brush = Brush.verticalGradient(
+                0f to base.copy(alpha = strength * 1.8f),
+                0.45f to base.copy(alpha = strength),
+                1f to base.copy(alpha = strength * 0.3f)
+            )
+        )
+        drawRect(color = edge, style = Stroke(width = 1.dp.toPx()))
+        // 顶部高光线：玻璃上沿的反光
+        drawRect(
+            color = Color.White.copy(alpha = if (dark) 0.18f else 0.35f),
+            size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())
+        )
+    }""",
+)
+
+# 背景层加渐变遮罩：壁纸再亮，压在上面的文字也保持对比度
+replace_once(
+    launcher_elements,
+    """                viewModel.isImage -> {
+                    BackgroundImage(
+                        modifier = Modifier.fillMaxSize(),
+                        imageFile = viewModel.backgroundFile,
+                        refreshTrigger = viewModel.refreshTrigger
+                    )
+                }
+            }
+        }
+    }
+}""",
+    """                viewModel.isImage -> {
+                    BackgroundImage(
+                        modifier = Modifier.fillMaxSize(),
+                        imageFile = viewModel.backgroundFile,
+                        refreshTrigger = viewModel.refreshTrigger
+                    )
+                }
+            }
+        }
+        // ZyNova Rust：背景渐变遮罩（上浅下深），保证玻璃卡片与文字对比度
+        val dark = isLauncherInDarkTheme()
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.Black.copy(alpha = if (dark) 0.10f else 0.04f),
+                            Color.Black.copy(alpha = if (dark) 0.28f else 0.12f)
+                        )
+                    )
+                )
+        )
+    }
+}""",
+)
+print("[patch] 卡片玻璃渐变/高光/背景遮罩已增强")
+
+# 顶栏/胶囊导航/迷你播放器的 codexGlass 同步增强
+codex_glass = java_root / "ui" / "components" / "CodexGlass.kt"
+replace_once(
+    codex_glass,
+    "    strength: Float = 0.08f,",
+    "    strength: Float = 0.11f,",
+)
+replace_once(
+    codex_glass,
+    """    val top = base.copy(alpha = strength)
+    val bottom = base.copy(alpha = strength * 0.45f)
+    val borderColor = base.copy(alpha = if (dark) 0.10f else 0.08f)
+
+    return this
+        .clip(shape)
+        .background(Brush.verticalGradient(listOf(top, bottom)))
+        .border(borderWidth, borderColor, shape)""",
+    """    val borderColor = base.copy(alpha = if (dark) 0.24f else 0.15f)
+
+    return this
+        .clip(shape)
+        .background(
+            Brush.verticalGradient(
+                0f to base.copy(alpha = strength * 1.8f),
+                0.45f to base.copy(alpha = strength),
+                1f to base.copy(alpha = strength * 0.3f)
+            )
+        )
+        .border(borderWidth, borderColor, shape)""",
+)
+print("[patch] codexGlass（顶栏/导航/播放器）已增强")
+
 # ---- 5) ndk-build C 代码兼容 NDK r30 ----
 # NDK r30 的 sysroot 移除了 PAGE_SIZE 宏（16KB 页适配），改为运行时取真实页大小
 nsbypass = module / "src" / "main" / "jni" / "driver_helper" / "nsbypass.c"
