@@ -80,14 +80,16 @@ fn decode_icon(bytes: &[u8]) -> Option<IconRgba> {
 /// 把解码好的图标写进资源列表第 idx 行（UI 线程调用，走 thread_local 模型）。
 fn set_resource_icon(idx: usize, rgba: &IconRgba) {
     RESOURCE_MODEL.with(|cell| {
-        let Some(vm) = cell.borrow().as_ref() else {
+        let binding = cell.borrow();
+        let Some(vm) = binding.as_ref() else {
             return;
         };
         let Some(mut item) = vm.row_data(idx) else {
             return;
         };
-        item.icon =
-            slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(&rgba.2, rgba.0, rgba.1));
+        item.icon = slint::Image::from_rgba8(slint::SharedPixelBuffer::clone_from_slice(
+            &rgba.2, rgba.0, rgba.1,
+        ));
         item.has_icon = true;
         vm.set_row_data(idx, item);
     });
@@ -747,6 +749,7 @@ async fn do_search(ctx: &AppContext, page: i32, query: &str) -> CoreResult<Vec<R
                     };
                     ResourceRow {
                         id: m.file_name.clone(),
+                        icon_hint: title.chars().next().unwrap_or('?').to_string(),
                         title,
                         subtitle,
                         downloads: if m.disabled {
@@ -755,7 +758,6 @@ async fn do_search(ctx: &AppContext, page: i32, query: &str) -> CoreResult<Vec<R
                             "点击禁用"
                         }
                         .to_string(),
-                        icon_hint: title.chars().next().unwrap_or('?').to_string(),
                         icon_url: None,
                         toggle: true,
                     }
@@ -1385,11 +1387,26 @@ pub fn register(ui: &AppWindow, ctx: &Arc<AppContext>) {
                             toast(&msg);
                         }
                         if page == 6 {
-                            if let Ok(items) = do_search(&ctx, 6, "").await {
+                            if let Ok(rows) = do_search(&ctx, 6, "").await {
                                 ui_call(&ui_weak, move |ui| {
-                                    ui.set_resource_items(ModelRc::from(Rc::new(VecModel::from(
-                                        items,
-                                    ))));
+                                    let items: Vec<zynova_ui::ResourceItem> = rows
+                                        .iter()
+                                        .map(|r| zynova_ui::ResourceItem {
+                                            id: r.id.clone().into(),
+                                            title: r.title.clone().into(),
+                                            subtitle: r.subtitle.clone().into(),
+                                            downloads: r.downloads.clone().into(),
+                                            icon_hint: r.icon_hint.clone().into(),
+                                            icon: slint::Image::default(),
+                                            has_icon: false,
+                                            toggle: r.toggle,
+                                        })
+                                        .collect();
+                                    let model = Rc::new(VecModel::from(items));
+                                    RESOURCE_MODEL.with(|cell| {
+                                        *cell.borrow_mut() = Some(model.clone());
+                                    });
+                                    ui.set_resource_items(ModelRc::from(model));
                                 });
                             }
                         }
