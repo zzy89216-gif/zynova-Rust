@@ -3,6 +3,22 @@
 本文件记录 zynova-Rust 的每个阶段进展与版本变更。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.2.0] — 2026-12-21
+
+### 变更（Changed）—— 架构反转
+
+- **Android 端界面直接采用上游 ZyNova UI**（Compose，成熟且横屏原生）：
+  补丁不再摘除 `SplashActivity` 的 LAUNCHER 入口，打开即上游完整体验；
+  Rust/Slint 界面降级为开发面（NativeActivity 保留注册，可 adb 启动），
+  桌面端开发循环不变。
+- **Rust 底层服务挂载**：注入 `RustCore.kt`（bridge 包，复用上游 proguard keep），
+  `ZLApplication.onCreate` 调用 `RustCore.init(this)` → 加载 `libzynova_android.so`
+  → JNI `nativeInit` 保存 JVM 并以 App 私有目录初始化 Rust 路径体系；
+  `nativeVersion` 回传底层版本（logcat 可见 `RustCore: init = true`）。
+- **后续路线（逐模块 Rust 化，Compose UI 不动）**：配置存储 → 下载引擎 →
+  版本清单/安装/实例 → 账号 → 资源搜索。
+- 版本 0.2.0（launcher versionCode 7），可覆盖安装 v0.1.5。
+
 ## [0.1.5] — 2026-12-21
 
 ### 新增（Added）
