@@ -747,6 +747,7 @@ async fn do_search(
                     };
                     zynova_ui::ResourceItem {
                         id: m.file_name.clone().into(),
+                        icon_hint: title.chars().next().unwrap_or('?').to_string().into(),
                         title: title.into(),
                         subtitle: subtitle.into(),
                         downloads: if m.disabled {
@@ -755,7 +756,6 @@ async fn do_search(
                             "点击禁用"
                         }
                         .into(),
-                        icon_hint: title.chars().next().unwrap_or('?').to_string().into(),
                         icon: slint::Image::default(),
                         has_icon: false,
                         toggle: true,
