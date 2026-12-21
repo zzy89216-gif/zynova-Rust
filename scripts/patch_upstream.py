@@ -34,8 +34,16 @@ text = props.read_text(encoding="utf-8")
 text = re.sub(r"^launcher_name=.*$", "launcher_name=ZyNova Rust", text, flags=re.M)
 text = re.sub(r"^launcher_app_name=.*$", "launcher_app_name=ZyNova Rust", text, flags=re.M)
 text = re.sub(r"^launcher_short_name=.*$", "launcher_short_name=ZyNova Rust", text, flags=re.M)
-text = re.sub(r"^launcher_version_code=.*$", "launcher_version_code=7", text, flags=re.M)
-text = re.sub(r"^launcher_version_name=.*$", "launcher_version_name=0.2.0", text, flags=re.M)
+text = re.sub(
+    r"^url_home=.*$",
+    "url_home=https://github.com/zzy89216-gif/zynova-Rust",
+    text,
+    flags=re.M,
+)
+text = re.sub(r"^launcher_app_name=.*$", "launcher_app_name=ZyNova Rust", text, flags=re.M)
+text = re.sub(r"^launcher_short_name=.*$", "launcher_short_name=ZyNova Rust", text, flags=re.M)
+text = re.sub(r"^launcher_version_code=.*$", "launcher_version_code=8", text, flags=re.M)
+text = re.sub(r"^launcher_version_name=.*$", "launcher_version_name=0.2.1", text, flags=re.M)
 props.write_text(text, encoding="utf-8")
 
 # ---- 2) build.gradle.kts ----
@@ -117,6 +125,42 @@ if "RustCore.init(this)" not in text:
 so_dst_dir = module / "src" / "main" / "jniLibs" / "arm64-v8a"
 so_dst_dir.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(rust_so, so_dst_dir / "libzynova_android.so")
+
+# ---- 4.5) 品牌指向 / 首启引导 / 公有目录（上游 UI 直用后的本地化）----
+# 关于页与各处链接指向本项目仓库
+url_mgr = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "path" / "UrlManager.kt"
+text = url_mgr.read_text(encoding="utf-8")
+old_url = 'const val URL_PROJECT: String = "https://github.com/zzy89216-gif/ZyNova"'
+new_url = 'const val URL_PROJECT: String = "https://github.com/zzy89216-gif/zynova-Rust"'
+if old_url in text:
+    text = text.replace(old_url, new_url, 1)
+    url_mgr.write_text(text, encoding="utf-8")
+
+# 公有游戏目录改名，避免与上游原版 App 的 /storage/emulated/0/ZyNova 冲突
+path_mgr = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "path" / "PathManager.kt"
+text = path_mgr.read_text(encoding="utf-8")
+old_dir = 'const val PUBLIC_GAME_DIR_NAME = "ZyNova"'
+new_dir = 'const val PUBLIC_GAME_DIR_NAME = "ZyNovaRust"'
+if old_dir in text:
+    text = text.replace(old_dir, new_dir, 1)
+    path_mgr.write_text(text, encoding="utf-8")
+
+# 跳过首启引导（地区门 + 年龄/条款 Onboarding）——本项目面向已明确同意的用户
+main_activity = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "ui" / "activities" / "MainActivity.kt"
+text = main_activity.read_text(encoding="utf-8")
+if "RegionGate.isAllowed()) {" in text:
+    text = text.replace(
+        "if (!com.movtery.zalithlauncher.onboarding.RegionGate.isAllowed()) {",
+        "if (false) { // ZyNova Rust：跳过地区门",
+        1,
+    )
+if "mutableStateOf(!OnboardingState.needsOnboarding())" in text:
+    text = text.replace(
+        "androidx.compose.runtime.mutableStateOf(!OnboardingState.needsOnboarding())",
+        "androidx.compose.runtime.mutableStateOf(true) // ZyNova Rust：跳过首启引导",
+        1,
+    )
+main_activity.write_text(text, encoding="utf-8")
 
 # ---- 5) ndk-build C 代码兼容 NDK r30 ----
 # NDK r30 的 sysroot 移除了 PAGE_SIZE 宏（16KB 页适配），改为运行时取真实页大小

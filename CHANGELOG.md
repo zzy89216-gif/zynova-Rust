@@ -3,6 +3,18 @@
 本文件记录 zynova-Rust 的每个阶段进展与版本变更。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [0.2.1] — 2026-12-21
+
+### 修正（Fixed）
+
+- **上游 UI 本地化（真机反馈三连修）**：
+  - 跳过首启引导：地区门与年龄/条款 Onboarding 不再出现（面向已同意条款的用户）；
+  - 公有游戏目录改为独立的 `ZyNovaRust`，不再与上游原版 App 的
+    `/storage/emulated/0/ZyNova` 冲突；
+  - 品牌指向本项目：应用名 `ZyNova Rust`、关于页「项目地址」与
+    url_home 指向 `zzy89216-gif/zynova-Rust`。
+- 版本 0.2.1（launcher versionCode 8），可覆盖安装 v0.2.0。
+
 ## [0.2.0] — 2026-12-21
 
 ### 变更（Changed）—— 架构反转
