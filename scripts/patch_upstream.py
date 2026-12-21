@@ -1116,6 +1116,331 @@ text = text[:i] + new_tabmenu + text[j:]
 settings_screen.write_text(text, encoding="utf-8")
 print("[patch] 设置侧边栏滑动玻璃指示器已加入")
 
+# 设置侧边栏抽屉交互（用户规格）：左边缘右滑呼出、左滑/点空白收起、
+# 拖动 1:1 跟手可中途打断反向、松手按位置+速度判定、弹簧阻尼比 0.75
+# 中低刚度轻微过冲、拖过最大宽度橡皮筋阻力、列表上下弹性回弹、
+# 图标点击缩小 0.92 再弹回。面板保持液态玻璃（codexGlass）。
+replace_once(
+    settings_screen,
+    "import androidx.compose.foundation.basicMarquee",
+    "import androidx.compose.animation.core.Animatable\n"
+    "import androidx.compose.animation.core.Spring\n"
+    "import androidx.compose.foundation.basicMarquee\n"
+    "import androidx.compose.foundation.clickable\n"
+    "import androidx.compose.foundation.gestures.detectHorizontalDragGestures\n"
+    "import androidx.compose.foundation.interaction.MutableInteractionSource\n"
+    "import androidx.compose.foundation.interaction.collectIsPressedAsState\n"
+    "import androidx.compose.runtime.mutableStateOf\n"
+    "import androidx.compose.runtime.rememberCoroutineScope\n"
+    "import androidx.compose.runtime.setValue\n"
+    "import androidx.compose.ui.geometry.Offset\n"
+    "import androidx.compose.ui.input.nestedscroll.NestedScrollConnection\n"
+    "import androidx.compose.ui.input.nestedscroll.NestedScrollSource\n"
+    "import androidx.compose.ui.input.nestedscroll.nestedScroll\n"
+    "import androidx.compose.ui.input.pointer.pointerInput\n"
+    "import androidx.compose.ui.input.pointer.util.VelocityTracker\n"
+    "import androidx.compose.ui.unit.Velocity\n"
+    "import com.movtery.zalithlauncher.ui.components.codexGlass\n"
+    "import kotlinx.coroutines.Job\n"
+    "import kotlinx.coroutines.launch\n"
+    "import kotlin.math.roundToInt",
+)
+replace_once(
+    settings_screen,
+    "import androidx.compose.foundation.layout.Row\n",
+    "",
+)
+# 布局：内容全宽，侧边栏改为覆盖式玻璃抽屉（原 Row 并排）
+replace_once(
+    settings_screen,
+    """        Row(modifier = Modifier.fillMaxSize()) {
+            TabMenu(
+                modifier = Modifier.fillMaxHeight(),
+                isVisible = isVisible,
+                settingsScreenKey = backStackViewModel.settingsScreen.currentKey,
+                navigateTo = { settingKey ->
+                    key.backStack.navigateOnce(settingKey)
+                }
+            )
+            NavigationUI(""",
+    """        GlassSidebarDrawer(
+            isVisible = isVisible,
+            sidebar = {
+                TabMenu(
+                    modifier = Modifier.fillMaxHeight(),
+                    isVisible = isVisible,
+                    settingsScreenKey = backStackViewModel.settingsScreen.currentKey,
+                    navigateTo = { settingKey ->
+                        key.backStack.navigateOnce(settingKey)
+                    }
+                )
+            }
+        ) {
+            NavigationUI(""",
+)
+replace_once(
+    settings_screen,
+    """                eventViewModel = eventViewModel,
+                submitError = submitError,
+                modifier = Modifier.fillMaxHeight()
+            )
+        }
+    }
+}""",
+    """                eventViewModel = eventViewModel,
+                submitError = submitError,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
+
+/**
+ * ZyNova Rust 设置侧边栏玻璃抽屉。
+ * 左边缘右滑呼出、左滑或点空白收起；拖动 1:1 跟手、可中途打断反向拖；
+ * 松手按位置与滑动速度判定展开/收起；弹簧阻尼比 0.75、中低刚度，
+ * 轻微过冲回弹；拖过最大宽度有橡皮筋阻力。
+ */
+@Composable
+private fun GlassSidebarDrawer(
+    isVisible: Boolean,
+    sidebar: @Composable () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val density = LocalDensity.current
+    // 面板可见宽 104dp，左侧多留 28dp 玻璃余量，弹簧过冲时不露底
+    val panelWidthPx = with(density) { 104.dp.toPx() }
+    val extraPx = with(density) { 28.dp.toPx() }
+    val openPx = -extraPx
+    val hiddenPx = -(panelWidthPx + extraPx)
+    val offset = remember { Animatable(hiddenPx) }
+    val scope = rememberCoroutineScope()
+    var settleJob by remember { mutableStateOf<Job?>(null) }
+
+    fun rubber(raw: Float): Float = when {
+        // 拖过最大宽度：超出部分衰减，橡皮筋阻力
+        raw > openPx -> openPx + (raw - openPx) * 0.35f
+        raw < hiddenPx -> hiddenPx + (raw - hiddenPx) * 0.35f
+        else -> raw
+    }
+
+    fun settle(velocity: Float) {
+        settleJob?.cancel()
+        val midpoint = (openPx + hiddenPx) / 2f
+        val open = velocity > 500f || (velocity > -500f && offset.value > midpoint)
+        settleJob = scope.launch {
+            offset.animateTo(
+                targetValue = if (open) openPx else hiddenPx,
+                animationSpec = spring(
+                    dampingRatio = 0.75f,
+                    stiffness = Spring.StiffnessMediumLow
+                ),
+                initialVelocity = velocity
+            )
+        }
+    }
+
+    // 边缘区与面板共用同一套跟手拖动手势；新拖动打断正在进行的弹簧
+    fun dragModifier(): Modifier = Modifier.pointerInput(panelWidthPx) {
+        val tracker = VelocityTracker()
+        detectHorizontalDragGestures(
+            onDragStart = {
+                settleJob?.cancel()
+                tracker.resetTracking()
+                scope.launch { offset.stop() }
+            },
+            onHorizontalDrag = { change, dragAmount ->
+                tracker.addPosition(change.uptimeMillis, change.position)
+                change.consume()
+                scope.launch { offset.snapTo(rubber(offset.value + dragAmount)) }
+            },
+            onDragEnd = { settle(tracker.calculateVelocity().x) },
+            onDragCancel = { settle(0f) }
+        )
+    }
+
+    LaunchedEffect(isVisible) {
+        if (!isVisible) {
+            settleJob?.cancel()
+            offset.snapTo(hiddenPx)
+        }
+    }
+
+    val progress = ((offset.value - hiddenPx) / panelWidthPx).coerceIn(0f, 1f)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        content()
+
+        // 空白遮罩：随展开进度渐显，点击收起
+        if (progress > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.32f * progress))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { settle(-1000f) }
+            )
+        }
+
+        // 左边缘呼出手势区 + 玻璃小把手提示
+        if (progress < 0.99f) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .fillMaxHeight()
+                    .width(28.dp)
+                    .then(dragModifier())
+            ) {
+                if (progress < 0.05f) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .padding(start = 4.dp)
+                            .size(width = 5.dp, height = 72.dp)
+                            .background(
+                                Color.White.copy(alpha = 0.30f),
+                                RoundedCornerShape(3.dp)
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = Color.White.copy(alpha = 0.50f),
+                                shape = RoundedCornerShape(3.dp)
+                            )
+                    )
+                }
+            }
+        }
+
+        // 液态玻璃面板本体：可左滑收起，同样 1:1 跟手
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxHeight()
+                .width(132.dp)
+                .offset { IntOffset(x = offset.value.roundToInt(), y = 0) }
+                .codexGlass(
+                    shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+                    strength = 0.10f
+                )
+                .then(dragModifier())
+                .padding(start = 28.dp)
+        ) {
+            sidebar()
+        }
+    }
+}""",
+)
+# 列表上下弹性回弹：嵌套滚动捕获到顶/到底的溢出量，橡皮筋衰减后弹簧回位
+replace_once(
+    settings_screen,
+    """    Column(
+        modifier = modifier
+            .fadeEdge(scrollState)""",
+    """    // ZyNova Rust：列表到顶/到底弹性回弹（溢出量衰减跟手，松手弹簧回位）
+    val overscrollY = remember { Animatable(0f) }
+    val overscrollScope = rememberCoroutineScope()
+    val overscrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val current = overscrollY.value
+                if (current != 0f && available.y * current < 0f) {
+                    val consumedY = if (current > 0f) {
+                        maxOf(available.y, -current)
+                    } else {
+                        minOf(available.y, -current)
+                    }
+                    overscrollScope.launch { overscrollY.snapTo(current + consumedY) }
+                    return Offset(0f, consumedY)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (available.y != 0f) {
+                    overscrollScope.launch {
+                        val next = (overscrollY.value + available.y * 0.35f)
+                            .coerceIn(-140f, 140f)
+                        overscrollY.snapTo(next)
+                    }
+                    return Offset(0f, available.y)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                overscrollScope.launch {
+                    overscrollY.animateTo(
+                        0f,
+                        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow)
+                    )
+                }
+                return Velocity.Zero
+            }
+
+            override suspend fun onPostFling(
+                consumed: Velocity,
+                available: Velocity
+            ): Velocity {
+                overscrollScope.launch {
+                    overscrollY.animateTo(
+                        0f,
+                        spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow)
+                    )
+                }
+                return Velocity.Zero
+            }
+        }
+    }
+    LaunchedEffect(scrollState.isScrollInProgress) {
+        if (!scrollState.isScrollInProgress && overscrollY.value != 0f) {
+            overscrollY.animateTo(
+                0f,
+                spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow)
+            )
+        }
+    }
+    Column(
+        modifier = modifier
+            .graphicsLayer { translationY = overscrollY.value }
+            .nestedScroll(overscrollConnection)
+            .fadeEdge(scrollState)""",
+)
+# 图标点击：轻微缩小 0.92 再弹簧弹回
+replace_once(
+    settings_screen,
+    """                    Box(
+                        modifier = Modifier.onGloballyPositioned { coords ->""",
+    """                    val itemInteraction = remember { MutableInteractionSource() }
+                    val itemPressed by itemInteraction.collectIsPressedAsState()
+                    val itemScale by animateFloatAsState(
+                        targetValue = if (itemPressed) 0.92f else 1f,
+                        animationSpec = spring(dampingRatio = 0.55f, stiffness = 500f),
+                        label = "sidebarItemPressScale"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .graphicsLayer {
+                                scaleX = itemScale
+                                scaleY = itemScale
+                            }
+                            .onGloballyPositioned { coords ->""",
+)
+replace_once(
+    settings_screen,
+    """                            selected = settingsScreenKey == item.key,
+                            onClick = { navigateTo(item.key) },""",
+    """                            selected = settingsScreenKey == item.key,
+                            interactionSource = itemInteraction,
+                            onClick = { navigateTo(item.key) },""",
+)
+print("[patch] 设置侧边栏抽屉交互已加入（边缘呼出/跟手/弹簧/橡皮筋/弹性列表/图标按压）")
+
 
 # ---- 4.7) 品牌字样对齐 ZyNova Rust（上游 UI 文案批量替换）----
 # 上游文案把本应用称作 ZyNova（原版名），与实际身份不符。规则：
