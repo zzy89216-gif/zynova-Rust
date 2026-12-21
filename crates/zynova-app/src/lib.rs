@@ -548,7 +548,7 @@ pub(crate) fn refresh_settings(ui: &AppWindow) {
                     "关".into()
                 },
             )]))
-                .into(),
+            .into(),
         },
         zynova_ui::SettingGroup {
             title: "下载".into(),
@@ -564,7 +564,7 @@ pub(crate) fn refresh_settings(ui: &AppWindow) {
                     cfg.download.max_retries.to_string(),
                 ),
             ]))
-                .into(),
+            .into(),
         },
         zynova_ui::SettingGroup {
             title: "网络".into(),
@@ -577,7 +577,7 @@ pub(crate) fn refresh_settings(ui: &AppWindow) {
                     "关".into()
                 },
             )]))
-                .into(),
+            .into(),
         },
     ];
     ui.set_settings_groups(ModelRc::from(Rc::new(VecModel::from(groups))));
