@@ -4,16 +4,18 @@
 
 ```
 ┌──────────────── APK（Gradle :ZalithLauncher:assembleRelease）────────────────┐
-│  zynova-android (Rust cdylib, Slint android 后端)  ← NativeActivity 入口     │
-│  ZynovaBridge.kt (Kotlin，桥接类，被 Rust 通过 JNI 调用)                     │
+│  上游 Compose UI (Splash/MainActivity) ← 应用入口（v0.2.0 架构反转）          │
+│  RustCore/RustConfig/RustDownload/RustGame/RustAccount/RustResource (Kotlin) │
+│  zynova-android (Rust cdylib)：JNI 底层服务（M2-M5）+ Slint 开发面           │
 │  上游 ZyNova/ZalithLauncher2 (vendored 源码)：启动引擎 / VMActivity / JRE    │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
 - 构建脚本 `scripts/patch_upstream.py` 在 CI 工作区给 vendored 的上游源码（`upstream/zynova/`，GPL-3.0 原样导入）打补丁，不修改上游代码：
-  包名改为 `com.zzy89216.zynovarust`；启动入口从上游 `SplashActivity` 换成 Rust 的
-  `NativeActivity`；拷贝 `android/bridge/ZynovaBridge.kt` 与 `libzynova_android.so`；
-  只保留 arm64 ABI。
+  包名改为 `com.zzy89216.zynovarust`；保留上游 `SplashActivity` 为应用入口，
+  Rust/Slint 的 `NativeActivity` 降级为开发面（仅注册）；拷贝 `android/bridge/` 全部
+  Kotlin 桥与 `libzynova_android.so`；注入 `RustCore.init` 并把设置单元/下载/清单等
+  调用点接到 Rust；只保留 arm64 ABI。
 - 路径：Rust 侧游戏根目录在 Android 上为公共目录 `/storage/emulated/0/zynova-Rust`
   （无「所有文件访问」权限时回退私有 `base/games`）；`ZynovaBridge.launchGame` 把上游
   `GamePathManager` 切到同一目录，因此 `versions/libraries/assets` 两边共用同一套文件。
@@ -75,17 +77,18 @@
 - 凭据独立存储（0600 权限），不写入普通配置，不进日志，Debug 输出自动脱敏。
 - 远程数据（版本 JSON、API 响应）一律视为不可信输入，用强类型反序列化解析。
 
-## 诚实状态（v0.2.1）
+## 诚实状态（v0.2.2）
 
-已完成：Rust/Slint 界面与全部回调接线；原版版本安装/实例/启动；资源搜索安装；离线与
-authlib 账号；AI 对话；更新检查；Android 整包构建（Rust 界面 + 上游启动引擎）并发布。
-Android 构建链已定位并修复 v0.1.1 启动崩溃根因（skia 预编译库与旧 NDK 的 libc++ ABI 不匹配，
-全线对齐 NDK r30），核心库符号级复核通过。
+已完成：**M2-M5 底层全部 Rust 化**（议题 #1-#4 已关闭，CI 与 Android 构建全绿）——
+M2 配置存储（KvStore + 六类设置单元，MMKV 回退播种/双写兜底）；
+M3 下载引擎（JNI 队列/快照/控制，失败回退上游 Kotlin 引擎）；
+M4 版本清单拉取缓存/原版安装/实例 CRUD；
+M5 账号（离线/微软设备码/authlib）与资源搜索（Modrinth/CurseForge）。
+另有：上游 Compose UI 直用（v0.2.0 架构反转，Slint 降级开发面）；AI 对话；更新检查；
+Android 整包构建并发布（NDK 全线 r30，核心库符号级复核通过）。
 
-未完成：加载器安装（Fabric/Quilt/Forge/NeoForge）；实例目录与上游版本目录对齐；
-AI 工具集；微软登录 UI；正式签名 keystore；真机启动验收（v0.1.3 待实测）；
-Android 端 GPU 渲染路径（当前软件渲染）。
-**v0.2.0 架构反转**：Android 端界面直接采用上游 ZyNova Compose UI，
-Rust/Slint 界面降级为开发面；底层业务按 M2-M5 路线逐步 Rust 化（经 JNI），
-每步以 Compose UI 不动为前提。真机验收：v0.2.0 上游 UI 可进（已实测）。
+未完成：加载器安装（Fabric/Quilt/Forge/NeoForge）；AI 工具集；正式签名 keystore；
+Android 端 GPU 渲染路径（当前软件渲染，开发面）。
+真机验收：v0.2.0 上游 UI 可进（已实测）；v0.2.2 的 M2-M5 端到端验收待进行
+（清单见 [TEST_REPORT.md](TEST_REPORT.md)）。
 本文件随开发进度更新；未实现的能力一律标注"未实现"，不用占位代码冒充完成。

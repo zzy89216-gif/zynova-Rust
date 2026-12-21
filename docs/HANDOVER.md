@@ -10,8 +10,8 @@
 ## 1. 项目一句话
 
 ZyNova Launcher 的 Rust 重构版。**v0.2.0 架构反转**：Android 端直接用上游 ZyNova 的
-Compose UI（vendored，GPL-3.0 合规），底层业务逻辑**逐步 Rust 化并经 JNI 暴露**
-（骨架已挂载：RustCore.init + 路径体系；路线图见 GitHub Issues M2-M5）。
+Compose UI（vendored，GPL-3.0 合规），底层业务逻辑**已全部 Rust 化并经 JNI 暴露**
+（M2-M5 完成，议题 #1-#4 已关闭；当前版本 v0.2.2，待真机验收）。
 Slint UI 保留为桌面开发循环。目标平台 Android arm64。
 
 ## 2. 当前状态（截至本文档创建）
@@ -22,12 +22,12 @@ Slint UI 保留为桌面开发循环。目标平台 Android arm64。
 | update | ✅ 可用 | 检查更新 + APK 下载接入引擎 |
 | game | ✅ 可用 | 版本清单→安装任务→实例→启动命令（桌面可真启动） |
 | mods | ✅ 可用 | Modrinth 完整 / CurseForge 需 Key / mrpack / 本地模组 |
-| auth | ✅ 可用 | 离线可用；微软代码完整但 UI 未接（v1 决策）；authlib 完整 |
+| auth | ✅ 可用 | 离线/微软设备码/authlib 账号仓已接上游账号页（M5，待真机验收） |
 | ai | ✅ 可用 | OpenAI 兼容 + SSE + 工具注册表 + Agent 循环 |
 | ui | ✅ 可用（降级为开发面） | Slint 15 页面保留，Android 入口已切换为上游 ZyNova UI（v0.2.0） |
 | platform | ✅ 可用 | 桌面实现 + Android JNI（路径/SAF/通知/Toast） |
 | app | ✅ 可用 | 全部回调已接线（安装/启动/资源/账号/AI/文件/更新/设置） |
-| android | ✅ 可用 | 上游 ZyNova UI 作为应用入口（本地化补丁：跳过首启引导/公有目录隔离/品牌指向）+ RustCore JNI 挂载；CI 产出 APK |
+| android | ✅ 可用 | 上游 ZyNova UI 作为应用入口 + Rust 底层 JNI 全套（配置/下载/版本实例/账号/资源，M2-M5）；CI 产出 APK，v0.2.2 已发布 |
 | 启动链桥接（能玩的关键） | ✅ 已接入 | Kotlin 桥 `ZynovaBridge.launchGame` + JNI；首次启动需「所有文件访问」权限，自动解包 components + JRE + JNA；v0.1.3 已发布（v0.1.2 修复 dlopen 崩溃后暴露的目录解析 bug 已修），待真机验收 |
 
 ## 3. 开发循环（重要：云端编译）
@@ -53,8 +53,8 @@ git push --porcelain origin main                # 推送后核对远端 sha（�
 - 推送后必须核对远端 HEAD（`curl api .../branches/main`），`$?` 会被管道吃掉。
 - 永远不要 `git add -A`——会裹挟并行工作的半成品（本仓库曾发生，靠"crate 不在
   members 里就不参与编译"才没炸 CI）。
-- 提交身份固定为 `claude <claude@users.noreply.github.com>`（仓库所有者要求，
-  已通过 filter-branch 全量改写过历史，新提交由 git config 保证）。
+- 提交身份固定为 `MuseAi-Meta[bot]`（仓库所有者 2026-12-21 要求，
+  git config 已设 `247653357+MuseAiBot@users.noreply.github.com`）。
 - CI 日志带 ANSI 色码，抓错误先 `sed 's/\x1b\[[0-9;]*m//g'` 再 grep。
 
 ## 4. 关键决策记录（ADR 摘要）
@@ -90,14 +90,16 @@ git push --porcelain origin main                # 推送后核对远端 sha（�
 - 更新：`update::service::UpdateService::check_for_update(force)` +
   `enqueue_apk_download(&engine, &release, dest_dir)`。
 
-## 6. 下一步工作（按优先级，见 GitHub Issues M2-M5）
+## 6. 下一步工作
 
-1. **验证 v0.2.1 真机**：上游 UI 可进 + logcat `RustCore: init = true`（v0.2.0 已实测可进）。
-2. **M2 配置存储 Rust 化**（JNI get/set，最小闭环）。
-3. **M3 下载引擎 Rust 化**（镜像/重试/限速能力直接进场）。
-4. **M4 版本清单/安装/实例管理 Rust 化**。
-5. **M5 账号 + 资源搜索 Rust 化**。
-6. 后续：AI 工具集、正式签名（当前为上游 debug keystore）。
+M2-M5 已全部完成并关闭议题 #1-#4，v0.2.2 已发布。下一步：
+
+1. **v0.2.2 真机验收**（清单见 TEST_REPORT.md）：设置改后杀进程恢复；
+   Rust 下载装版本；装 1.20.1 建实例进世界；账号/资源页全流程；
+   logcat `RustCore: init = true` 且无 JNI 错误。
+2. 验收发现的问题逐个修复发版。
+3. 后续：加载器安装（Fabric/Quilt/Forge/NeoForge）、AI 工具集、
+   正式签名（当前为上游 debug keystore）。
 
 ## 7. 环境备忘（本机）
 

@@ -3,7 +3,7 @@
 本文件记录 zynova-Rust 的每个阶段进展与版本变更。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [未发布] — M2-M5 底层 Rust 化
+## [0.2.2] — 2026-12-21 — M2-M5 底层 Rust 化
 
 ### 新增（Added）
 
@@ -19,6 +19,9 @@
 - **M5 账号/资源 Rust 化**：离线/微软设备码/authlib 账号仓 +
   `RustAccount.kt`（上游账号保存镜像同步）；Modrinth/CurseForge
   搜索/版本/安装经 `RustResource.kt` 暴露，安装入 Rust 下载引擎。
+- 路线图议题 #1-#4（M2-M5）全部完成并关闭；CI 与 Android 构建全绿。
+- 版本 0.2.2（launcher versionCode 9），可覆盖安装 v0.2.1。
+  真机验收待进行（清单见 docs/TEST_REPORT.md）。
 
 ## [0.2.1] — 2026-12-21
 

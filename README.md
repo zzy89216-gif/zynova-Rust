@@ -10,8 +10,8 @@
 
 ZyNova Launcher 的 Rust 重构版。**v0.2.0 起架构反转**：Android 端界面直接采用
 上游 ZyNova 的 Compose UI（成熟、横屏原生），底层业务逻辑（配置/下载引擎/版本/实例/
-账号/资源搜索）**逐步替换为 Rust 并经 JNI 挂载**（当前已完成骨架：`RustCore` 初始化与
-路径体系）。Slint 界面保留为桌面端开发循环与开发面（可 adb 启动），不再作为 Android 入口。
+账号/资源搜索）**已全部替换为 Rust 并经 JNI 挂载**（M2-M5 完成，议题 #1-#4 已关闭；
+Compose UI 不动，失败时回退上游 Kotlin 实现兜底）。Slint 界面保留为桌面端开发循环与开发面（可 adb 启动），不再作为 Android 入口。
 
 > 本项目是 [ZyNova](https://github.com/zzy89216-gif/zynova)（基于 ZalithLauncher2）的
 > 独立重构。上游 ZyNova 源码（GPL-3.0）以原样 vendored 形式放在 `upstream/zynova/` 目录，
@@ -19,9 +19,10 @@ ZyNova Launcher 的 Rust 重构版。**v0.2.0 起架构反转**：Android 端界
 
 ## 当前版本
 
-**v0.2.1**（2026-12-21）— 架构反转版：打开即上游 ZyNova 原版 UI（跳过首启引导），
-Rust 底层经 `RustCore` JNI 挂载；公有游戏目录独立为 `ZyNovaRust`（不与原版 App 冲突）；
-品牌指向本项目。仅发 arm64-v8a。APK 见
+**v0.2.2**（2026-12-21）— M2-M5 底层 Rust 化版：打开即上游 ZyNova 原版 UI（跳过首启引导），
+配置/下载引擎/版本清单与安装/实例/账号/资源搜索全部经 Rust 底层（JNI）提供；
+公有游戏目录独立为 `ZyNovaRust`（不与原版 App 冲突）；品牌指向本项目。
+仅发 arm64-v8a（versionCode 9，可覆盖安装 v0.2.1）。真机验收进行中。APK 见
 [GitHub Releases](https://github.com/zzy89216-gif/zynova-Rust/releases)。
 
 | 能力 | 状态 |
@@ -34,13 +35,13 @@ Rust 底层经 `RustCore` JNI 挂载；公有游戏目录独立为 `ZyNovaRust`�
 | AI 助手（OpenAI 兼容、流式、停止、会话持久化） | ✅ 对话可用，工具未接 |
 | 检查更新（GitHub Release，下载 APK 注入下载引擎） | ✅ |
 | 加载器安装（Fabric/Quilt/Forge/NeoForge） | ⬜ 未实现（仅原版） |
-| 微软正版登录 | ⬜ UI 未接（产品决策 v1 暂缓） |
+| 微软正版登录 | ✅ Rust 账号仓已接（设备码流程，待真机验收） |
 | AI 工具集（装版本/读日志等） | ⬜ 未接 |
 
 **Android 首次使用**：授予「所有文件访问」权限 → 账号管理添加离线账号 → 版本管理安装 1.20.1 →
 实例页启动（首次启动会解包内置 JRE/组件，需等待；之后进游戏）。
 
-公共游戏目录：`/storage/emulated/0/zynova-Rust`（本项目独立目录，不与上游共用）。
+公共游戏目录：`/storage/emulated/0/ZyNovaRust`（本项目独立目录，不与上游共用）。
 
 ## 架构
 
@@ -61,12 +62,13 @@ Cargo Workspace，13 个 crate（详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 - `zynova-app` 服务装配与 UI 接线
 - `crates/zynova-android`：cdylib 入口（打包时与上游引擎一起进 APK）
 - `upstream/zynova`：vendored 的上游源码（GPL-3.0 原样导入），提供启动引擎
-- `android/bridge/`：Kotlin 桥（`ZynovaBridge.launchGame`）与 `scripts/patch_upstream.py`
+- `android/bridge/`：Kotlin 桥（`RustCore`/`RustConfig`/`RustDownload`/`RustGame`/`RustAccount`/`RustResource` + `ZynovaBridge.launchGame`）与 `scripts/patch_upstream.py`
 
 ## 构建与测试
 
 ```bash
 cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo check --workspace
 cargo check --workspace --target aarch64-linux-android
