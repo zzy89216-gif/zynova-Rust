@@ -71,6 +71,9 @@ use std::sync::OnceLock;
 
 static APP_JVM: OnceLock<jni::JavaVM> = OnceLock::new();
 
+/// M2：键值配置存储（上游设置单元经 JNI 读写，逐步接管 MMKV）。
+static CONFIG_KV: OnceLock<zynova_config::KvStore> = OnceLock::new();
+
 /// 上游应用启动时调用：保存 JVM，初始化底层目录（App 私有目录）。
 #[no_mangle]
 pub extern "system" fn Java_com_movtery_zalithlauncher_bridge_RustCore_nativeInit(
@@ -129,8 +132,83 @@ fn jni_init_common(env: &mut jni::JNIEnv, context: &jni::objects::JObject) -> bo
             return false;
         }
     }
+    // M2：初始化键值配置存储（App 私有目录 config/kv.toml）
+    if CONFIG_KV.get().is_none() {
+        if let Some(paths) = zynova_core::Paths::global() {
+            let kv_path = paths.config_dir().join("kv.toml");
+            match zynova_config::KvStore::load_or_create(&kv_path) {
+                Ok(store) => {
+                    eprintln!("ZYNOVA-RUST: 配置存储就绪（{} 个键）", store.len());
+                    let _ = CONFIG_KV.set(store);
+                }
+                Err(e) => eprintln!("ZYNOVA-RUST: 配置存储初始化失败: {e}"),
+            }
+        }
+    }
     eprintln!("ZYNOVA-RUST: 底层初始化完成");
     true
+}
+
+/// 读取一个配置键；不存在或存储未就绪时返回 null（Kotlin 侧回退 MMKV）。
+#[no_mangle]
+pub extern "system" fn Java_com_movtery_zalithlauncher_bridge_RustCore_nativeConfigGet<
+    'local,
+>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    key: jni::objects::JString<'local>,
+) -> jni::sys::jstring {
+    let value = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let key: String = env.get_string(&key).ok()?.into();
+        CONFIG_KV.get()?.get(&key)
+    }))
+    .ok()
+    .flatten();
+    match value {
+        Some(v) => env
+            .new_string(v)
+            .map(|s| s.into_raw())
+            .unwrap_or(std::ptr::null_mut()),
+        None => std::ptr::null_mut(),
+    }
+}
+
+/// 写入一个配置键并持久化；成功返回 true。
+#[no_mangle]
+pub extern "system" fn Java_com_movtery_zalithlauncher_bridge_RustCore_nativeConfigSet<
+    'local,
+>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    key: jni::objects::JString<'local>,
+    value: jni::objects::JString<'local>,
+) -> jni::sys::jboolean {
+    let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let key: String = match env.get_string(&key) {
+            Ok(s) => s.into(),
+            Err(_) => return false,
+        };
+        let value: String = match env.get_string(&value) {
+            Ok(s) => s.into(),
+            Err(_) => return false,
+        };
+        match CONFIG_KV.get() {
+            Some(store) => match store.set(&key, &value) {
+                Ok(()) => true,
+                Err(e) => {
+                    eprintln!("ZYNOVA-RUST: 配置写入失败（{key}）: {e}");
+                    false
+                }
+            },
+            None => false,
+        }
+    }))
+    .unwrap_or(false);
+    if ok {
+        1
+    } else {
+        0
+    }
 }
 
 /// 返回 Rust 底层版本。

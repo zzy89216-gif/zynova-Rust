@@ -34,6 +34,24 @@ object RustCore {
 
     fun version(): String = try { nativeVersion() } catch (t: Throwable) { "unavailable" }
 
+    /** M2：读 Rust 配置存储；键不存在或底层未就绪时返回 null（调用方回退 MMKV）。 */
+    fun configGet(key: String): String? = try {
+        nativeConfigGet(key)
+    } catch (t: Throwable) {
+        android.util.Log.e("RustCore", "configGet 失败: $key", t)
+        null
+    }
+
+    /** M2：写 Rust 配置存储并持久化；成功返回 true。 */
+    fun configSet(key: String, value: String): Boolean = try {
+        nativeConfigSet(key, value)
+    } catch (t: Throwable) {
+        android.util.Log.e("RustCore", "configSet 失败: $key", t)
+        false
+    }
+
     @Keep external fun nativeInit(appContext: Context): Boolean
     @Keep external fun nativeVersion(): String
+    @Keep external fun nativeConfigGet(key: String): String?
+    @Keep external fun nativeConfigSet(key: String, value: String): Boolean
 }

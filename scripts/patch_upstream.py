@@ -107,6 +107,104 @@ rustcore_src = repo / "android" / "bridge" / "RustCore.kt"
 rustcore_dst = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "bridge" / "RustCore.kt"
 shutil.copyfile(rustcore_src, rustcore_dst)
 
+# M2 配置存储 Rust 化：注入 RustConfig.kt，并把 String/Boolean 设置单元
+# 接到 Rust KvStore（读：Rust 优先、MMKV 回退播种；写：双写，Rust 为准）
+rustconfig_src = repo / "android" / "bridge" / "RustConfig.kt"
+rustconfig_dst = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "bridge" / "RustConfig.kt"
+shutil.copyfile(rustconfig_src, rustconfig_dst)
+
+unit_dir = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "setting" / "unit"
+
+string_unit = unit_dir / "StringSettingUnit.kt"
+text = string_unit.read_text(encoding="utf-8")
+if "RustConfig" not in text:
+    replace_once(
+        string_unit,
+        "import com.movtery.zalithlauncher.setting.launcherMMKV",
+        "import com.movtery.zalithlauncher.bridge.RustConfig\n"
+        "import com.movtery.zalithlauncher.setting.launcherMMKV",
+    )
+    replace_once(
+        string_unit,
+        """    override fun getValue(): String {
+        return launcherMMKV().getString(key ,defaultValue)!!
+            .also { state = it }
+    }""",
+        """    override fun getValue(): String {
+        // ZyNova Rust M2：Rust 配置存储优先；无值时回退 MMKV 并播种进 Rust
+        RustConfig.getString(key)?.let {
+            state = it
+            return it
+        }
+        val mmkv = launcherMMKV()
+        return mmkv.getString(key ,defaultValue)!!
+            .also {
+                state = it
+                // 仅播种真实存过的值，默认值不落盘（保留改默认值的余地）
+                if (mmkv.containsKey(key)) RustConfig.putString(key, it)
+            }
+    }""",
+    )
+    replace_once(
+        string_unit,
+        """    override fun saveValue(v: String): String {
+        launcherMMKV().putString(key, v).apply()
+        return v
+    }""",
+        """    override fun saveValue(v: String): String {
+        // ZyNova Rust M2：双写，Rust 为准，MMKV 作回滚兜底
+        RustConfig.putString(key, v)
+        launcherMMKV().putString(key, v).apply()
+        return v
+    }""",
+    )
+    print("[patch] StringSettingUnit 已接入 Rust 配置存储（M2）")
+
+bool_unit = unit_dir / "BooleanSettingUnit.kt"
+text = bool_unit.read_text(encoding="utf-8")
+if "RustConfig" not in text:
+    replace_once(
+        bool_unit,
+        "import com.movtery.zalithlauncher.setting.launcherMMKV",
+        "import com.movtery.zalithlauncher.bridge.RustConfig\n"
+        "import com.movtery.zalithlauncher.setting.launcherMMKV",
+    )
+    replace_once(
+        bool_unit,
+        """    override fun getValue(): Boolean {
+        return launcherMMKV().getBoolean(key, defaultValue)
+            .also { state = it }
+    }""",
+        """    override fun getValue(): Boolean {
+        // ZyNova Rust M2：Rust 配置存储优先；无值时回退 MMKV 并播种进 Rust
+        RustConfig.getBoolean(key)?.let {
+            state = it
+            return it
+        }
+        val mmkv = launcherMMKV()
+        return mmkv.getBoolean(key, defaultValue)
+            .also {
+                state = it
+                // 仅播种真实存过的值，默认值不落盘（保留改默认值的余地）
+                if (mmkv.containsKey(key)) RustConfig.putBoolean(key, it)
+            }
+    }""",
+    )
+    replace_once(
+        bool_unit,
+        """    override fun saveValue(v: Boolean): Boolean {
+        launcherMMKV().putBoolean(key, v).apply()
+        return v
+    }""",
+        """    override fun saveValue(v: Boolean): Boolean {
+        // ZyNova Rust M2：双写，Rust 为准，MMKV 作回滚兜底
+        RustConfig.putBoolean(key, v)
+        launcherMMKV().putBoolean(key, v).apply()
+        return v
+    }""",
+    )
+    print("[patch] BooleanSettingUnit 已接入 Rust 配置存储（M2）")
+
 # ZLApplication.onCreate 里挂上 Rust 初始化（super.onCreate 之后第一件事）
 zlapp = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "ZLApplication.kt"
 text = zlapp.read_text(encoding="utf-8")

@@ -13,6 +13,7 @@ description = "ZyNova Rust Android 入口（cdylib）：Slint 安卓后端 + 平
 crate-type = ["cdylib"]
 
 [dependencies]
+zynova-config = { path = "../zynova-config" }
 zynova-core = { path = "../zynova-core" }
 zynova-app = { path = "../zynova-app" }
 zynova-platform = { path = "../zynova-platform" }

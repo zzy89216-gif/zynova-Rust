@@ -6,10 +6,12 @@
 //! - 敏感凭据（API Key、令牌）单独存放于 0600 权限文件，绝不写入普通配置或日志。
 
 pub mod fsutil;
+pub mod kv;
 pub mod manager;
 pub mod model;
 pub mod secrets;
 
+pub use kv::KvStore;
 pub use manager::ConfigManager;
 pub use model::{migrate_value, AppConfig, CURRENT_SCHEMA_VERSION};
 pub use secrets::SecretsStore;
