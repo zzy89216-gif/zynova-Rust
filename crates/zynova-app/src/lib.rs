@@ -542,8 +542,13 @@ pub(crate) fn refresh_settings(ui: &AppWindow) {
             rows: Rc::new(VecModel::from(vec![row(
                 "appearance.reduce_motion",
                 "减弱动效",
-                if cfg.appearance.reduce_motion { "开".into() } else { "关".into() },
-            )])),
+                if cfg.appearance.reduce_motion {
+                    "开".into()
+                } else {
+                    "关".into()
+                },
+            )]))
+                .into(),
         },
         zynova_ui::SettingGroup {
             title: "下载".into(),
@@ -558,15 +563,21 @@ pub(crate) fn refresh_settings(ui: &AppWindow) {
                     "下载重试次数",
                     cfg.download.max_retries.to_string(),
                 ),
-            ])),
+            ]))
+                .into(),
         },
         zynova_ui::SettingGroup {
             title: "网络".into(),
             rows: Rc::new(VecModel::from(vec![row(
                 "network.use_bmclapi_mirror",
                 "国内镜像加速（BMCLAPI）",
-                if cfg.network.use_bmclapi_mirror { "开".into() } else { "关".into() },
-            )])),
+                if cfg.network.use_bmclapi_mirror {
+                    "开".into()
+                } else {
+                    "关".into()
+                },
+            )]))
+                .into(),
         },
     ];
     ui.set_settings_groups(ModelRc::from(Rc::new(VecModel::from(groups))));
