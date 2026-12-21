@@ -28,7 +28,7 @@ use crate::rules::{evaluate, Features, OsContext};
 use crate::version_json::VersionJson;
 
 /// 启动器品牌名（`-Dminecraft.launcher.brand` 与 `${launcher_name}`）。
-pub const LAUNCHER_BRAND: &str = "ZyNova";
+pub const LAUNCHER_BRAND: &str = "ZyNova Rust";
 
 /// 标准游戏参数的旗标列表：版本 JSON 里与这些旗标重复的键值对
 /// 会被固定标准块取代。

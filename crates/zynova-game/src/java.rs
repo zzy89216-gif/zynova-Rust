@@ -294,7 +294,7 @@ pub fn adoptium_plan(asset: &AdoptiumAsset, jres_dir: &Path) -> CoreResult<JreIn
 pub async fn plan_adoptium_install(major: i64, jres_dir: &Path) -> CoreResult<JreInstallPlan> {
     let url = adoptium_api_url(major, adoptium_arch());
     let client = reqwest::Client::builder()
-        .user_agent(concat!("ZyNova/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("ZyNovaRust/", env!("CARGO_PKG_VERSION")))
         .timeout(Duration::from_secs(30))
         .build()
         .map_err(|e| CoreError::network(format!("构建 HTTP 客户端失败: {e}")))?;

@@ -125,7 +125,7 @@ pub fn init_paths(base: Option<std::path::PathBuf>) -> CoreResult<&'static Paths
         Some(b) => Some(b),
         None => platform.app_base_dir().ok(),
     };
-    // Android：游戏根目录指向公共目录 /ZyNova/.Minecraft（与内置启动引擎共用实例）
+    // Android：游戏根目录指向本项目公共目录 /ZyNovaRust（与上游 UI 共用同一套文件）
     Paths::init_with_games(base, platform.public_games_dir())
 }
 

@@ -19,6 +19,8 @@
   `zynova-Rust`，与上游 UI 的 `PUBLIC_GAME_DIR_NAME` 不一致，现已对齐。
 - 文档全面复查：修正 NativeActivity 入口、微软登录暂缓、本地无 clippy、
   测试计数、签名方式等过期表述。
+- 全仓 `zynova` 字样核查：Release 说明、补丁脚本 docstring、代码注释中
+  把本项目写成原版/目录写错之处修正；启动器品牌与 UA 改为 ZyNova Rust。
 
 ## [0.2.2] — 2026-12-21 — M2-M5 底层 Rust 化
 

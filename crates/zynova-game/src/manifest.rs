@@ -147,7 +147,7 @@ pub fn parse_manifest(text: &str) -> CoreResult<VersionManifest> {
 pub async fn fetch_manifest(use_mirror: bool) -> CoreResult<VersionManifest> {
     let url = manifest_url(use_mirror);
     let client = reqwest::Client::builder()
-        .user_agent(concat!("ZyNova/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("ZyNovaRust/", env!("CARGO_PKG_VERSION")))
         .timeout(std::time::Duration::from_secs(30))
         .build()
         .map_err(|e| CoreError::network(format!("构建 HTTP 客户端失败: {e}")))?;

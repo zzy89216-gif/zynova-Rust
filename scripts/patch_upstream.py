@@ -3,11 +3,13 @@
 
 用法: patch_upstream.py <upstream_root> <repo_root> <rust_so_path>
 
-做四件事：
-1. gradle.properties：启动器显示名 / 版本号改成 ZyNova Rust 0.1.2；
-2. build.gradle.kts：应用包名改为定版包名，限制 ABI 为 arm64-v8a；
-3. AndroidManifest.xml：启动入口从上游 SplashActivity 换成 Rust 的 NativeActivity；
-4. 放入 Kotlin 桥接类与 Rust 的 arm64 动态库。
+主要做：
+1. gradle.properties：启动器显示名 / 版本号改成 ZyNova Rust 当前版；
+2. build.gradle.kts：应用包名改为 com.zzy89216.zynovarust，限制 ABI 为 arm64-v8a，NDK 对齐 r30；
+3. AndroidManifest.xml：保留上游 SplashActivity 为入口，注册 Rust NativeActivity 为开发面；
+4. 放入 Kotlin 桥接类（RustCore/RustConfig/RustDownload/RustGame/RustAccount/RustResource/ZynovaBridge）与 Rust 的 arm64 动态库；
+5. 本地化：跳过首启引导、公有游戏目录改 ZyNovaRust、品牌链接指向本项目；
+6. 设置单元/下载/清单等调用点接到 Rust 底层（M2-M5）。
 """
 import pathlib
 import re

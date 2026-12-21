@@ -194,7 +194,7 @@ impl Platform for AndroidPlatform {
                     "(Ljava/lang/String;Ljava/lang/CharSequence;I)V",
                     &[
                         JValue::Object(&channel_id),
-                        JValue::Object(&env.new_string("ZyNova 通知")?.into()),
+                        JValue::Object(&env.new_string("ZyNova Rust 通知")?.into()),
                         JValue::Int(3), // IMPORTANCE_DEFAULT
                     ],
                 )?;
@@ -315,7 +315,7 @@ impl Platform for AndroidPlatform {
 
     fn public_games_dir(&self) -> Option<PathBuf> {
         // 有「所有文件访问」权限：/storage/emulated/0/ZyNovaRust（本项目独立的公共游戏目录，
-        // 不与上游 ZyNova 的 /ZyNova/.Minecraft 共用文件夹）。
+        // 不与上游原版 ZyNova 的 /ZyNova 共用文件夹）。
         // 没有权限：返回 None，退回私有目录 base/games（仍可浏览，装/启动前会要求授权）。
         let granted = self
             .with_env(|env| {

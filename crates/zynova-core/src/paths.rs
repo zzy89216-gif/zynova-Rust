@@ -14,7 +14,7 @@ static PATHS: OnceLock<Paths> = OnceLock::new();
 #[derive(Debug, Clone)]
 pub struct Paths {
     base: PathBuf,
-    /// 游戏根目录覆盖（Android 上与上游 ZyNova 启动器共享 `/ZyNova/.Minecraft`）。
+    /// 游戏根目录覆盖（Android 上为本项目公共目录 `/ZyNovaRust`）。
     games_override: Option<PathBuf>,
 }
 
@@ -25,8 +25,8 @@ impl Paths {
         Self::init_with_games(base, None)
     }
 
-    /// 初始化全局路径，并可选覆盖游戏根目录（Android 上指向公共目录
-    /// `/storage/emulated/0/ZyNova/.Minecraft`，与上游 ZyNova 启动器共用实例）。
+    /// 初始化全局路径，并可选覆盖游戏根目录（Android 上指向本项目公共目录
+    /// `/storage/emulated/0/ZyNovaRust`，不与上游原版 App 共用）。
     pub fn init_with_games(
         base: Option<PathBuf>,
         games_override: Option<PathBuf>,

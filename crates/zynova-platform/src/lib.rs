@@ -39,7 +39,7 @@ pub trait Platform: Send + Sync {
     /// 平台名（诊断与关于页用）。
     fn name(&self) -> &'static str;
 
-    /// 与上游 ZyNova 启动器共享的公共游戏根目录（Android：`/ZyNova/.Minecraft`）。
+    /// 本项目公共游戏根目录（Android：`/storage/emulated/0/ZyNovaRust`）。
     /// 桌面返回 None，使用默认 `base/games`。
     fn public_games_dir(&self) -> Option<PathBuf> {
         None
