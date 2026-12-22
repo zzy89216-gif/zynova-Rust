@@ -4,7 +4,7 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
 
-## [未发布] — 许可证升级 GPLNC-1.1
+## [0.2.8] — 2026-12-22 — 许可证升级 GPLNC-1.1，移除初始条款与年龄验证
 
 ### 变更（Changed）
 
@@ -12,7 +12,9 @@
 - **商标与名称保护**：“zynovalauncher”“ZyNova”“ZNL” 名称与标识权利保留，不授予商标权（GPLv3 7(e)，LICENSE 第 9 条），与第 8 条改名标注并列。
 - **robots.txt + TDM 保留**：仓库与网站新增 robots.txt 拒绝 Anthropic 爬虫（ClaudeBot 等），`.well-known/tdmrep.json` 发布 EU DSM Art. 4(3) 机器可读文本与数据挖掘保留声明（LICENSE 第 11 条）。
 - **贡献者协议**：新增 CONTRIBUTING.md，界定原创代码（受附加协议约束）与上游 GPL 代码范围，贡献即同意原创部分受 GPLNC-1.1 约束。
-- 条款版本升为 GPLNC-1.1：老用户升级重走初始三页重新确认，年龄验证不重走；LICENSE/README/docs/website/APK 内条款全量同步。未发版，待确认。
+- 条款版本升为 GPLNC-1.1，LICENSE/README/docs/website/APK 内关于页条款全量同步。
+- **移除初始条款与年龄验证**：zynova-Rust 不再走开头的条款三页和年龄验证，启动直达主页；许可证全文仍可在「设置 → 关于 → 开源与合规」查看。
+- 版本 0.2.8（launcher versionCode 15），可覆盖安装 v0.2.7。
 
 ## [0.2.7] — 2026-12-22 — 许可证变更 GPLNC-1.0 全量进软件内
 

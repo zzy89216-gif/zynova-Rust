@@ -11,7 +11,7 @@
 
 ZyNova Launcher 的 Rust 重构版。**v0.2.0 架构反转**：Android 端直接用上游 ZyNova 的
 Compose UI（vendored，GPL-3.0；整包分发遵循 GPL-3.0 + NO CLAUDE / GPLNC-1.1），底层业务逻辑**已全部 Rust 化并经 JNI 暴露**
-（M2-M5 完成，议题 #1-#4 已关闭；当前版本 v0.2.7 许可证变更为 GPL-3.0 + NO CLAUDE（GPLNC-1.1）全量进软件内，老用户升级重走条款三页重新确认（年龄验证不重走）；UI 为上游默认视觉，待真机验收）。
+（M2-M5 完成，议题 #1-#4 已关闭；当前版本 v0.2.8 许可证升级 GPLNC-1.1 并移除初始条款与年龄验证，启动直达主页，许可证见关于页；UI 为上游默认视觉，待真机验收）。
 Slint UI 保留为桌面开发循环。目标平台 Android arm64。
 
 ## 2. 当前状态（截至本文档创建）
@@ -27,8 +27,8 @@ Slint UI 保留为桌面开发循环。目标平台 Android arm64。
 | ui | ✅ 可用（降级为开发面） | Slint 15 页面保留，Android 入口已切换为上游 ZyNova UI（v0.2.0） |
 | platform | ✅ 可用 | 桌面实现 + Android JNI（路径/SAF/通知/Toast） |
 | app | ✅ 可用 | 全部回调已接线（安装/启动/资源/账号/AI/文件/更新/设置） |
-| android | ✅ 可用 | 上游 ZyNova UI 作为应用入口 + Rust 底层 JNI 全套（配置/下载/版本实例/账号/资源，M2-M5）；CI 产出 APK，v0.2.7 已发布 |
-| 启动链桥接（能玩的关键） | ✅ 已接入 | Kotlin 桥 `ZynovaBridge.launchGame` + JNI；首次启动需「所有文件访问」权限，自动解包 components + JRE + JNA；v0.2.7 已发布，待真机验收 |
+| android | ✅ 可用 | 上游 ZyNova UI 作为应用入口 + Rust 底层 JNI 全套（配置/下载/版本实例/账号/资源，M2-M5）；CI 产出 APK，v0.2.8 已发布 |
+| 启动链桥接（能玩的关键） | ✅ 已接入 | Kotlin 桥 `ZynovaBridge.launchGame` + JNI；首次启动需「所有文件访问」权限，自动解包 components + JRE + JNA；v0.2.8 已发布，待真机验收 |
 
 ## 3. 开发循环（重要：云端编译）
 
@@ -92,9 +92,9 @@ git push --porcelain origin main                # 推送后核对远端 sha（�
 
 ## 6. 下一步工作
 
-M2-M5 已全部完成并关闭议题 #1-#4，v0.2.7（许可证 GPLNC-1.1 全量进软件内）已发布。下一步：
+M2-M5 已全部完成并关闭议题 #1-#4，v0.2.8（许可证 GPLNC-1.1 全量进软件内）已发布。下一步：
 
-1. **v0.2.7 真机验收**（清单见 TEST_REPORT.md）：老用户覆盖安装后重走条款三页、年龄不重走，确认后不再弹出；新用户走三页 + 年龄验证；关于页许可证全文可打开；UI 为上游默认视觉、启动直达主页无迁移页；设置改后杀进程恢复；
+1. **v0.2.8 真机验收**（清单见 TEST_REPORT.md）：覆盖安装后不走初始条款与年龄验证、启动直达主页；关于页许可证全文可打开；UI 为上游默认视觉、启动直达主页无迁移页；设置改后杀进程恢复；
    Rust 下载装版本；装 1.20.1 建实例进世界；账号/资源页全流程；
    logcat `RustCore: init = true` 且无 JNI 错误。
 2. 验收发现的问题逐个修复发版。

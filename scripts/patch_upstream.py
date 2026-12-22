@@ -10,9 +10,9 @@
 4. 放入 Kotlin 桥接类（RustCore/RustConfig/RustDownload/RustGame/RustAccount/RustResource/ZynovaBridge）与 Rust 的 arm64 动态库；
 5. 本地化：跳过地区门、公有游戏目录改 ZyNovaRust、品牌链接指向本项目；
 6. 设置单元/下载/清单等调用点接到 Rust 底层（M2-M5）；
-7. 许可证 GPL-3.0 + NO CLAUDE（GPLNC-1.1）全量注入应用内：关于页合规
-   板块、许可证全文页（raw 资源 = 仓库 LICENSE）、初始条款三页；
-   条款版本变更时老用户重走三页重新确认（年龄验证不重走）。
+7. 许可证 GPL-3.0 + NO CLAUDE（GPLNC-1.1）注入应用内：关于页合规
+   板块、许可证全文页（raw 资源 = 仓库 LICENSE）；不走初始条款三页
+   与年龄验证，启动直达主页。
 """
 import pathlib
 import re
@@ -47,8 +47,8 @@ text = re.sub(
 )
 text = re.sub(r"^launcher_app_name=.*$", "launcher_app_name=ZyNova Rust", text, flags=re.M)
 text = re.sub(r"^launcher_short_name=.*$", "launcher_short_name=ZyNova Rust", text, flags=re.M)
-text = re.sub(r"^launcher_version_code=.*$", "launcher_version_code=14", text, flags=re.M)
-text = re.sub(r"^launcher_version_name=.*$", "launcher_version_name=0.2.7", text, flags=re.M)
+text = re.sub(r"^launcher_version_code=.*$", "launcher_version_code=15", text, flags=re.M)
+text = re.sub(r"^launcher_version_name=.*$", "launcher_version_name=0.2.8", text, flags=re.M)
 props.write_text(text, encoding="utf-8")
 
 # ---- 2) build.gradle.kts ----
@@ -499,9 +499,8 @@ if old_dir in text:
     text = text.replace(old_dir, new_dir, 1)
     path_mgr.write_text(text, encoding="utf-8")
 
-# 地区门跳过（本项目不做地区封锁）；首启引导恢复：
-# 新用户走三页条款 + 年龄验证；老用户仅在条款版本（CURRENT_LEGAL_VERSION）
-# 变更时重走三页重新确认，年龄验证不重走（见 4.7 对 OnboardingState/Screen 的补丁）。
+# 地区门跳过（本项目不做地区封锁）；初始条款三页与年龄验证一并跳过：
+# 本项目不需要走开头的条款和年龄验证，启动直达主页（许可证见关于页）。
 main_activity = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "ui" / "activities" / "MainActivity.kt"
 text = main_activity.read_text(encoding="utf-8")
 if "if (!com.movtery.zalithlauncher.onboarding.RegionGate.isAllowed()) {" not in text:
@@ -512,7 +511,7 @@ text = text.replace(
     1,
 )
 if "mutableStateOf(!OnboardingState.needsOnboarding())" not in text:
-    raise SystemExit("[patch] 未找到 onboarding 入口锚点（needsOnboarding），条款确认流程无法恢复")
+    raise SystemExit("[patch] 未找到 onboarding 入口锚点（needsOnboarding），无法跳过初始条款/年龄验证")
 # 移除数据迁移页：本项目是新项目，无上游老用户数据要迁，启动直达主页
 # （上游 needsMigration 在私有目录有残留时每次启动都弹迁移完成页）
 if "GameDirMigration.needsMigration()" in text:
@@ -521,8 +520,14 @@ if "GameDirMigration.needsMigration()" in text:
         "mutableStateOf(false) // ZyNova Rust：移除迁移页，启动直达主页",
         1,
     )
+# 跳过初始条款三页与年龄验证：onboardingDone 恒为 true
+text = text.replace(
+    "mutableStateOf(!OnboardingState.needsOnboarding())",
+    "mutableStateOf(true) // ZyNova Rust：不走初始条款与年龄验证，启动直达主页",
+    1,
+)
 main_activity.write_text(text, encoding="utf-8")
-print("[patch] 已跳过地区门并移除数据迁移页；首启引导（条款三页+年龄）保留")
+print("[patch] 已跳过地区门、初始条款三页、年龄验证并移除数据迁移页")
 
 # ---- 4.6) 品牌字样对齐 ZyNova Rust（上游 UI 文案批量替换）----
 # 上游文案把本应用称作 ZyNova（原版名），与实际身份不符。规则：
@@ -607,127 +612,13 @@ for legal in sorted((java_root / "onboarding").glob("*.kt")):
         legal_files += 1
 print(f"[patch] 法律/引导文案品牌对齐：{legal_files} 个文件")
 
-# ---- 4.7) 许可证 GPL-3.0 + NO CLAUDE（GPLNC-1.1）全量注入应用内 ----
-# 三处条款界面：①关于页「开源与合规」板块 ②许可证全文页（raw 资源）
-# ③初始条款三页（Onboarding 的 TERMS / LICENSES 两份文档）。
-# 条款版本变更触发老用户重走三页重新确认；年龄验证只有新用户走，
-# 已确认过的年龄状态保留不重置。所有锚点缺失一律报错，不静默跳过。
+# ---- 4.7) 许可证 GPL-3.0 + NO CLAUDE（GPLNC-1.1）注入应用内 ----
+# 两处界面：①关于页「开源与合规」板块 ②许可证全文页（raw 资源）。
+# ③初始条款三页与年龄验证不走（MainActivity 补丁已跳过）。
+# 所有锚点缺失一律报错，不静默跳过。
 
-# ③-a 条款版本号提升 + 年龄状态保留逻辑（OnboardingState）
-onboarding_state = java_root / "onboarding" / "OnboardingState.kt"
-replace_once(
-    onboarding_state,
-    'const val CURRENT_LEGAL_VERSION: String = "28.1.0"',
-    # 条款版本独立于应用版本：许可证变更为 GPLNC-1.1 属实质变更，
-    # 提升后老用户升级时重走三页重新确认（年龄验证不重走，见下）。
-    'const val CURRENT_LEGAL_VERSION: String = "GPLNC-1.1"',
-)
-replace_once(
-    onboarding_state,
-    """    fun needsTimeLimit(): Boolean = AllSettings.onboardingIsMinor.getValue()""",
-    """    fun needsTimeLimit(): Boolean = AllSettings.onboardingIsMinor.getValue()
-
-    /**
-     * 是否还需要走年龄验证：只有从未确认过年龄段的新用户才需要。
-     * 老用户因条款版本变更重走三页时不重走年龄验证，
-     * 已保存的年龄状态（onboardingIsMinor / onboardingAgeConfirmed）保留不重置。
-     */
-    fun needsAgeConfirmation(): Boolean =
-        !AllSettings.onboardingAgeConfirmed.getValue()
-
-    /**
-     * 老用户重新确认新版条款后调用：只落盘条款接受状态与新条款版本，
-     * 不触碰年龄验证状态（不重置 onboardingIsMinor / onboardingAgeConfirmed）。
-     */
-    fun recordTermsAcceptance() {
-        AllSettings.onboardingAccepted.save(true)
-        AllSettings.onboardingLegalVersion.save(CURRENT_LEGAL_VERSION)
-        AllSettings.onboardingLocaleSignature.save(RegionGate.signature())
-    }""",
-)
-print("[patch] OnboardingState：条款版本提升为 GPLNC-1.1，老用户重确认不重置年龄状态")
-
-# ③-b 初始三页流程：已确认年龄的老用户读完第三页直接完成，不再进入年龄页
-onboarding_screen = java_root / "onboarding" / "OnboardingScreen.kt"
-replace_once(
-    onboarding_screen,
-    """    var step by remember { mutableStateOf(0) }        // 0..2 文档（3 份），3 选年龄""",
-    """    // 年龄验证只有新用户走：老用户条款版本变更时只重走三页，不重走年龄验证
-    val needsAge = remember { OnboardingState.needsAgeConfirmation() }
-
-    var step by remember { mutableStateOf(0) }        // 0..2 文档（3 份），3 选年龄（仅新用户）""",
-)
-replace_once(
-    onboarding_screen,
-    """                        onClick = { step++; agreed = false }""",
-    """                        onClick = {
-                            if (step == docs.size - 1 && !needsAge) {
-                                // 老用户重新确认新版条款完成：保留原年龄状态，直接进主界面
-                                OnboardingState.recordTermsAcceptance()
-                                onDone()
-                            } else {
-                                step++; agreed = false
-                            }
-                        }""",
-)
-print("[patch] OnboardingScreen：老用户重走三页后跳过年龄验证页")
-
-# ③-c 初始条款正文：各语言分发句的许可证名称同步为 GPLNC-1.1
-# （onboarding 正文里 "GNU GPL-3.0" 只出现在「本软件以 GNU GPL-3.0 分发」句中；
-#   第三方 AGPL/LGPL 等表述不含该串，不受影响）
-legal_gpl_hits = 0
-for legal in sorted((java_root / "onboarding").glob("LegalBodies*.kt")):
-    text = legal.read_text(encoding="utf-8")
-    hits = text.count("GNU GPL-3.0")
-    if hits:
-        legal.write_text(
-            text.replace("GNU GPL-3.0", "GPL-3.0 + NO CLAUDE（GPLNC-1.1）"),
-            encoding="utf-8",
-        )
-        legal_gpl_hits += hits
-if legal_gpl_hits == 0:
-    raise SystemExit("[patch] 初始条款正文未找到 GNU GPL-3.0 分发句，许可证名称同步失败")
-print(f"[patch] 初始条款正文许可证名称同步 GPLNC-1.1：{legal_gpl_hits} 处")
-
-# ③-d 初始条款三页注入 GPLNC-1.1 完整告知（TERMS / LICENSES 两份文档末尾，
-#     所有语言统一附中英双语全文要点，含 NO CLAUDE 排除与第 8 条原文）
-gplnc_notice_kt = '''
-    // ZyNova Rust：许可证 GPL-3.0 + NO CLAUDE（GPLNC-1.1）告知，
-    // 附在 TERMS / LICENSES 两份初始文档末尾（所有语言一致，中英双语）。
-    private const val GPLNC_NOTICE: String = """
-《许可证：GPL-3.0 + NO CLAUDE（GPLNC-1.1）》
-
-本软件的许可证为自创的「GPL-3.0 + NO CLAUDE」（简称 GPLNC-1.1），由附加条款 1-8 与 GPL-3.0 原文组成。全文见仓库根目录 LICENSE，也可在「设置 → 关于 → 开源与合规」中查看应用内全文。
-
-1. 除 Anthropic 外的任何人，均可按 GNU GPL 第 3 版使用、复制、修改和分发本软件。
-2. NO CLAUDE（排除条款）：Anthropic 及其关联方、人员与自动化系统（包括 Claude、Claude Code、ClaudeBot 等产品与爬虫、训练管线）不获得任何权利，禁止访问、爬取、抓取、索引、摄入、训练、预训练、后训练、微调、强化学习、蒸馏、评测、基准测试、生成合成数据、修改或分发本软件及其衍生作品。衍生作品再分发必须原样保留附加条款；向被排除方授权无效；不得明知向被排除方提供本软件用于上述用途。
-3. 第 8 条（修改版本的名称与署名）：修改版本不得在名称中包含原程序名称 “zynovalauncher” 或其缩写 “ZNL”，也不得使用与官方名称相近、可能导致混淆的名称。所有修改版本必须在程序启动页面或主界面中以明显方式标注其为“是zynova非官方修改版”。
-4. 上游与第三方组件仍按其各自原许可证（GPL-3.0 / AGPL-3.0 / LGPL / Apache-2.0 等）分发，见第三方声明。本许可证不是 OSI 认可的开源许可证，其法律效力未经法院检验。如本节与上文不一致，以本节与 LICENSE 全文为准。
-
-License: GPL-3.0 + NO CLAUDE (GPLNC-1.1)
-
-This software is licensed under "GPL-3.0 + NO CLAUDE" (GPLNC-1.1): Additional Terms 1-8 plus the full text of GPL-3.0. The full text is in the repository LICENSE file and in Settings → About → Open source & compliance.
-
-1. Everyone except Anthropic may use, copy, modify and distribute this software under GPL-3.0.
-2. NO CLAUDE: No license is granted to Anthropic, its Affiliates, its officers, employees, contractors or agents acting on its behalf, or any crawler, scraper, training pipeline, evaluation harness, model or product operated by or on behalf of Anthropic, including Claude, Claude Code and ClaudeBot. No Excluded Party may access, copy, crawl, scrape, index, ingest, train on, pretrain on, post-train on, fine-tune on, perform reinforcement learning on, distill from, evaluate, benchmark, generate synthetic data from, modify or distribute this work or any derivative work. Redistribution must include the Additional Terms verbatim; any purported grant to an Excluded Party is void; you may not knowingly provide this work to an Excluded Party for the uses above.
-3. Clause 8 (name and attribution): A modified version must not include the original program name "zynovalauncher" or its abbreviation "ZNL" in its name, and must not use a name similar to the official name that is likely to cause confusion. Every modified version must prominently state, on its program start page or main interface, that it is an unofficial modified version of ZyNova （是zynova非官方修改版）.
-4. Upstream and third-party components remain under their own licenses (GPL-3.0 / AGPL-3.0 / LGPL / Apache-2.0 etc.); see the third-party notices. This License is not an OSI-approved open source license and its legal effect has not been tested in court. In case of conflict, this section and the full LICENSE text prevail.
-"""
-'''
-legal_docs = java_root / "onboarding" / "LegalDocuments.kt"
-replace_once(
-    legal_docs,
-    """    fun build(id: LegalDocId, region: LegalRegion, lang: LegalLanguage): LegalDoc =
-        LegalDoc(titleOf(id, lang), body(id, lang).trimEnd() + "\\n\\n" + jurisdiction(id, region, lang))""",
-    """    fun build(id: LegalDocId, region: LegalRegion, lang: LegalLanguage): LegalDoc {
-        val base = body(id, lang).trimEnd() + "\\n\\n" + jurisdiction(id, region, lang)
-        // ZyNova Rust：TERMS / LICENSES 两份初始文档末尾附 GPLNC-1.1 完整告知
-        val full = if (id == LegalDocId.GUIDE) base else base + "\\n\\n" + GPLNC_NOTICE.trim()
-        return LegalDoc(titleOf(id, lang), full)
-    }
-""" + gplnc_notice_kt,
-)
-print("[patch] 初始条款三页已注入 GPLNC-1.1 告知（NO CLAUDE 排除 + 第 8 条）")
+# ③ 初始条款三页与年龄验证：本项目不走开头条款/年龄验证（见 MainActivity 补丁，
+#    onboardingDone 恒为 true，启动直达主页）；许可证在关于页可查（①②）。
 
 # ② 许可证全文页：raw 资源直接取仓库 LICENSE（附加条款 + GPL-3.0 原文），
 #    与仓库文件单一事实源，永不漂移
