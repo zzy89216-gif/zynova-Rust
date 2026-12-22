@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! CurseForge API v1 客户端（<https://api.curseforge.com/v1>）。
 //!
 //! - 需要 API Key（`x-api-key` 请求头），由调用方从 `SecretsStore` 取出后经

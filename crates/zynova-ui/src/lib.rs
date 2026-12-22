@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! zynova-ui：Slint 界面。
 //!
 //! 设计语言：深色优先、蓝色强调、液态玻璃质感（半透明层 + 细边框 + 大圆角）。

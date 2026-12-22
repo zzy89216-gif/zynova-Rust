@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: LicenseRef-GPLNC-1.0 */
+/* SPDX-License-Identifier: LicenseRef-GPLNC-1.1 */
 /*
  * Rust 资源搜索/安装的 Kotlin 入口（M5：资源搜索 Rust 化）。
  *

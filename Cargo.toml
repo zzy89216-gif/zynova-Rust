@@ -19,7 +19,7 @@ members = [
 [workspace.package]
 version = "0.1.1"
 edition = "2021"
-license = "LicenseRef-GPLNC-1.0"
+license = "LicenseRef-GPLNC-1.1"
 repository = "https://github.com/zzy89216-gif/zynova-Rust"
 
 [workspace.dependencies]

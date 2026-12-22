@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! 平台响应缓存：包装 `zynova-storage` 的 `resource_cache` 表。
 //!
 //! 平台的搜索 / 详情 / 版本列表等响应按 `source + remote_id` 存取；

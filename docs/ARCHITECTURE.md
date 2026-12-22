@@ -11,7 +11,7 @@
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- 构建脚本 `scripts/patch_upstream.py` 在 CI 工作区给 vendored 的上游源码（`upstream/zynova/`，GPL-3.0，原样导入；整包分发遵循 GPL-3.0 + NO CLAUDE / GPLNC-1.0）打补丁，不修改上游代码：
+- 构建脚本 `scripts/patch_upstream.py` 在 CI 工作区给 vendored 的上游源码（`upstream/zynova/`，GPL-3.0，原样导入；整包分发遵循 GPL-3.0 + NO CLAUDE / GPLNC-1.1）打补丁，不修改上游代码：
   包名改为 `com.zzy89216.zynovarust`；保留上游 `SplashActivity` 为应用入口，
   Rust/Slint 的 `NativeActivity` 降级为开发面（仅注册）；拷贝 `android/bridge/` 全部
   Kotlin 桥与 `libzynova_android.so`；注入 `RustCore.init` 并把设置单元/下载/清单等
@@ -89,6 +89,6 @@ Android 整包构建并发布（NDK 全线 r30，核心库符号级复核通过�
 
 未完成：加载器安装（Fabric/Quilt/Forge/NeoForge）；AI 工具集；正式签名 keystore；
 Android 端 GPU 渲染路径（当前软件渲染，开发面）。
-真机验收：v0.2.0 上游 UI 可进（已实测）；v0.2.7 许可证 GPLNC-1.0 全量进软件内（老用户重走条款三页、年龄不重走），UI 为上游默认视觉，M2-M5 端到端验收待进行
+真机验收：v0.2.0 上游 UI 可进（已实测）；v0.2.7 许可证 GPLNC-1.1 全量进软件内（老用户重走条款三页、年龄不重走），UI 为上游默认视觉，M2-M5 端到端验收待进行
 （清单见 [TEST_REPORT.md](TEST_REPORT.md)）。
 本文件随开发进度更新；未实现的能力一律标注"未实现"，不用占位代码冒充完成。

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! 项目与上游链接集中管理：关于页、文档、更新检查共用，避免散落各处。
 
 // ---- 本项目 ----

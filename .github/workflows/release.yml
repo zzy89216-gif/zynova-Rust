@@ -194,7 +194,7 @@ jobs:
             echo "- 包名：\`com.zzy89216.zynovarust\`"
             echo "- 架构：arm64（aarch64）"
             echo "- 界面：上游 ZyNova Compose UI；底层：Rust（配置/下载/版本实例/账号/资源，JNI 挂载）；启动引擎：内置上游 ZyNova/ZalithLauncher2（GPL-3.0）"
-            echo "- 许可证：GPL-3.0 + NO CLAUDE（GPLNC-1.0），全文见仓库 LICENSE 与应用内「设置 → 关于 → 开源与合规」；上游/第三方组件保留各自原许可证"
+            echo "- 许可证：GPL-3.0 + NO CLAUDE（GPLNC-1.1），全文见仓库 LICENSE 与应用内「设置 → 关于 → 开源与合规」；上游/第三方组件保留各自原许可证"
             echo "- 升级提示：老用户覆盖安装后首次打开会重走初始条款三页重新确认（年龄验证不重走），确认后不再弹出，数据保留"
             echo "- 游戏目录：\`/storage/emulated/0/ZyNovaRust\`（本项目独立公共目录；首次启动需授予「所有文件访问」权限）"
             echo "- 构建时间：$(date -u '+%Y-%m-%d %H:%M UTC')"

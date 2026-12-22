@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! 更新服务：检查、节流、下载任务接入。
 
 use std::path::{Path, PathBuf};

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! 账号管理器：增删查、当前账号、启动信息统一出口与令牌刷新调度。
 //!
 //! - 结构化账号信息存 SQLite（[`AccountRow`]；非敏感字段进 `extra` JSON）；

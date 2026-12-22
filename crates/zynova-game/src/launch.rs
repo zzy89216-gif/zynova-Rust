@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! 启动命令构建与真实进程启动。
 //!
 //! [`build_launch_command`] 是纯函数：版本 JSON + [`LaunchContext`] +

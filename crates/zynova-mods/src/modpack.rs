@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! 整合包：Modrinth `.mrpack`（zip + `modrinth.index.json`）与 CurseForge（`manifest.json`）。
 //!
 //! - `.mrpack`：解析索引 → 生成 [`InstallPlan`]；下载任务交给下载引擎执行，

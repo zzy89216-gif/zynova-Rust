@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! 认证相关错误码 → 中文用户可读信息。
 //!
 //! 覆盖三处来源：

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! 路径管理：统一决定配置、数据、缓存、日志、游戏目录的位置。
 //!
 //! 全局单例模式：应用启动时调用 [`Paths::init`] 一次，之后各模块通过

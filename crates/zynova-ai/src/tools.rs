@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! 工具系统：注册表、权限模式、参数基础校验与结果截断。
 
 use std::sync::Arc;

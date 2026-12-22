@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! 官方版本清单（version_manifest_v2）的拉取与解析，以及 BMCLAPI 镜像 URL 重写。
 //!
 //! 清单地址：<https://piston-meta.mojang.com/mc/game/version_manifest_v2.json>；

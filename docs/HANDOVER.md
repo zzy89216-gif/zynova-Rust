@@ -10,8 +10,8 @@
 ## 1. 项目一句话
 
 ZyNova Launcher 的 Rust 重构版。**v0.2.0 架构反转**：Android 端直接用上游 ZyNova 的
-Compose UI（vendored，GPL-3.0；整包分发遵循 GPL-3.0 + NO CLAUDE / GPLNC-1.0），底层业务逻辑**已全部 Rust 化并经 JNI 暴露**
-（M2-M5 完成，议题 #1-#4 已关闭；当前版本 v0.2.7 许可证变更为 GPL-3.0 + NO CLAUDE（GPLNC-1.0）全量进软件内，老用户升级重走条款三页重新确认（年龄验证不重走）；UI 为上游默认视觉，待真机验收）。
+Compose UI（vendored，GPL-3.0；整包分发遵循 GPL-3.0 + NO CLAUDE / GPLNC-1.1），底层业务逻辑**已全部 Rust 化并经 JNI 暴露**
+（M2-M5 完成，议题 #1-#4 已关闭；当前版本 v0.2.7 许可证变更为 GPL-3.0 + NO CLAUDE（GPLNC-1.1）全量进软件内，老用户升级重走条款三页重新确认（年龄验证不重走）；UI 为上游默认视觉，待真机验收）。
 Slint UI 保留为桌面开发循环。目标平台 Android arm64。
 
 ## 2. 当前状态（截至本文档创建）
@@ -60,8 +60,8 @@ git push --porcelain origin main                # 推送后核对远端 sha（�
 ## 4. 关键决策记录（ADR 摘要）
 
 1. **启动链 = 复用 ZL2 引擎 + 最小 JNI 桥**（v2 再逐步替换为纯 Rust）。
-   代价：整包必须 GPL-3.0 + NO CLAUDE（GPLNC-1.0）。上游源码以 vendored 形式放在 `upstream/zynova/`
-   （GPL-3.0，原样导入，不修改上游代码；CI 构建时打补丁；整包分发遵循 GPL-3.0 + NO CLAUDE / GPLNC-1.0）。
+   代价：整包必须 GPL-3.0 + NO CLAUDE（GPLNC-1.1）。上游源码以 vendored 形式放在 `upstream/zynova/`
+   （GPL-3.0，原样导入，不修改上游代码；CI 构建时打补丁；整包分发遵循 GPL-3.0 + NO CLAUDE / GPLNC-1.1）。
 2. **凭据不进普通配置**：`SecretsStore`（0600 文件，Debug 脱敏，日志禁令全仓执行）。
 3. **每模块一个 crate**，业务零 JNI；平台交互全部收敛在 zynova-platform。
 4. **命名定版**：包名 `com.zzy89216.zynovarust`、应用名 `ZyNova Rust`、
@@ -92,7 +92,7 @@ git push --porcelain origin main                # 推送后核对远端 sha（�
 
 ## 6. 下一步工作
 
-M2-M5 已全部完成并关闭议题 #1-#4，v0.2.7（许可证 GPLNC-1.0 全量进软件内）已发布。下一步：
+M2-M5 已全部完成并关闭议题 #1-#4，v0.2.7（许可证 GPLNC-1.1 全量进软件内）已发布。下一步：
 
 1. **v0.2.7 真机验收**（清单见 TEST_REPORT.md）：老用户覆盖安装后重走条款三页、年龄不重走，确认后不再弹出；新用户走三页 + 年龄验证；关于页许可证全文可打开；UI 为上游默认视觉、启动直达主页无迁移页；设置改后杀进程恢复；
    Rust 下载装版本；装 1.20.1 建实例进世界；账号/资源页全流程；

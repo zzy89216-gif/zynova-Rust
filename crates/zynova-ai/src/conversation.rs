@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! 会话持久化：包装 zynova-storage 的会话/消息表。
 
 use std::sync::Arc;

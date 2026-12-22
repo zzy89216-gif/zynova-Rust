@@ -20,7 +20,7 @@ Compose UI 不动，失败时回退上游 Kotlin 实现兜底）。Slint 界面�
 ## 当前版本
 
 **v0.2.7**（2026-12-22）— 许可证版：项目许可证由 GPL-3.0 变更为自创的
-GPL-3.0 + NO CLAUDE（GPLNC-1.0），全量进软件内（关于页「开源与合规」、
+GPL-3.0 + NO CLAUDE（GPLNC-1.1），全量进软件内（关于页「开源与合规」、
 应用内许可证全文页、初始条款三页中英双语告知）；**老用户升级后首次打开
 重走初始条款三页重新确认，年龄验证不重走**，确认后不再弹出。UI 为上游
 默认视觉（v0.2.6 回滚液态玻璃改造）；
@@ -99,7 +99,7 @@ NDK r30（clang 21，与 skia 预编译库同工具链）编译 Rust 动态库 �
 
 ## 📜 License
 
-本项目代码遵循 **GPL-3.0 + NO CLAUDE（GPLNC-1.0）** 开源协议。全文见 [LICENSE](LICENSE)（附加条款 1–8 + GPL-3.0 原文），应用内「设置 → 关于 → 开源与合规」亦可查看全文。
+本项目代码遵循 **GPL-3.0 + NO CLAUDE（GPLNC-1.1）** 开源协议。全文见 [LICENSE](LICENSE)（附加条款 1–8 + GPL-3.0 原文），应用内「设置 → 关于 → 开源与合规」亦可查看全文。
 
 ### 附加条款（依据 [GPLv3 第七条](https://www.gnu.org/licenses/gpl-3.0.html#section7)）
 
@@ -112,12 +112,12 @@ NDK r30（clang 21，与 skia 预编译库同工具链）编译 Rust 动态库 �
 4. **传导**：再分发本软件或衍生作品必须**原样保留附加条款**；向被排除方的任何授权、再许可或权利转让均无效。
 5. **不得明知提供**：不得明知向被排除方提供本软件用于第 3 条所述用途（公开仓库托管本身不构成违约）。
 6. **可分割与补救**：部分条款不可执行时仅分割该部分；非被排除方无意违反第 4、5、8 条的，有 30 天补救期，补救后权利恢复。
-7. **与 GPL-3.0 的关系**：附加条款依 GPLv3 第七条设立；本许可证**不是 OSI 认可的开源许可证**（歧视特定主体），法律效力未经法院检验，SPDX 标识为 `LicenseRef-GPLNC-1.0`。
+7. **与 GPL-3.0 的关系**：附加条款依 GPLv3 第七条设立；本许可证**不是 OSI 认可的开源许可证**（歧视特定主体），法律效力未经法院检验，SPDX 标识为 `LicenseRef-GPLNC-1.1`。
 8. **名称与署名**（依据 GPLv3 [7(c)](https://www.gnu.org/licenses/gpl-3.0.html#section7) 禁止误述来源与 [7(b)](https://www.gnu.org/licenses/gpl-3.0.html#section7) 保留法律声明）：
    - 修改版本**不得在名称中包含**原程序名称 **“zynovalauncher”** 或其缩写 **“ZNL”**，也不得使用与官方名称相近、可能导致混淆的名称；
    - 所有修改版本必须在程序启动页面或主界面中以明显方式标注其为 **“是zynova非官方修改版”**。
 
 ### 引用开源项目
 
-- [ZyNova](https://github.com/zzy89216-gif/zynova) / [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2)：上游启动引擎与 Compose UI，GPL-3.0，源码以 vendored 形式放在 `upstream/zynova/`（原样导入，CI 构建时打补丁）；整包分发遵循 GPLNC-1.0。
+- [ZyNova](https://github.com/zzy89216-gif/zynova) / [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2)：上游启动引擎与 Compose UI，GPL-3.0，源码以 vendored 形式放在 `upstream/zynova/`（原样导入，CI 构建时打补丁）；整包分发遵循 GPLNC-1.1。
 - 随包内置的第三方组件（Terracotta AGPL-3.0、MobileGlues / sora-editor LGPL-2.1 等）各自适用其原许可证，完整清单与致谢见 [docs/CREDITS.md](docs/CREDITS.md)，应用内「设置 → 关于」逐项可查。

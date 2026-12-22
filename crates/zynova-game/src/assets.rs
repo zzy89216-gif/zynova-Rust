@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! 资产（assets）索引解析与资产下载任务生成。
 //!
 //! 索引格式：`{"objects": {"<逻辑路径>": {"hash": "<sha1>", "size": 123}}}`。

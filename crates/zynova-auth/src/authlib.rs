@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! authlib-injector 第三方登录（LittleSkin 等 Yggdrasil 兼容验证服务器）。
 //!
 //! - 服务器信息：[`fetch_server_meta`]（GET `<root>/`，解析 `meta` 元数据，

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! 敏感凭据存储：API Key、OAuth 令牌等。
 //!
 //! 设计约束：

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! zynova-game：Minecraft 版本与游戏管理模块。
 //!
 //! 职责与模块划分：

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! zynova-platform：唯一允许接触操作系统的边界层。
 //!
 //! - 桌面（含开发环境）：[`DesktopPlatform`]，目录走系统数据目录。

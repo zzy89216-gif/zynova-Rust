@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: LicenseRef-GPLNC-1.0 */
+/* SPDX-License-Identifier: LicenseRef-GPLNC-1.1 */
 /*
  * Rust 配置存储的 Kotlin 入口（M2：配置存储 Rust 化）。
  *

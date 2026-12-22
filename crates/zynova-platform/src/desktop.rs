@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
 //! 桌面 / 通用平台实现：目录走系统数据目录，能力降级为日志或明确错误。
 
 use std::path::PathBuf;
