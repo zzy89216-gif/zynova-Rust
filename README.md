@@ -14,7 +14,7 @@ ZyNova Launcher 的 Rust 重构版。**v0.2.0 起架构反转**：Android 端界
 Compose UI 不动，失败时回退上游 Kotlin 实现兜底）。Slint 界面保留为桌面端开发循环与开发面（可 adb 启动），不再作为 Android 入口。
 
 > 本项目是 [ZyNova](https://github.com/zzy89216-gif/zynova)（基于 ZalithLauncher2）的
-> 独立重构。上游 ZyNova 源码（GPL-3.0）以原样 vendored 形式放在 `upstream/zynova/` 目录，
+> 独立重构。上游 ZyNova 源码（GPL-3.0 + NO CLAUDE / GPLNC-1.0）以原样 vendored 形式放在 `upstream/zynova/` 目录，
 > 仅用于 Android 启动引擎，本项目不修改上游代码（CI 构建时打补丁）。
 
 ## 当前版本
@@ -65,7 +65,7 @@ Cargo Workspace，13 个 crate（详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 - `zynova-ui` Slint 界面与设计系统
 - `zynova-app` 服务装配与 UI 接线
 - `crates/zynova-android`：cdylib 入口（打包时与上游引擎一起进 APK）
-- `upstream/zynova`：vendored 的上游源码（GPL-3.0 原样导入），提供启动引擎
+- `upstream/zynova`：vendored 的上游源码（GPL-3.0 + NO CLAUDE / GPLNC-1.0，原样导入），提供启动引擎
 - `android/bridge/`：Kotlin 桥（`RustCore`/`RustConfig`/`RustDownload`/`RustGame`/`RustAccount`/`RustResource` + `ZynovaBridge.launchGame`）与 `scripts/patch_upstream.py`
 
 ## 构建与测试
@@ -96,4 +96,6 @@ NDK r30（clang 21，与 skia 预编译库同工具链）编译 Rust 动态库 �
 
 ## 许可证
 
-GPL-3.0。上游与参考项目见 [docs/CREDITS.md](docs/CREDITS.md)。
+GPL-3.0 + NO CLAUDE（GPLNC-1.0）。上游与参考项目见 [docs/CREDITS.md](docs/CREDITS.md)。
+
+**GPL-3.0 + NO CLAUDE（GPLNC-1.0）**：除 Anthropic 外，任何人均可按 GPL-3.0 使用本项目。Anthropic 及其关联方、人员与自动化系统（包括 Claude、Claude Code）不获得任何权利，禁止爬取、训练、微调、蒸馏、评测本项目代码。修改版本不得在名称中包含原程序名称 “zynovalauncher” 或其缩写 “ZNL”，也不得使用与官方名称相近、可能导致混淆的名称；所有修改版本必须在程序启动页面或主界面中以明显方式标注其为“是zynova非官方修改版”。详见 [LICENSE](LICENSE)。本许可证非 OSI 认可的开源许可证，法律效力未经检验。

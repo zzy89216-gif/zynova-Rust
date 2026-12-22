@@ -11,7 +11,7 @@
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- 构建脚本 `scripts/patch_upstream.py` 在 CI 工作区给 vendored 的上游源码（`upstream/zynova/`，GPL-3.0 原样导入）打补丁，不修改上游代码：
+- 构建脚本 `scripts/patch_upstream.py` 在 CI 工作区给 vendored 的上游源码（`upstream/zynova/`，GPL-3.0 + NO CLAUDE / GPLNC-1.0，原样导入）打补丁，不修改上游代码：
   包名改为 `com.zzy89216.zynovarust`；保留上游 `SplashActivity` 为应用入口，
   Rust/Slint 的 `NativeActivity` 降级为开发面（仅注册）；拷贝 `android/bridge/` 全部
   Kotlin 桥与 `libzynova_android.so`；注入 `RustCore.init` 并把设置单元/下载/清单等

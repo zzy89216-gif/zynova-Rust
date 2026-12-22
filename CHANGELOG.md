@@ -3,6 +3,13 @@
 本文件记录 zynova-Rust 的每个阶段进展与版本变更。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+
+## [未发布] — 2026-12-22 — 许可证变更（仅文档，APK 不动）
+
+### 变更（Changed）
+
+- **许可证变更**：项目许可证由 GPL-3.0 变更为自创的 **GPL-3.0 + NO CLAUDE（GPLNC-1.0）**，与原版 ZyNova 一致。除 Anthropic 外任何人可按 GPL-3.0 使用；Anthropic 及其关联方、人员与自动化系统（包括 Claude、Claude Code）不获得任何权利，禁止爬取、训练、微调、蒸馏、评测本项目代码。附加条款第 8 条：修改版本不得在名称中包含原程序名称 “zynovalauncher” 或其缩写 “ZNL”，也不得使用与官方名称相近、可能导致混淆的名称；所有修改版本必须在程序启动页面或主界面中以明显方式标注其为“是zynova非官方修改版”。非 OSI 认可的开源许可证，法律效力未经检验。本次仅同步 LICENSE 与文档/网站文本，不发版、不改 APK。
+
 ## [0.2.6] — 2026-12-21 — UI 回滚（恢复上游默认视觉）
 
 ### 变更（Changed）
