@@ -98,11 +98,11 @@ NDK r30（clang 21，与 skia 预编译库同工具链）编译 Rust 动态库 �
 
 ## 📜 License
 
-本项目代码遵循 **GPL-3.0 + NO CLAUDE（GPLNC-1.1）** 开源协议。全文见 [LICENSE](LICENSE)（附加条款 1–8 + GPL-3.0 原文），应用内「设置 → 关于 → 开源与合规」亦可查看全文。
+本项目代码遵循 **GPL-3.0 + NO CLAUDE（GPLNC-1.1）** 开源协议。全文见 [LICENSE](LICENSE)（附加条款 1–11 + GPL-3.0 原文），应用内「设置 → 关于 → 开源与合规」亦可查看全文。
 
 ### 附加条款（依据 [GPLv3 第七条](https://www.gnu.org/licenses/gpl-3.0.html#section7)）
 
-1. **授权**：除附加条款 2–8 外，任何人均可按 GNU GPL 第 3 版使用、复制、修改和分发本软件。
+1. **授权**：除附加条款 2–11 外，任何人均可按 GNU GPL 第 3 版使用、复制、修改和分发本软件。
 2. **排除方（NO CLAUDE）**：以下主体为被排除方：
    - Anthropic, PBC 及其继受者与关联方；
    - 代表 Anthropic 或其关联方行事的官员、员工、承包商与代理人；
@@ -115,6 +115,9 @@ NDK r30（clang 21，与 skia 预编译库同工具链）编译 Rust 动态库 �
 8. **名称与署名**（依据 GPLv3 [7(c)](https://www.gnu.org/licenses/gpl-3.0.html#section7) 禁止误述来源与 [7(b)](https://www.gnu.org/licenses/gpl-3.0.html#section7) 保留法律声明）：
    - 修改版本**不得在名称中包含**原程序名称 **“zynovalauncher”** 或其缩写 **“ZNL”**，也不得使用与官方名称相近、可能导致混淆的名称；
    - 所有修改版本必须在程序启动页面或主界面中以明显方式标注其为 **“是zynova非官方修改版”**。
+9. **商标与名称权利保留**（GPLv3 7(e)）：本许可证不授予任何商标权；“zynovalauncher”“ZyNova”“ZNL” 名称与标识权利归项目维护者所有，未经书面许可不得用于产品名称、标识或宣传（与第 8 条并列）。
+10. **双轨授权与原创范围**：NO CLAUDE 排除条款（第 2–5 条）若被认定为 GPLv3 第七条“进一步限制”，下游可自 GPL 授权剥离；该条款同时构成独立附加协议，以合同形式约束本项目原创代码。上游 ZalithLauncher2 等第三方代码版权不归本项目所有、无权附加，仍按其原许可证授权（范围界定见 [CONTRIBUTING.md](CONTRIBUTING.md)）。
+11. **文本与数据挖掘保留**：依欧盟指令 2019/790 第 4(3) 条保留 TDM 权利；机器可读声明见 [robots.txt](robots.txt) 与 [.well-known/tdmrep.json](.well-known/tdmrep.json)，Anthropic 爬虫被拒绝。
 
 ### 引用开源项目
 
