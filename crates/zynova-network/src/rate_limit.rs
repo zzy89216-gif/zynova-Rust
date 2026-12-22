@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! 令牌桶限速器：保护公共 API（Modrinth / Mojang 等）不被打爆。
 
 use std::time::{Duration, Instant};

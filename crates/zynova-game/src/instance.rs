@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! 游戏实例管理：创建目录与数据库行、实例配置、列举与删除、最近游玩时间。
 //!
 //! 每个实例对应 `games/instances/<目录名>/` 下的独立目录，包含

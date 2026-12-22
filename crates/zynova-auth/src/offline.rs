@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! 离线账号：按 Minecraft 官方规则生成离线 UUID 与玩家档案。
 
 use md5::{Digest, Md5};

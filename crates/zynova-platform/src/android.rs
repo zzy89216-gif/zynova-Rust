@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! Android 平台实现：通过 JNI 调用 Android 系统能力。
 //!
 //! 由 `zynova-android` 入口在 `android_main` 中构造并注入：

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! 统一 HTTP 客户端。
 
 use std::time::Duration;

@@ -7,7 +7,7 @@ zynova-Rust 是独立实现的 Rust 重构项目，但它站在这些项目的�
 
 | 项目 | 链接 | 关系 |
 | --- | --- | --- |
-| ZyNova（原版） | <https://github.com/zzy89216-gif/zynova> | 功能设计参考，本项目的直接前身；其 Android 启动引擎源码以 vendored 形式随本仓库分发（`upstream/zynova/`，原样未改，GPL-3.0 + NO CLAUDE / GPLNC-1.0） |
+| ZyNova（原版） | <https://github.com/zzy89216-gif/zynova> | 功能设计参考，本项目的直接前身；其 Android 启动引擎源码以 vendored 形式随本仓库分发（`upstream/zynova/`，原样未改，GPL-3.0；整包分发遵循 GPL-3.0 + NO CLAUDE / GPLNC-1.0） |
 | ZalithLauncher2 | <https://github.com/ZalithLauncher/ZalithLauncher2> | 启动链路参考（GPL-3.0） |
 | PojavLauncher | <https://github.com/PojavLauncherTeam/PojavLauncher> | Android MC 启动技术源头 |
 | Terracotta | <https://github.com/burningtnt/Terracotta> | 联机能力参考 |

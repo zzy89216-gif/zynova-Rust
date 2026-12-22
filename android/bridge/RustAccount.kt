@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: LicenseRef-GPLNC-1.0 */
 /*
  * Rust 账号服务的 Kotlin 入口（M5：账号 Rust 化）。
  *

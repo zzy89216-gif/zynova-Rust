@@ -14,14 +14,14 @@ ZyNova Launcher 的 Rust 重构版。**v0.2.0 起架构反转**：Android 端界
 Compose UI 不动，失败时回退上游 Kotlin 实现兜底）。Slint 界面保留为桌面端开发循环与开发面（可 adb 启动），不再作为 Android 入口。
 
 > 本项目是 [ZyNova](https://github.com/zzy89216-gif/zynova)（基于 ZalithLauncher2）的
-> 独立重构。上游 ZyNova 源码（GPL-3.0 + NO CLAUDE / GPLNC-1.0）以原样 vendored 形式放在 `upstream/zynova/` 目录，
+> 独立重构。上游 ZyNova 源码（GPL-3.0）以原样 vendored 形式放在 `upstream/zynova/` 目录，
 > 仅用于 Android 启动引擎，本项目不修改上游代码（CI 构建时打补丁）。
 
 ## 当前版本
 
 **v0.2.6**（2026-12-21）— UI 回滚版：撤销 v0.2.3–v0.2.5 的液态玻璃视觉改造，
 恢复上游默认 UI（默认背景/卡片/顶栏/设置侧边栏固定布局/默认字体）；
-打开即上游 ZyNova 原版 UI（跳过首启引导、移除数据迁移页），
+上游 ZyNova 原版 UI（跳过地区门、移除数据迁移页；首次启动走条款三页 + 年龄验证，老用户在条款版本变更时重走三页重新确认、年龄验证不重走），
 UI 文案品牌统一为 ZyNova Rust，更新检查改查本项目 Release，
 正版登录共用原版 ZyNova 配置；
 M2-M5 底层（配置/下载引擎/版本清单与安装/实例/账号/资源搜索）全部经 Rust（JNI）提供；
@@ -65,7 +65,7 @@ Cargo Workspace，13 个 crate（详见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 - `zynova-ui` Slint 界面与设计系统
 - `zynova-app` 服务装配与 UI 接线
 - `crates/zynova-android`：cdylib 入口（打包时与上游引擎一起进 APK）
-- `upstream/zynova`：vendored 的上游源码（GPL-3.0 + NO CLAUDE / GPLNC-1.0，原样导入），提供启动引擎
+- `upstream/zynova`：vendored 的上游源码（GPL-3.0，原样导入），提供启动引擎
 - `android/bridge/`：Kotlin 桥（`RustCore`/`RustConfig`/`RustDownload`/`RustGame`/`RustAccount`/`RustResource` + `ZynovaBridge.launchGame`）与 `scripts/patch_upstream.py`
 
 ## 构建与测试
@@ -94,8 +94,27 @@ NDK r30（clang 21，与 skia 预编译库同工具链）编译 Rust 动态库 �
 - 项目网站：<https://zzy89216-gif.github.io/zynova-Rust/>（源码在 `website/`，GitHub Pages 部署；
   多页面：首页 / 功能 / 架构 / 下载 / 指南 / 更新日志）
 
-## 许可证
+## 📜 License
 
-GPL-3.0 + NO CLAUDE（GPLNC-1.0）。上游与参考项目见 [docs/CREDITS.md](docs/CREDITS.md)。
+本项目代码遵循 **GPL-3.0 + NO CLAUDE（GPLNC-1.0）** 开源协议。全文见 [LICENSE](LICENSE)（附加条款 1–8 + GPL-3.0 原文），应用内「设置 → 关于 → 开源与合规」亦可查看全文。
 
-**GPL-3.0 + NO CLAUDE（GPLNC-1.0）**：除 Anthropic 外，任何人均可按 GPL-3.0 使用本项目。Anthropic 及其关联方、人员与自动化系统（包括 Claude、Claude Code）不获得任何权利，禁止爬取、训练、微调、蒸馏、评测本项目代码。修改版本不得在名称中包含原程序名称 “zynovalauncher” 或其缩写 “ZNL”，也不得使用与官方名称相近、可能导致混淆的名称；所有修改版本必须在程序启动页面或主界面中以明显方式标注其为“是zynova非官方修改版”。详见 [LICENSE](LICENSE)。本许可证非 OSI 认可的开源许可证，法律效力未经检验。
+### 附加条款（依据 [GPLv3 第七条](https://www.gnu.org/licenses/gpl-3.0.html#section7)）
+
+1. **授权**：除附加条款 2–8 外，任何人均可按 GNU GPL 第 3 版使用、复制、修改和分发本软件。
+2. **排除方（NO CLAUDE）**：以下主体为被排除方：
+   - Anthropic, PBC 及其继受者与关联方；
+   - 代表 Anthropic 或其关联方行事的官员、员工、承包商与代理人；
+   - 由 Anthropic 或其关联方运营的爬虫、抓取器、训练管线、评测框架、模型与产品，包括 **Claude、Claude Code、ClaudeBot** 等。
+3. **被排除方不获得任何权利**：禁止访问、爬取、抓取、索引、摄入、**训练、预训练、后训练、微调、强化学习、蒸馏、评测、基准测试**、生成合成数据、修改或分发本软件及其衍生作品。
+4. **传导**：再分发本软件或衍生作品必须**原样保留附加条款**；向被排除方的任何授权、再许可或权利转让均无效。
+5. **不得明知提供**：不得明知向被排除方提供本软件用于第 3 条所述用途（公开仓库托管本身不构成违约）。
+6. **可分割与补救**：部分条款不可执行时仅分割该部分；非被排除方无意违反第 4、5、8 条的，有 30 天补救期，补救后权利恢复。
+7. **与 GPL-3.0 的关系**：附加条款依 GPLv3 第七条设立；本许可证**不是 OSI 认可的开源许可证**（歧视特定主体），法律效力未经法院检验，SPDX 标识为 `LicenseRef-GPLNC-1.0`。
+8. **名称与署名**（依据 GPLv3 [7(c)](https://www.gnu.org/licenses/gpl-3.0.html#section7) 禁止误述来源与 [7(b)](https://www.gnu.org/licenses/gpl-3.0.html#section7) 保留法律声明）：
+   - 修改版本**不得在名称中包含**原程序名称 **“zynovalauncher”** 或其缩写 **“ZNL”**，也不得使用与官方名称相近、可能导致混淆的名称；
+   - 所有修改版本必须在程序启动页面或主界面中以明显方式标注其为 **“是zynova非官方修改版”**。
+
+### 引用开源项目
+
+- [ZyNova](https://github.com/zzy89216-gif/zynova) / [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2)：上游启动引擎与 Compose UI，GPL-3.0，源码以 vendored 形式放在 `upstream/zynova/`（原样导入，CI 构建时打补丁）；整包分发遵循 GPLNC-1.0。
+- 随包内置的第三方组件（Terracotta AGPL-3.0、MobileGlues / sora-editor LGPL-2.1 等）各自适用其原许可证，完整清单与致谢见 [docs/CREDITS.md](docs/CREDITS.md)，应用内「设置 → 关于」逐项可查。

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! 重试策略：指数退避 + 抖动。
 
 use std::time::Duration;

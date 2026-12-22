@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! JNI 桥接 API（M3-M5）：上游 Compose UI 经 Kotlin 桥调用 Rust 服务的入口。
 //!
 //! 约定：入参/出参一律 JSON 字符串，失败返回 `{"error":"..."}`，

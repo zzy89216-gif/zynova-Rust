@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! 库列表解析：有效库过滤、natives 分类器选择、classpath 组装与
 //! natives 解包任务清单。
 //!

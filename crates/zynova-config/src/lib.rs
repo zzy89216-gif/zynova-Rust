@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! zynova-config：配置系统。
 //!
 //! - TOML 格式，带 schema 版本与迁移链，旧版本配置自动升级。

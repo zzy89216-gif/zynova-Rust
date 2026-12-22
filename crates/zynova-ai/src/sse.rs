@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! 增量 SSE 解析器：支持任意字节切块、跨块事件、CRLF、多行 data。
 
 use serde::Deserialize;

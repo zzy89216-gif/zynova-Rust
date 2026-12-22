@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! zynova-app：服务装配与 UI 接线。
 //!
 //! 职责（也是唯一职责）：

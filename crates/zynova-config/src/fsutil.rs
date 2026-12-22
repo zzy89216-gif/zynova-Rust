@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! 文件写入工具：原子替换 + Unix 权限控制。
 
 use std::io::Write;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! 通用小工具。
 
 use std::time::{SystemTime, UNIX_EPOCH};

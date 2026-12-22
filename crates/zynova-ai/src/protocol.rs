@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! OpenAI 兼容协议的请求 / 响应模型（serde 宽容解析，未知字段忽略）。
 
 use serde::{Deserialize, Serialize};

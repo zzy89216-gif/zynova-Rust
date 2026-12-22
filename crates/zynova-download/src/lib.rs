@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! zynova-download：统一下载引擎。
 //!
 //! Minecraft 官方资源、Modrinth、CurseForge 等一切下载都走同一套任务接口：

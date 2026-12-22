@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! 通用键值配置存储（M2：供上游 UI 经 JNI 读写，逐步接管 MMKV 设置）。
 //!
 //! 与 [`crate::ConfigManager`] 的类型化配置互补：这里存的是上游设置单元

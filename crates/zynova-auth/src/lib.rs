@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! zynova-auth：账号认证模块。
 //!
 //! 支持三类账号登录：

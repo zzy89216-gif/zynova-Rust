@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! zynova-update：应用更新链。
 //!
 //! 流程：检查 GitHub Releases → 版本比较（带节流缓存）→

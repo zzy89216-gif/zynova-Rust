@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! Modrinth API v2 客户端（<https://api.modrinth.com/v2>）。
 //!
 //! - 搜索 / 项目详情 / 版本列表；

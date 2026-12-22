@@ -1,3 +1,4 @@
+/* SPDX-License-Identifier: LicenseRef-GPLNC-1.0 */
 /*
  * Rust 版本/实例服务的 Kotlin 入口（M4：版本清单/安装/实例 Rust 化）。
  *

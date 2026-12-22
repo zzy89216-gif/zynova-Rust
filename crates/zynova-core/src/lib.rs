@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! zynova-core：ZyNova Rust 的应用核心。
 //!
 //! 提供其余所有模块复用的基础设施：统一错误类型、事件总线、路径管理与安全校验。

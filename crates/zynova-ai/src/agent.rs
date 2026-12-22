@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! Agent 循环：模型 ↔ 工具多轮协作，带轮数上限与取消。
 
 use tokio_util::sync::CancellationToken;

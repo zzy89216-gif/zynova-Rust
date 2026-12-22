@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! 下载引擎集成测试：本地假 HTTP 服务器验证真实下载链路。
 
 mod mock_http;

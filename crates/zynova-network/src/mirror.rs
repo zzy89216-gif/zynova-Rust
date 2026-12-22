@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! 镜像源登记与健康度排序。
 
 use serde::{Deserialize, Serialize};

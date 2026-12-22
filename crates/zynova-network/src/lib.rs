@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! zynova-network：网络层。
 //!
 //! - [`HttpClient`]：统一 HTTP 客户端（超时、UA、连接池、TLS）。

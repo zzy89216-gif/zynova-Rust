@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! 全局事件总线：后台服务与 UI 之间通过广播事件通信。
 //!
 //! UI 与后台任务隔离的关键设施：后台线程发布事件，任意数量的监听者

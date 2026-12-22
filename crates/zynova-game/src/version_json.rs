@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! 版本 JSON 强类型模型。
 //!
 //! 对应 Mojang 官方客户端版本 JSON：1.13+ 的 `arguments` 与老版本的

@@ -10,7 +10,7 @@
 ## 1. 项目一句话
 
 ZyNova Launcher 的 Rust 重构版。**v0.2.0 架构反转**：Android 端直接用上游 ZyNova 的
-Compose UI（vendored，GPL-3.0 + NO CLAUDE / GPLNC-1.0 合规），底层业务逻辑**已全部 Rust 化并经 JNI 暴露**
+Compose UI（vendored，GPL-3.0；整包分发遵循 GPL-3.0 + NO CLAUDE / GPLNC-1.0），底层业务逻辑**已全部 Rust 化并经 JNI 暴露**
 （M2-M5 完成，议题 #1-#4 已关闭；当前版本 v0.2.6 UI 回滚至上游默认视觉（撤销 v0.2.3–v0.2.5 玻璃改造），待真机验收）。
 Slint UI 保留为桌面开发循环。目标平台 Android arm64。
 
@@ -61,7 +61,7 @@ git push --porcelain origin main                # 推送后核对远端 sha（�
 
 1. **启动链 = 复用 ZL2 引擎 + 最小 JNI 桥**（v2 再逐步替换为纯 Rust）。
    代价：整包必须 GPL-3.0 + NO CLAUDE（GPLNC-1.0）。上游源码以 vendored 形式放在 `upstream/zynova/`
-   （GPL-3.0 + NO CLAUDE / GPLNC-1.0，原样导入，不修改上游代码；CI 构建时打补丁）。
+   （GPL-3.0，原样导入，不修改上游代码；CI 构建时打补丁；整包分发遵循 GPL-3.0 + NO CLAUDE / GPLNC-1.0）。
 2. **凭据不进普通配置**：`SecretsStore`（0600 文件，Debug 脱敏，日志禁令全仓执行）。
 3. **每模块一个 crate**，业务零 JNI；平台交互全部收敛在 zynova-platform。
 4. **命名定版**：包名 `com.zzy89216.zynovarust`、应用名 `ZyNova Rust`、

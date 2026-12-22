@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: LicenseRef-GPLNC-1.0
 //! ChatProvider：对话提供方抽象 + OpenAI 兼容实现。
 
 use std::collections::BTreeMap;

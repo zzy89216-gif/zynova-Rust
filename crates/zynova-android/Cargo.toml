@@ -2,7 +2,7 @@
 name = "zynova-android"
 version = "0.2.6"
 edition = "2021"
-license = "GPL-3.0"
+license = "LicenseRef-GPLNC-1.0"
 repository = "https://github.com/zzy89216-gif/zynova-Rust"
 description = "ZyNova Rust Android 入口（cdylib）：Slint 安卓后端 + 平台桥注册"
 
