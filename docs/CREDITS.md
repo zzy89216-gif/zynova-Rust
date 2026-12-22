@@ -14,7 +14,7 @@ zynova-Rust 是独立实现的 Rust 重构项目，但它站在这些项目的�
 
 ## 渲染器（启动链兼容目标）
 
-- MobileGlues — <https://github.com/MobileGL-Dev/MobileGlue>
+- MobileGlues — <https://github.com/MobileGL-Dev/MobileGlues>
 - Ironized Zink — <https://github.com/GoyDevv/IronizedZink>
 - LTW — <https://github.com/layou233/LTWRendererPlugin>
 
