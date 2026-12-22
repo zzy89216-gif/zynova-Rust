@@ -40,7 +40,7 @@
 │ 上游启动引擎 / VMActivity / JRE（vendored）                 │
 └────────────────────────────────────────────────────────────┘</pre>
       <ul>
-        <li>补丁脚本 <code>scripts/patch_upstream.py</code> 在 CI 工作区打补丁：包名 <code>com.zzy89216.zynovarust</code>、品牌 ZyNova Rust、跳过地区门（条款三页 + 年龄验证保留，老用户条款版本变更时重走三页）、公有目录 <code>ZyNovaRust</code>、注入 Kotlin 桥与 <code>libzynova_android.so</code>、只保留 arm64-v8a。</li>
+        <li>补丁脚本 <code>scripts/patch_upstream.py</code> 在 CI 工作区打补丁：包名 <code>com.zzy89216.zynovarust</code>、品牌 ZyNova Rust、跳过地区门、初始条款三页与年龄验证、公有目录 <code>ZyNovaRust</code>、注入 Kotlin 桥与 <code>libzynova_android.so</code>、只保留 arm64-v8a。</li>
         <li><code>ZLApplication.onCreate</code> 调用 <code>RustCore.init</code> 加载 Rust 底层，logcat 可见 <code>RustCore: init = true</code>。</li>
         <li>Slint 的 NativeActivity 降级为开发面（仅注册，可 adb 启动），桌面端保留完整开发循环。</li>
         <li>NDK 全线 r30（clang 21，与 skia 预编译库同工具链）；全部编译在 GitHub Actions 云端完成。</li>
