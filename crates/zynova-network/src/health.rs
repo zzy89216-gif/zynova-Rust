@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! 主机健康度：按主机统计成功/失败与延迟（EMA），供多源下载择优。
 
 use std::collections::HashMap;

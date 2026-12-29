@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! 路径安全：防止路径穿越（例如 `../` 把文件写到数据目录之外）。
 //!
 //! 所有接受用户或远程数据给出的相对路径的落盘操作，都必须先过这里的校验。

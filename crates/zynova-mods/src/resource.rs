@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! 资源包与光影包：`pack.mcmeta` 解析、实例目录扫描、删除。
 //!
 //! 目录约定：`instance_dir` 指实例的 `.minecraft` 目录；

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! ZyNova Rust 的 Android 入口。
 //!
 //! 由 cargo-apk 打包为 APK（NativeActivity）。启动顺序：

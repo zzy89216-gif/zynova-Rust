@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! 配置模型：全部用户设置的结构定义 + 默认值 + 版本迁移。
 
 use serde::{Deserialize, Serialize};

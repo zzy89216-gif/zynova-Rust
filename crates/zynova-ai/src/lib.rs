@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! zynova-ai：供应商无关的 AI 助手模块。
 //!
 //! - 协议只认 OpenAI 兼容格式（DeepSeek / 任何兼容端点都能用）；

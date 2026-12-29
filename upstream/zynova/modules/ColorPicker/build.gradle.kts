@@ -6,6 +6,21 @@ plugins {
 }
 
 android {
+    // 代码物理分离：三类来源目录同属一个源集（见 meta/CODE_PROVENANCE.md）
+    sourceSets {
+        getByName("main") {
+            java.srcDirs(
+                "../ZalithLauncher2-Original/ColorPicker/kotlin",
+                "../ZyNova/ColorPicker/kotlin",
+                "../ZalithLauncher2-Modified/ColorPicker/kotlin"
+            )
+            kotlin.srcDirs(
+                "../ZalithLauncher2-Original/ColorPicker/kotlin",
+                "../ZyNova/ColorPicker/kotlin",
+                "../ZalithLauncher2-Modified/ColorPicker/kotlin"
+            )
+        }
+    }
     namespace = "com.movtery.colorpicker"
     compileSdk = 37
 

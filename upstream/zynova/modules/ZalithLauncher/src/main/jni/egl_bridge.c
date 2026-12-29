@@ -45,10 +45,12 @@
 EGLConfig config;
 struct PotatoBridge potatoBridge;
 
-void* loadTurnipVulkan(const char* driver_path, const char* native_dir, const char* cache_dir);
+void* loadCustomVulkan(const char* driver_lib, const char* native_dir, const char* cache_dir, const char* gpu_family);
+const char* getCustomDriverError(void);
 void calculateFPS();
 
 extern void updateMonitorSize(int width, int height);
+extern bool sdlBridgeIsRenderActive(void);
 
 EXTERNAL_API void pojavTerminate() {
     printf("EGLBridge: Terminating\n");
@@ -80,13 +82,14 @@ JNIEXPORT void JNICALL Java_com_movtery_zalithlauncher_bridge_ZLBridge_setupBrid
 
 JNIEXPORT void JNICALL
 Java_com_movtery_zalithlauncher_bridge_ZLBridge_releaseBridgeWindow(ABI_COMPAT JNIEnv *env, ABI_COMPAT jclass clazz) {
-    ANativeWindow_release(pojav_environ->pojavWindow);
+    if (pojav_environ->pojavWindow) ANativeWindow_release(pojav_environ->pojavWindow);
 }
 
 EXTERNAL_API void* pojavGetCurrentContext() {
     if (pojav_environ->config_renderer == RENDERER_VIRGL)
         return virglGetCurrentContext();
 
+    if (br_get_current == NULL) return NULL;
     return br_get_current();
 }
 
@@ -102,17 +105,24 @@ void load_vulkan() {
     //只有当env明确为"1"时才认为用户要「使用系统 Vulkan 驱动」；
     //旧条件只判断env是否存在，写成"0"也会被当成启用，导致 Turnip 不被加载
     if ((zinkPreferSystemDriver == NULL || strcmp(zinkPreferSystemDriver, "1") != 0) && deviceApiLevel >= 28) {
-#ifdef ADRENO_POSSIBLE
+#ifdef CUSTOM_VKDRIVER_POSSIBLE
+        const char* driver_lib = getenv("DRIVER_LIB");
+        const char* driver_gpu = getenv("DRIVER_GPU");
         const char* native_dir = getenv("DRIVER_PATH");
         const char* cache_dir = getenv("TMPDIR");
 
-        void* result = loadTurnipVulkan(NULL, native_dir, cache_dir);
+        void* result = loadCustomVulkan(driver_lib, native_dir, cache_dir, driver_gpu);
         if (result != NULL)
         {
-            printf("AdrenoSupp: Loaded Turnip, loader address: %p\n", result);
+            printf("DriverSupp: Loaded custom driver (%s), loader address: %p\n",
+                   (driver_lib && *driver_lib) ? driver_lib : "libvulkan_freedreno.so", result);
             set_vulkan_ptr(result);
             return;
         }
+
+        const char* driverError = getCustomDriverError();
+        printf("DriverSupp: Custom driver was not used, falling back to the system loader: %s\n",
+               (driverError && *driverError) ? driverError : "unknown reason");
 #endif
     }
 
@@ -123,7 +133,9 @@ void load_vulkan() {
 }
 
 int pojavInitOpenGL() {
+    /* POJAV_RENDERER 未设置时按 opengles3 兜底，绝不 strcmp(NULL) 崩 */
     const char *renderer = getenv("POJAV_RENDERER");
+    if (!renderer || !*renderer) renderer = "opengles3";
 
     if (!strncmp("opengles", renderer, 8))
     {
@@ -175,7 +187,8 @@ int pojavInitOpenGL() {
         setenv("OSMESA_NO_FLUSH_FRONTBUFFER", "1", false);
         setenv("MESA_GL_VERSION_OVERRIDE", "4.3", 1);
         setenv("MESA_GLSL_VERSION_OVERRIDE", "430", 1);
-        if (!strcmp(getenv("OSMESA_NO_FLUSH_FRONTBUFFER"), "1"))
+        const char *no_flush = getenv("OSMESA_NO_FLUSH_FRONTBUFFER");
+        if (no_flush && !strcmp(no_flush, "1"))
             printf("VirGL: OSMesa buffer flush is DISABLED!\n");
         loadSymbolsVirGL();
         virglInit();
@@ -207,6 +220,10 @@ EXTERNAL_API int pojavInit() {
         printf("Failed to attach Java-side JNIEnv to GLFW thread\n");
         return 0;
     }
+    if (!pojav_environ->pojavWindow) {
+        printf("pojavInit: native window is NULL\n");
+        return 0;
+    }
     ANativeWindow_acquire(pojav_environ->pojavWindow);
     pojav_environ->savedWidth = ANativeWindow_getWidth(pojav_environ->pojavWindow);
     pojav_environ->savedHeight = ANativeWindow_getHeight(pojav_environ->pojavWindow);
@@ -226,6 +243,7 @@ EXTERNAL_API void pojavSetWindowHint(int hint, int value) {
             break;
         case GLFW_OPENGL_API: {
             const char *renderer = getenv("POJAV_RENDERER");
+            if (!renderer || !*renderer) renderer = "opengles3";
             if (!strncmp("opengles", renderer, 8)) {
                 pojav_environ->config_renderer = RENDERER_GL4ES;
             } else if (!strcmp(renderer, "vulkan_zink")) {
@@ -236,8 +254,9 @@ EXTERNAL_API void pojavSetWindowHint(int hint, int value) {
             break;
         }
         default:
-            printf("GLFW: Unimplemented API 0x%x\n", value);
-            abort();
+            /* 未知 API 只记日志忽略，绝不 abort 杀游戏进程 */
+            printf("GLFW: Unimplemented API 0x%x (ignored)\n", value);
+            break;
     }
 }
 
@@ -258,6 +277,9 @@ EXTERNAL_API void pojavSwapBuffers() {
 }
 
 EXTERNAL_API void pojavMakeCurrent(void* window) {
+    // SDL 渲染期间由 SDL 管理当前 context，GLFW 不得切换或解绑（同步上游 #2400）
+    if (sdlBridgeIsRenderActive()) return;
+
     if (pojav_environ->config_renderer == RENDERER_VK_ZINK
      || pojav_environ->config_renderer == RENDERER_GL4ES)
     {
@@ -286,7 +308,9 @@ void* maybe_load_vulkan() {
     // 1. it's easier to do that
     // 2. it won't break if something will try to load vulkan and osmesa simultaneously
     if(getenv("VULKAN_PTR") == NULL) load_vulkan();
-    return (void*) strtoul(getenv("VULKAN_PTR"), NULL, 0x10);
+    const char *vulkan_ptr = getenv("VULKAN_PTR");
+    if (!vulkan_ptr || !*vulkan_ptr) return NULL;
+    return (void*) strtoul(vulkan_ptr, NULL, 0x10);
 }
 
 static int frameCount = 0;

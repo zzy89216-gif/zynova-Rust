@@ -1018,7 +1018,6 @@
     <string name="download_install_warning_mobile_data">Đang dùng mạng di động, tốn data đó.</string>
     <string name="game_vulkan_check_title">Kiểm tra Vulkan</string>
     <string name="game_vulkan_check_version">Vulkan: %s</string>
-    <string name="game_vulkan_check_turnip">Dùng Turnip: %s</string>
     <string name="game_vulkan_check_unsupp">Thiết bị không hỗ trợ Vulkan chạy MC 26.4 Snapshot 1</string>
     <string name="game_vulkan_check_supp">Thiết bị có thể dùng Vulkan chạy MC 26.4 Snapshot 1</string>
     <string name="account_label_server_url">URL server</string>
@@ -1312,6 +1311,7 @@ Hãy cài thủ công, nếu không trò chơi có thể bị treo khi khởi ch
     <string name="onboarding_next">Tiếp</string>
     <string name="onboarding_prev">Trước</string>
     <string name="onboarding_finish_docs">Đã đọc hết — chọn nhóm tuổi</string>
+    <string name="onboarding_finish_docs_reconfirm">Đã đọc hết — đồng ý và tiếp tục</string>
     <string name="onboarding_age_under18">Dưới 18</string>
     <string name="onboarding_age_adult">Từ 18 trở lên</string>
     <string name="onboarding_age_note">Hãy trả lời trung thực. Ở nơi luật yêu cầu, độ tuổi ảnh hưởng tới thời gian chơi.</string>

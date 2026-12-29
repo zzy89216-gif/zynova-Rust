@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! 依赖解析：把版本列表（真实拉取或 fixture 模拟皆可）按 `required` 依赖
 //! 展开成扁平下载清单。
 //!

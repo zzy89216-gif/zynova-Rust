@@ -125,3 +125,13 @@ java {
         languageVersion.set(JavaLanguageVersion.of(17))
     }
 }
+// 代码物理分离：三类来源目录同属一个源集（见 meta/CODE_PROVENANCE.md）
+sourceSets {
+    main {
+        java.srcDirs(
+            "../../ZalithLauncher2-Original/LWJGL-3.4.1/java",
+            "../../ZyNova/LWJGL-3.4.1/java",
+            "../../ZalithLauncher2-Modified/LWJGL-3.4.1/java"
+        )
+    }
+}

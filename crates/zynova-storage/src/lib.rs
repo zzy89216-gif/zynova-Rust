@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! zynova-storage：结构化数据存储。
 //!
 //! SQLite 单文件数据库，带版本化 schema 迁移。所有查询走

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! 下载引擎核心：调度器、分段下载、续传、校验与生命周期管理。
 
 use std::collections::{BinaryHeap, HashMap};

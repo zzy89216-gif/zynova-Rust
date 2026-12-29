@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! 配置管理器：加载、更新、保存（原子写 + 备份 + 损坏自愈）。
 
 use std::path::{Path, PathBuf};

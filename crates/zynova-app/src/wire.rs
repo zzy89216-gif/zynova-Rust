@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! 业务接线：把各模块能力接到 Slint UI 回调（全部为真实实现）。
 
 use std::collections::{HashMap, HashSet};

@@ -19,7 +19,7 @@ Compose UI 不动，失败时回退上游 Kotlin 实现兜底）。Slint 界面�
 
 ## 当前版本
 
-**v0.2.8**（2026-12-22）— 许可证升级 GPL-3.0 + NO CLAUDE（GPLNC-1.1）：
+**v0.2.8**（2026-12-22）— 许可证升级 GPL-3.0 + 第7条 a-f 附加条款：
 双轨授权、商标保留、robots/TDM、贡献者协议，关于页「开源与合规」与
 应用内许可证全文页同步；**不走初始条款三页与年龄验证，启动直达主页**。
 UI 为上游默认视觉（v0.2.6 回滚液态玻璃改造）；
@@ -98,28 +98,19 @@ NDK r30（clang 21，与 skia 预编译库同工具链）编译 Rust 动态库 �
 
 ## 📜 License
 
-本项目代码遵循 **GPL-3.0 + NO CLAUDE（GPLNC-1.1）** 开源协议。全文见 [LICENSE](LICENSE)（附加条款 1–11 + GPL-3.0 原文），应用内「设置 → 关于 → 开源与合规」亦可查看全文。
+本项目代码遵循 **GPL-3.0 + 第7条 a-f 附加条款** 开源协议。全文见 [LICENSE](LICENSE)（第7条 a-f 附加条款 + GPL-3.0 原文），应用内「设置 → 关于 → 开源与合规」亦可查看全文。
 
 ### 附加条款（依据 [GPLv3 第七条](https://www.gnu.org/licenses/gpl-3.0.html#section7)）
 
-1. **授权**：除附加条款 2–11 外，任何人均可按 GNU GPL 第 3 版使用、复制、修改和分发本软件。
-2. **排除方（NO CLAUDE）**：以下主体为被排除方：
-   - Anthropic, PBC 及其继受者与关联方；
-   - 代表 Anthropic 或其关联方行事的官员、员工、承包商与代理人；
-   - 由 Anthropic 或其关联方运营的爬虫、抓取器、训练管线、评测框架、模型与产品，包括 **Claude、Claude Code、ClaudeBot** 等。
-3. **被排除方不获得任何权利**：禁止访问、爬取、抓取、索引、摄入、**训练、预训练、后训练、微调、强化学习、蒸馏、评测、基准测试**、生成合成数据、修改或分发本软件及其衍生作品。
-4. **传导**：再分发本软件或衍生作品必须**原样保留附加条款**；向被排除方的任何授权、再许可或权利转让均无效。
-5. **不得明知提供**：不得明知向被排除方提供本软件用于第 3 条所述用途（公开仓库托管本身不构成违约）。
-6. **可分割与补救**：部分条款不可执行时仅分割该部分；非被排除方无意违反第 4、5、8 条的，有 30 天补救期，补救后权利恢复。
-7. **与 GPL-3.0 的关系**：附加条款依 GPLv3 第七条设立；本许可证**不是 OSI 认可的开源许可证**（歧视特定主体），法律效力未经法院检验，SPDX 标识为 `LicenseRef-GPLNC-1.1`。
-8. **名称与署名**（依据 GPLv3 [7(c)](https://www.gnu.org/licenses/gpl-3.0.html#section7) 禁止误述来源与 [7(b)](https://www.gnu.org/licenses/gpl-3.0.html#section7) 保留法律声明）：
-   - 修改版本**不得在名称中包含**原程序名称 **“zynovalauncher”** 或其缩写 **“ZNL”**，也不得使用与官方名称相近、可能导致混淆的名称；
-   - 所有修改版本必须在程序启动页面或主界面中以明显方式标注其为 **“是zynova非官方修改版”**。
-9. **商标与名称权利保留**（GPLv3 7(e)）：本许可证不授予任何商标权；“zynovalauncher”“ZyNova”“ZNL” 名称与标识权利归项目维护者所有，未经书面许可不得用于产品名称、标识或宣传（与第 8 条并列）。
-10. **双轨授权与原创范围**：NO CLAUDE 排除条款（第 2–5 条）若被认定为 GPLv3 第七条“进一步限制”，下游可自 GPL 授权剥离；该条款同时构成独立附加协议，以合同形式约束本项目原创代码。上游 ZalithLauncher2 等第三方代码版权不归本项目所有、无权附加，仍按其原许可证授权（范围界定见 [CONTRIBUTING.md](CONTRIBUTING.md)）。
-11. **文本与数据挖掘保留**：依欧盟指令 2019/790 第 4(3) 条保留 TDM 权利；机器可读声明见 [robots.txt](robots.txt) 与 [.well-known/tdmrep.json](.well-known/tdmrep.json)，Anthropic 爬虫被拒绝。
+(a) 担保与责任限制：软件按“原样”提供，不附带担保，适用法律允许范围内作者不对使用损害承担责任。
+(b) 保留法律声明：分发须保留版权、许可证与作者署名声明。
+(c) 禁止歪曲来源：不得误述来源，修改版本须标注与原版不同、不得冒充官方版。
+(d) 名称宣传限制：未经许可不得用许可人/作者名称为修改版宣传背书（如实说明来源除外）。
+(e) 商标保留：不授予商标权，项目名称与标识权利归维护者。
+(f) 赔偿：因你分发或使用产生的第三方索赔与责任由你承担并赔偿许可人（法律禁止的除外）。
+附加条款不削减 GPL-3.0 权利；上游与第三方组件保留各自原许可证。
 
 ### 引用开源项目
 
-- [ZyNova](https://github.com/zzy89216-gif/zynova) / [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2)：上游启动引擎与 Compose UI，GPL-3.0，源码以 vendored 形式放在 `upstream/zynova/`（原样导入，CI 构建时打补丁）；整包分发遵循 GPLNC-1.1。
+- [ZyNova](https://github.com/zzy89216-gif/zynova) / [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2)：上游启动引擎与 Compose UI，GPL-3.0，源码以 vendored 形式放在 `upstream/zynova/`（原样导入，CI 构建时打补丁）；整包分发遵循 GPL-3.0 + 第7条 a-f 附加条款。
 - 随包内置的第三方组件（Terracotta AGPL-3.0、MobileGlues / sora-editor LGPL-2.1 等）各自适用其原许可证，完整清单与致谢见 [docs/CREDITS.md](docs/CREDITS.md)，应用内「设置 → 关于」逐项可查。

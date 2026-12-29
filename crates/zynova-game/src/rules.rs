@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! 启动规则求值。
 //!
 //! 实现 Mojang 版本 JSON 中 `rules` 字段的判定语义：

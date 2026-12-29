@@ -1,3 +1,5 @@
+@file:Suppress("DEPRECATION")
+
 import com.android.build.api.variant.impl.VariantOutputImpl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -31,12 +33,9 @@ val defaultKeyPassword = project.findProperty("default_key_password") as? String
 val defaultCurseForgeApiKey = project.findProperty("curseforge_api_key") as? String
 
 /**
- * 只发布**一个**通用版 APK：包含全部 ABI（arm64-v8a / armeabi-v7a / x86 / x86_64）。
- *
- * 维护者 2026-11 决定：取消单独的 `arm64` 体积优化版。
- * 原因：两个包对用户的区分成本高于省下的体积，且「测试渲染器」（LTW-Turbo）本来就放在
- * `src/main/jniLibs/arm64-v8a`，通用版已经包含，arm64 版并没有多出任何功能。
- * 之后发版只出 `ZyNova-<版本>.apk` + `mapping.universal.zip`。
+ * 发版出全架构：通用包 `ZyNova-<版本>.apk`（全部 ABI，官网/README 只链这个）
+ * + 分架构包 `ZyNova-<版本>-<abi>.apk`（arm64-v8a / armeabi-v7a / x86 / x86_64，
+ * 只在 Release 资产里提供）+ `mapping.universal.zip`。
  */
 val projectArch: String = "all"
 
@@ -57,6 +56,33 @@ fun getKeyFromLocal(envKey: String, fileName: String? = null, default: String? =
 }
 
 android {
+    // 代码物理分离：三类来源目录同属一个源集，包名不变（见 meta/CODE_PROVENANCE.md）
+    sourceSets {
+        getByName("main") {
+            java.srcDirs(
+                "../ZalithLauncher2-Original/ZalithLauncher/java",
+                "../ZyNova/ZalithLauncher/java",
+                "../ZalithLauncher2-Modified/ZalithLauncher/java"
+            )
+            kotlin.srcDirs(
+                "../ZalithLauncher2-Original/ZalithLauncher/java",
+                "../ZyNova/ZalithLauncher/java",
+                "../ZalithLauncher2-Modified/ZalithLauncher/java"
+            )
+        }
+        getByName("test") {
+            java.srcDirs(
+                "../ZalithLauncher2-Original/ZalithLauncher-test/java",
+                "../ZyNova/ZalithLauncher-test/java",
+                "../ZalithLauncher2-Modified/ZalithLauncher-test/java"
+            )
+            kotlin.srcDirs(
+                "../ZalithLauncher2-Original/ZalithLauncher-test/java",
+                "../ZyNova/ZalithLauncher-test/java",
+                "../ZalithLauncher2-Modified/ZalithLauncher-test/java"
+            )
+        }
+    }
     namespace = zalithPackageName
     compileSdk = 37
 
@@ -92,6 +118,15 @@ android {
     productFlavors {
         create("universal") {
             dimension = "abi"
+        }
+    }
+
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            isUniversalApk = true
         }
     }
 
@@ -157,13 +192,13 @@ androidComponents {
         variant.outputs.forEach { output ->
             if (output is VariantOutputImpl) {
                 val baseName = "$launcherName-${if (variant.buildType == "release") launcherVersionFileTag else "Debug-$launcherVersionFileTag"}"
-                //只有一个 flavor，不再需要 ABI 后缀
-                output.outputFileName = "$baseName.apk"
+                //通用包无后缀（官网/README 只链它）；分架构包带 ABI 后缀，只进 Release 资产
+                val abi = output.filters.firstOrNull { it.filterType.name == "ABI" }?.identifier
+                output.outputFileName = if (abi.isNullOrBlank()) "$baseName.apk" else "$baseName-$abi.apk"
             }
         }
     }
 }
-
 
 kotlin {
     compilerOptions {
@@ -204,6 +239,7 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.ui)
     implementation(libs.androidx.appcompat)
+    implementation(libs.androidx.biometric)
     implementation(libs.androidx.webkit)
     implementation(libs.documentfile)
     implementation(libs.coil.compose)
@@ -254,7 +290,7 @@ dependencies {
     implementation(libs.fishnet)
     implementation(libs.process.phoenix)
     implementation(libs.lunarcalendar)
-    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar", "*.aar"))))
+    implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.jar", "*.aar"), "exclude" to listOf("*-sources.jar"))))
     //Safe
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
@@ -268,6 +304,8 @@ dependencies {
     implementation(libs.androidx.hilt.navigation.compose)
     //Test
     testImplementation(libs.junit)
+    //本地单测里用真 org.json（android.jar 里的是 stub，方法全返回默认值）
+    testImplementation("org.json:json:20240303")
     testImplementation(libs.mockwebserver3)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)

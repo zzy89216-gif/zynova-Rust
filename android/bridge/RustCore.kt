@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: LicenseRef-GPLNC-1.1 */
+/* SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7 */
 /*
  * Rust 底层服务的 Kotlin 入口（架构反转 v0.2.0）。
  *

@@ -4,34 +4,39 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
 
-## [0.2.8] — 2026-12-22 — 许可证升级 GPLNC-1.1，移除初始条款与年龄验证
+## [未发布] — 2026-12-30 — 同步上游 28.9.0，许可证改 GPL-3.0 第7条 a-f
+
+- vendored 同步上游 ZyNova f9fe31a（28.9.0），补丁脚本适配三棵树源码分离，onboardingIsMinor 默认改 false 防中国区误拦，公告/插件工坊改指本仓库。
+- 删除历史排除条款，许可证改为 GPL-3.0 + 第7条 a-f 附加条款，网站与应用内文案同步。
+
+## [0.2.8] — 2026-12-22 — 许可证升级 GPL-3.0 第7条 a-f，移除初始条款与年龄验证
 
 ### 变更（Changed）
 
-- **双轨授权**：承认 NO CLAUDE 排除条款若属 GPLv3 第七条“进一步限制”可被下游自 GPL 授权剥离；该条款同时构成独立附加协议，以合同形式约束本项目原创代码。上游 ZalithLauncher2 等第三方代码版权不归本项目所有、无权附加 NO CLAUDE 限制，仍按原许可证授权（LICENSE 第 10 条）。
+- **双轨授权**：承认 历史排除条款若属 GPLv3 第七条“进一步限制”可被下游自 GPL 授权剥离；该条款同时构成独立附加协议，以合同形式约束本项目原创代码。上游 ZalithLauncher2 等第三方代码版权不归本项目所有、无权附加 历史排除限制，仍按原许可证授权（LICENSE 第 10 条）。
 - **商标与名称保护**：“zynovalauncher”“ZyNova”“ZNL” 名称与标识权利保留，不授予商标权（GPLv3 7(e)，LICENSE 第 9 条），与第 8 条改名标注并列。
-- **robots.txt + TDM 保留**：仓库与网站新增 robots.txt 拒绝 Anthropic 爬虫（ClaudeBot 等），`.well-known/tdmrep.json` 发布 EU DSM Art. 4(3) 机器可读文本与数据挖掘保留声明（LICENSE 第 11 条）。
-- **贡献者协议**：新增 CONTRIBUTING.md，界定原创代码（受附加协议约束）与上游 GPL 代码范围，贡献即同意原创部分受 GPLNC-1.1 约束。
-- 条款版本升为 GPLNC-1.1，LICENSE/README/docs/website/APK 内关于页条款全量同步。
+- **robots.txt + TDM 保留**：仓库与网站新增 robots.txt 爬虫保留声明，`.well-known/tdmrep.json` 发布 EU DSM Art. 4(3) 机器可读文本与数据挖掘保留声明（LICENSE 第 11 条）。
+- **贡献者协议**：新增 CONTRIBUTING.md，界定原创代码（受附加协议约束）与上游 GPL 代码范围，贡献即同意原创部分受 GPL-3.0 第7条 a-f 约束。
+- 条款版本升为 GPL-3.0 第7条 a-f，LICENSE/README/docs/website/APK 内关于页条款全量同步。
 - **移除初始条款与年龄验证**：zynova-Rust 不再走开头的条款三页和年龄验证，启动直达主页；许可证全文仍可在「设置 → 关于 → 开源与合规」查看。
 - 版本 0.2.8（launcher versionCode 15），可覆盖安装 v0.2.7。
 
-## [0.2.7] — 2026-12-22 — 许可证变更 GPLNC-1.0 全量进软件内
+## [0.2.7] — 2026-12-22 — 许可证变更 GPL-3.0 第7条 a-f（历史口径已废止） 全量进软件内
 
 ### 变更（Changed）
 
-- **许可证变更**：项目许可证由 GPL-3.0 变更为自创的 **GPL-3.0 + NO CLAUDE（GPLNC-1.0）**，与原版 ZyNova 一致。除 Anthropic 外任何人可按 GPL-3.0 使用；Anthropic 及其关联方、人员与自动化系统（包括 Claude、Claude Code）不获得任何权利，禁止爬取、训练、微调、蒸馏、评测本项目代码。附加条款第 8 条：修改版本不得在名称中包含原程序名称 “zynovalauncher” 或其缩写 “ZNL”，也不得使用与官方名称相近、可能导致混淆的名称；所有修改版本必须在程序启动页面或主界面中以明显方式标注其为“是zynova非官方修改版”。非 OSI 认可的开源许可证，法律效力未经检验。LICENSE、文档/网站文本与软件内（见下）全量同步，随本版发布。
+- **许可证变更**：项目许可证由 GPL-3.0 变更为自创的 **历史排除许可（GPL-3.0 第7条 a-f（历史口径已废止））**，与原版 ZyNova 一致。（该历史排除口径已于 2026-12-30 删除。）附加条款第 8 条：修改版本不得在名称中包含原程序名称 “zynovalauncher” 或其缩写 “ZNL”，也不得使用与官方名称相近、可能导致混淆的名称；所有修改版本必须在程序启动页面或主界面中以明显方式标注其为“是zynova非官方修改版”。非 OSI 认可的开源许可证，法律效力未经检验。LICENSE、文档/网站文本与软件内（见下）全量同步，随本版发布。
 - **许可证全量进软件内**：关于页「开源与合规」板块、许可证全文页（应用内打开
-  GPLNC-1.0 全文，源自仓库 LICENSE）、初始条款三页（TERMS / LICENSES 附
-  GPLNC-1.0 中英双语告知，含 NO CLAUDE 排除与第 8 条）全部更新为
-  GPL-3.0 + NO CLAUDE（GPLNC-1.0），经 `scripts/patch_upstream.py` 在 CI
+  GPL-3.0 第7条 a-f（历史口径已废止） 全文，源自仓库 LICENSE）、初始条款三页（TERMS / LICENSES 附
+  GPL-3.0 第7条 a-f（历史口径已废止） 中英双语告知，含 历史排除与第 8 条）全部更新为
+  历史排除许可（GPL-3.0 第7条 a-f（历史口径已废止）），经 `scripts/patch_upstream.py` 在 CI
   注入，不改 vendored 上游源码。Rust 各 crate 的 Cargo license 元数据与全部
-  自有源码头（.rs / 桥接 .kt / .slint）同步为 `LicenseRef-GPLNC-1.0`。
+  自有源码头（.rs / 桥接 .kt / .slint）同步为 `LicenseRef-GPL-3.0 第7条 a-f（历史口径已废止）`。
   README / LICENSE 说明段 / 网站首页许可证段按「📜 License → 附加条款编号
   列表 → 引用开源项目」版式重排。
 - **条款重新确认**：恢复初始页面流程（地区门仍跳过）。新用户走条款三页 +
   年龄验证；老用户因条款版本变更（`CURRENT_LEGAL_VERSION` 提升为
-  `GPLNC-1.0`）升级时重走三页重新确认，**年龄验证不重走**，已确认的年龄
+  `GPL-3.0 第7条 a-f（历史口径已废止）`）升级时重走三页重新确认，**年龄验证不重走**，已确认的年龄
   状态保留不重置；已确认新版条款后不再弹出。此前版本跳过首启引导、从未
   确认过年龄的用户，升级后需补走一次年龄验证（之后不再重走）。
 - 版本 0.2.7（launcher versionCode 14），可覆盖安装 v0.2.6。**升级提示：

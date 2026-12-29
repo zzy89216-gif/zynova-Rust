@@ -3,6 +3,21 @@ plugins {
 }
 
 android {
+    // 代码物理分离：三类来源目录同属一个源集（见 meta/CODE_PROVENANCE.md）
+    sourceSets {
+        getByName("main") {
+            java.srcDirs(
+                "../ZalithLauncher2-Original/InputMap/java",
+                "../ZyNova/InputMap/java",
+                "../ZalithLauncher2-Modified/InputMap/java"
+            )
+            kotlin.srcDirs(
+                "../ZalithLauncher2-Original/InputMap/java",
+                "../ZyNova/InputMap/java",
+                "../ZalithLauncher2-Modified/InputMap/java"
+            )
+        }
+    }
     namespace = "com.movtery.inputmap"
     compileSdk {
         version = release(37)

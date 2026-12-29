@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! 测试用最小 HTTP 服务器：支持 Range / 慢速 / 中途断开模拟。
 #![allow(dead_code)]
 

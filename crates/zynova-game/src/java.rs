@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! Java 运行时：发现、版本探测与 Adoptium JRE 下载计划。
 //!
 //! - 发现：扫描 `jres_dir`（每项形如 `<名称>/bin/java`）、`JAVA_HOME` 与

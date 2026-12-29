@@ -9,8 +9,12 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
+    <!-- 旧版存储权限只在 Android 10 及以下申请（11+ 走 MANAGE_EXTERNAL_STORAGE），
+         加 maxSdkVersion 避免在新系统上声明用不到的权限（低危汇总权限面清理） -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -27,6 +31,13 @@
 
     <!-- 樱花内网穿透：引导用户把启动器加入电池优化白名单，避免息屏后 frpc 被杀 -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- 插件工坊：下载插件 APK 后调系统安装器（用户在系统界面确认，启用仍需警告+锁屏验密） -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- 插件管理：点「卸载」调系统卸载确认框。没声明这个权限时，
+         ACTION_DELETE 在新系统上会被静默拦截，点了没反应（28.7.8 真机反馈） -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <application
         android:name=".ZLApplication"
@@ -271,6 +282,14 @@
         <package android:name="net.kdt.pojavlaunch.ffmpeg"/>
         <intent>
             <action android:name="android.intent.action.MAIN" />
+        </intent>
+        <!-- 插件发现：声明了此 action 的独立 APK Service 会被识别为 ZyNova 插件（独立进程） -->
+        <intent>
+            <action android:name="com.zynova.plugin.EXTENSION" />
+        </intent>
+        <!-- 插件全屏页面发现 -->
+        <intent>
+            <action android:name="com.zynova.plugin.EXTENSION_PAGE" />
         </intent>
     </queries>
 </manifest>

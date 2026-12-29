@@ -1,3 +1,156 @@
+ZyNova Launcher — License
+GPL-3.0 with Additional Terms under Section 7 of GPLv3
+
+Copyright (C) 2026 ZyNova contributors
+
+======================================================================
+中文说明（非法律文本，仅供理解；如有冲突，以下方英文条款为准）
+
+本项目遵循 GNU 通用公共许可证第 3 版（GPL-3.0），并依据 GPLv3
+第七条附加以下条款。许可证适用范围与权利说明：
+  (1) 附加条款仅适用于维护者拥有版权或已获充分授权的原创材料；
+      不改变上游 ZalithLauncher2 与第三方组件的原许可证，本项目
+      无权也不对它们附加条款。
+  (2) 本许可证不得解释为撤销或削减接收者依 GPL-3.0 已取得的
+      权利；GPL-3.0 授予的权利在满足其条件时不可撤销，附加
+      条款仅为 GPLv3 第七条明确允许的六类条款。
+  (3) 代码授权不授予商标权；版权许可与名称、标识、官方身份
+      相互独立，取得代码权利不等于取得名称或官方身份权利。
+  (4) 本许可证不追溯撤销此前版本已授予的授权；此前版本按其
+      发布时随附的许可证条款授权。
+  (5) 适用范围、源文件声明与上游归属，以实际发布的许可证文件
+      和源代码中的声明为准。
+
+附加条款（依据 GPLv3 第七条）：
+  1. 免责（7(a)）：软件按「现状」提供，无任何担保；使用风险
+     自负，包括账号、存档与设备问题。
+  2. 保声明（7(b)）：分发时保留版权声明、许可证文本与归属
+     标注，不得移除或遮挡；应用内「关于 / 开源与合规」页的
+     法律声明须保留，原作者归属行不得删除。
+  3. 改版标注（7(c)）：修改版本名称不得包含 "zynovalauncher"
+     或 "ZNL" 及相近混淆名称；须在启动页或主界面明显标注
+     「是zynova非官方修改版」；不得冒充官方版本，须更换包名与
+     更新地址，不得让修改版接入官方更新通道/API（以免魔改包
+     误连官方通道造成统计污染或鉴权问题）；本条不禁止下游自建
+     更新机制，也不限制从源码编译。
+  4. 名称宣传限制（7(d)）：未经许可，不得用作者名义或 ZyNova
+     名称为修改版背书、宣传或暗示官方合作。
+  5. 商标保留（7(e)）："ZyNova""zynovalauncher""ZNL" 名称与
+     图标标志权利保留，本许可证不授予商标权；修改版须更换
+     图标，不得沿用官方图标。商标使用政策见 TRADEMARK.md；
+     注意存在多个不同领域的同名 "ZyNova" 产品/公司，本项目
+     与它们无任何关联，商标主张限于 Minecraft 启动器语境，
+     不声称全球独占。
+  6. 赔偿（7(f)）：仅当分发者向接收者额外承诺担保或承担合同
+     责任、且该承诺直接使原作者承担责任时，分发者须就该直接
+     责任赔偿原作者。合法修改与再分发本身不产生赔偿义务。
+
+引用开源项目：本项目基于 ZalithLauncher2（GPL-3.0）开发；源自
+上游的部分仍可从其原始来源按 GPL-3.0 获得。第三方组件与各自
+的许可证见 meta/THIRD_PARTY_NOTICES.md。
+======================================================================
+
+HOW THIS LICENSE WORKS
+
+This License consists of (a) the GNU General Public License version 3
+("GPL-3.0"), reproduced in full and unmodified below, and (b) the
+Additional Terms below, adopted pursuant to Section 7 of GPL-3.0.
+Each Additional Term is of a kind expressly permitted by Section
+7(a)-(f) of GPL-3.0.
+
+Scope and rights:
+(1) The Additional Terms apply only to original material in which
+    the maintainer holds copyright or has obtained sufficient
+    authorization to apply them. They do not change the original
+    licenses of upstream ZalithLauncher2 code or third-party
+    components (GPL-3.0, AGPL-3.0, LGPL, Apache-2.0, MIT, etc.);
+    this project does not and cannot attach additional terms to
+    them. See meta/THIRD_PARTY_NOTICES.md.
+(2) Nothing in this License shall be construed to revoke or reduce
+    rights a recipient has obtained under GPL-3.0. Rights granted
+    under GPL-3.0 are irrevocable provided its conditions are met;
+    the Additional Terms are limited to the six kinds expressly
+    permitted by Section 7 of GPLv3.
+(3) The copyright license grants no trademark rights. Copyright
+    licensing is independent of names, logos and official status:
+    obtaining rights in the code does not confer any right to the
+    project name, marks or official identity.
+(4) This License does not retroactively revoke licenses granted
+    for earlier versions; earlier versions remain licensed under
+    the license terms that accompanied them when released.
+(5) Scope, source-file notices and upstream attribution are as
+    stated in the license files and source-code notices as
+    actually published.
+
+ADDITIONAL TERMS (index: Term 1 §7(a) disclaimer; Term 2 §7(b)
+notices; Term 3 §7(c) marking; Term 4 §7(d) names/publicity;
+Term 5 §7(e) trademark; Term 6 §7(f) indemnification. See NOTICE.)
+
+1. DISCLAIMER OF WARRANTY (GPLv3 Section 7(a)).
+   The Program is provided "as is", without warranty of any kind,
+   express or implied, including but not limited to the warranties
+   of merchantability and fitness for a particular purpose. You use
+   the Program entirely at your own risk, including any risk to
+   your accounts, saved games and data, and your device. This
+   supplements Sections 15 and 16 of GPL-3.0.
+
+2. PRESERVATION OF NOTICES (GPLv3 Section 7(b)).
+   When you convey the Program or a modified version, you must
+   preserve the copyright notices, this License (including these
+   Additional Terms), and the author attributions, and must not
+   remove or obscure them. The legal notices displayed in the
+   application's "About / Open source & compliance" section (or
+   equivalent Appropriate Legal Notices) must be preserved, and
+   the original authors' attribution lines must not be deleted.
+
+3. MARKING OF MODIFIED VERSIONS (GPLv3 Section 7(c)).
+   (a) A modified version must not include "zynovalauncher" or
+       "ZNL" in its name, and must not use a confusingly similar
+       name.
+   (b) Every modified version must prominently state on its start
+       page or main interface that it is an unofficial modified
+       version of ZyNova: 「是zynova非官方修改版」.
+   (c) A modified version must not present itself as the official
+       version, and must change its package name (application ID)
+       and its update address. It must not connect to the official
+       update channel/API, so that modified builds do not pollute
+       official statistics or cause authentication problems. This
+       does not prohibit downstream builds from providing their
+       own update mechanism, and does not restrict building from
+       source.
+
+4. LIMITS ON USE OF NAMES FOR PUBLICITY (GPLv3 Section 7(d)).
+   Without prior written permission, you must not use the authors'
+   names or the name "ZyNova" to endorse or promote a modified
+   version, or to imply official cooperation, sponsorship or
+   endorsement. Truthful statements of origin (for example,
+   "based on ZyNova") are permitted.
+
+5. NO TRADEMARK LICENSE (GPLv3 Section 7(e)).
+   All rights in the names "ZyNova", "zynovalauncher" and "ZNL"
+   and in the project's icon and logos are reserved. This License
+   grants no rights under trademark law. A modified version must
+   use a different icon and must not reuse the official icon.
+   See TRADEMARK.md for the trademark use policy. Note that
+   several unrelated products and companies in other fields also
+   use the name "ZyNova"; this project is not affiliated with any
+   of them, its trademark claims are limited to the context of
+   Minecraft launchers, and it does not claim worldwide exclusive
+   rights in the name.
+
+6. INDEMNIFICATION (GPLv3 Section 7(f)).
+   Only where you convey the Program or a modified version with
+   contractual assumptions of liability or warranty to the
+   recipient, and those assumptions directly impose liability on
+   the licensors or authors of this project, must you indemnify
+   them for that directly imposed liability. Lawful modification
+   and redistribution by themselves create no indemnity duty.
+
+======================================================================
+FULL TEXT OF THE GNU GENERAL PUBLIC LICENSE VERSION 3 FOLLOWS,
+REPRODUCED WITHOUT MODIFICATION.
+======================================================================
+
                     GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
 

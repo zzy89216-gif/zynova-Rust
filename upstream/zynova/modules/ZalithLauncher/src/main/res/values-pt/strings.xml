@@ -872,7 +872,6 @@
     <string name="game_vulkan_check_title">Verificar Vulkan</string>
     <string name="game_vulkan_check_text">Verifique se o seu dispositivo é compatível com a execução do Minecraft 26.4 Snapshot 1 ou superior com Vulkan. Os resultados são apenas para referência.</string>
     <string name="game_vulkan_check_version">Versão do Vulkan: %s</string>
-    <string name="game_vulkan_check_turnip">A usar Turnip: %s</string>
     <string name="game_vulkan_check_extensions">Extensões necessárias:</string>
     <string name="game_vulkan_check_missing_extensions">Extensões ausentes:</string>
     <string name="game_vulkan_check_features">Recursos necessários:</string>
@@ -1286,6 +1285,7 @@
     <string name="onboarding_next">Seguinte</string>
     <string name="onboarding_prev">Anterior</string>
     <string name="onboarding_finish_docs">Tudo lido — escolher grupo de idade</string>
+    <string name="onboarding_finish_docs_reconfirm">Tudo lido — concordar e continuar</string>
     <string name="onboarding_age_under18">Menos de 18</string>
     <string name="onboarding_age_adult">18 ou mais</string>
     <string name="onboarding_age_note">Responda com sinceridade. Onde a lei o exige, a idade afeta o tempo de jogo disponível.</string>

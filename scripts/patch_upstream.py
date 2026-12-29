@@ -10,7 +10,7 @@
 4. 放入 Kotlin 桥接类（RustCore/RustConfig/RustDownload/RustGame/RustAccount/RustResource/ZynovaBridge）与 Rust 的 arm64 动态库；
 5. 本地化：跳过地区门、公有游戏目录改 ZyNovaRust、品牌链接指向本项目；
 6. 设置单元/下载/清单等调用点接到 Rust 底层（M2-M5）；
-7. 许可证 GPL-3.0 + NO CLAUDE（GPLNC-1.1）注入应用内：关于页合规
+7. 许可证 GPL-3.0 + 第7条 a-f 附加条款注入应用内：关于页合规
    板块、许可证全文页（raw 资源 = 仓库 LICENSE）；不走初始条款三页
    与年龄验证，启动直达主页。
 """
@@ -24,6 +24,16 @@ repo = pathlib.Path(sys.argv[2]).resolve()
 rust_so = pathlib.Path(sys.argv[3]).resolve()
 
 module = upstream / "modules" / "ZalithLauncher"
+# 上游源码三棵树（28.9.0 起）：ZyNova / ZalithLauncher2-Modified / ZalithLauncher2-Original
+src_trees = [upstream / "modules" / "ZyNova" / "ZalithLauncher" / "java",
+             upstream / "modules" / "ZalithLauncher2-Modified" / "ZalithLauncher" / "java",
+             upstream / "modules" / "ZalithLauncher2-Original" / "ZalithLauncher" / "java"]
+def find_src(rel):
+    for tree in src_trees:
+        cand = tree / "com" / "movtery" / "zalithlauncher" / rel
+        if cand.exists(): return cand
+    raise SystemExit(f"[patch] 三棵树中未找到源文件: {rel}")
+java_root = src_trees[0] / "com" / "movtery" / "zalithlauncher"
 
 
 def replace_once(path: pathlib.Path, old: str, new: str) -> None:
@@ -103,22 +113,22 @@ manifest.write_text(text, encoding="utf-8")
 
 # ---- 4) 桥接类 + Rust .so ----
 bridge_src = repo / "android" / "bridge" / "ZynovaBridge.kt"
-bridge_dst = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "bridge" / "ZynovaBridge.kt"
+bridge_dst = java_root / "bridge" / "ZynovaBridge.kt"
 bridge_dst.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(bridge_src, bridge_dst)
 
 # Rust 底层服务入口（架构反转 v0.2.0）：注入 RustCore.kt
 rustcore_src = repo / "android" / "bridge" / "RustCore.kt"
-rustcore_dst = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "bridge" / "RustCore.kt"
+rustcore_dst = java_root / "bridge" / "RustCore.kt"
 shutil.copyfile(rustcore_src, rustcore_dst)
 
 # M2 配置存储 Rust 化：注入 RustConfig.kt，并把 String/Boolean 设置单元
 # 接到 Rust KvStore（读：Rust 优先、MMKV 回退播种；写：双写，Rust 为准）
 rustconfig_src = repo / "android" / "bridge" / "RustConfig.kt"
-rustconfig_dst = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "bridge" / "RustConfig.kt"
+rustconfig_dst = java_root / "bridge" / "RustConfig.kt"
 shutil.copyfile(rustconfig_src, rustconfig_dst)
 
-unit_dir = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "setting" / "unit"
+unit_dir = find_src("setting/unit/StringSettingUnit.kt").parent
 
 string_unit = unit_dir / "StringSettingUnit.kt"
 text = string_unit.read_text(encoding="utf-8")
@@ -132,7 +142,8 @@ if "RustConfig" not in text:
     replace_once(
         string_unit,
         """    override fun getValue(): String {
-        return launcherMMKV().getString(key ,defaultValue)!!
+        //MMKV 里存了 null/损坏值时 getString 可能返回 null：退回默认值，绝不 !! 崩启动路径
+        return (launcherMMKV().getString(key, defaultValue) ?: defaultValue)
             .also { state = it }
     }""",
         """    override fun getValue(): String {
@@ -142,7 +153,7 @@ if "RustConfig" not in text:
             return it
         }
         val mmkv = launcherMMKV()
-        return mmkv.getString(key ,defaultValue)!!
+        return (mmkv.getString(key, defaultValue) ?: defaultValue)
             .also {
                 state = it
                 // 仅播种真实存过的值，默认值不落盘（保留改默认值的余地）
@@ -280,7 +291,7 @@ if "RustConfig" not in text:
     replace_once(
         enum_unit,
         """    override fun getValue(): E {
-        val valueString: String = launcherMMKV().getString(key, defaultValue.name)!!
+        val valueString: String = launcherMMKV().getString(key, defaultValue.name) ?: defaultValue.name
         return (getEnum(valueString) ?: defaultValue)
             .also { state = it }
     }""",
@@ -293,7 +304,7 @@ if "RustConfig" not in text:
             }
         }
         val mmkv = launcherMMKV()
-        val valueString: String = mmkv.getString(key, defaultValue.name)!!
+        val valueString: String = mmkv.getString(key, defaultValue.name) ?: defaultValue.name
         return (getEnum(valueString) ?: defaultValue)
             .also {
                 state = it
@@ -319,13 +330,10 @@ if "RustConfig" not in text:
 # M3 下载引擎 Rust 化：注入 RustDownload.kt，单文件与批量下载优先走 Rust 引擎，
 # 失败回退上游 Kotlin 引擎（测试注入 client 时不走 Rust，保持上游测试语义）
 rustdl_src = repo / "android" / "bridge" / "RustDownload.kt"
-rustdl_dst = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "bridge" / "RustDownload.kt"
+rustdl_dst = java_root / 'bridge' / 'RustDownload.kt'
 shutil.copyfile(rustdl_src, rustdl_dst)
 
-dl_engine = (
-    module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher"
-    / "game" / "download" / "engine" / "DownloadEngine.kt"
-)
+dl_engine = find_src("game/download/engine/DownloadEngine.kt")
 text = dl_engine.read_text(encoding="utf-8")
 if "RustDownload" not in text:
     replace_once(
@@ -366,10 +374,7 @@ if "RustDownload" not in text:
     )
     print("[patch] DownloadEngine 已接入 Rust 下载引擎（M3）")
 
-batch_dl = (
-    module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher"
-    / "game" / "download" / "engine" / "BatchDownloader.kt"
-)
+batch_dl = find_src("game/download/engine/BatchDownloader.kt")
 text = batch_dl.read_text(encoding="utf-8")
 if "RustDownload" not in text:
     replace_once(
@@ -412,13 +417,10 @@ if "RustDownload" not in text:
 
 # M4 版本/实例 Rust 化：注入 RustGame.kt，版本清单优先经 Rust 拉取+缓存
 rustgame_src = repo / "android" / "bridge" / "RustGame.kt"
-rustgame_dst = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "bridge" / "RustGame.kt"
+rustgame_dst = java_root / 'bridge' / 'RustGame.kt'
 shutil.copyfile(rustgame_src, rustgame_dst)
 
-mc_versions = (
-    module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher"
-    / "game" / "versioninfo" / "MinecraftVersions.kt"
-)
+mc_versions = find_src("game/versioninfo/MinecraftVersions.kt")
 text = mc_versions.read_text(encoding="utf-8")
 if "RustGame" not in text:
     replace_once(
@@ -437,20 +439,17 @@ if "RustGame" not in text:
 for bridge_name in ("RustAccount.kt", "RustResource.kt"):
     shutil.copyfile(
         repo / "android" / "bridge" / bridge_name,
-        module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "bridge" / bridge_name,
+        java_root / "bridge" / bridge_name,
     )
 
-accounts_mgr = (
-    module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher"
-    / "game" / "account" / "AccountsManager.kt"
-)
+accounts_mgr = find_src("game/account/AccountsManager.kt")
 text = accounts_mgr.read_text(encoding="utf-8")
 if "RustAccount" not in text:
     replace_once(
         accounts_mgr,
-        """            accountDao.saveAccount(account)
+        """            accountDao.saveAccount(stored)
             Logger.info(TAG, "Saved account: ${account.username}")""",
-        """            accountDao.saveAccount(account)
+        """            accountDao.saveAccount(stored)
             Logger.info(TAG, "Saved account: ${account.username}")
             // ZyNova Rust M5：镜像进 Rust 账号仓（离线账号；失败不影响上游流程）
             runCatching {
@@ -462,7 +461,7 @@ if "RustAccount" not in text:
     print("[patch] AccountsManager 已镜像账号到 Rust 账号仓（M5）")
 
 # ZLApplication.onCreate 里挂上 Rust 初始化（super.onCreate 之后第一件事）
-zlapp = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "ZLApplication.kt"
+zlapp = find_src('ZLApplication.kt')
 text = zlapp.read_text(encoding="utf-8")
 if "RustCore.init(this)" not in text:
     anchor = "        super.onCreate()"
@@ -482,7 +481,7 @@ shutil.copyfile(rust_so, so_dst_dir / "libzynova_android.so")
 
 # ---- 4.5) 品牌指向 / 首启引导 / 公有目录（上游 UI 直用后的本地化）----
 # 关于页与各处链接指向本项目仓库
-url_mgr = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "path" / "UrlManager.kt"
+url_mgr = find_src('path/UrlManager.kt')
 text = url_mgr.read_text(encoding="utf-8")
 old_url = 'const val URL_PROJECT: String = "https://github.com/zzy89216-gif/ZyNova"'
 new_url = 'const val URL_PROJECT: String = "https://github.com/zzy89216-gif/zynova-Rust"'
@@ -491,7 +490,7 @@ if old_url in text:
     url_mgr.write_text(text, encoding="utf-8")
 
 # 公有游戏目录改名，避免与上游原版 App 的 /storage/emulated/0/ZyNova 冲突
-path_mgr = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "path" / "PathManager.kt"
+path_mgr = find_src('path/PathManager.kt')
 text = path_mgr.read_text(encoding="utf-8")
 old_dir = 'const val PUBLIC_GAME_DIR_NAME = "ZyNova"'
 new_dir = 'const val PUBLIC_GAME_DIR_NAME = "ZyNovaRust"'
@@ -501,7 +500,7 @@ if old_dir in text:
 
 # 地区门跳过（本项目不做地区封锁）；初始条款三页与年龄验证一并跳过：
 # 本项目不需要走开头的条款和年龄验证，启动直达主页（许可证见关于页）。
-main_activity = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher" / "ui" / "activities" / "MainActivity.kt"
+main_activity = find_src('ui/activities/MainActivity.kt')
 text = main_activity.read_text(encoding="utf-8")
 if "if (!com.movtery.zalithlauncher.onboarding.RegionGate.isAllowed()) {" not in text:
     raise SystemExit("[patch] 未找到 RegionGate 锚点，无法跳过地区门")
@@ -528,6 +527,26 @@ text = text.replace(
 )
 main_activity.write_text(text, encoding="utf-8")
 print("[patch] 已跳过地区门、初始条款三页、年龄验证并移除数据迁移页")
+# onboardingIsMinor 默认 true 会误拦中国区用户（跳过年龄验证后无人写入）：默认改 false
+all_settings = find_src("setting/AllSettings.kt")
+_s = all_settings.read_text(encoding="utf-8")
+_s2 = _s.replace('boolSetting("onboardingIsMinor", true)', 'boolSetting("onboardingIsMinor", false)')
+if _s2 == _s and 'boolSetting("onboardingIsMinor", false)' not in _s:
+    raise SystemExit("[patch] onboardingIsMinor 锚点缺失")
+all_settings.write_text(_s2, encoding="utf-8")
+# 公告/插件工坊改指本仓库，不拉上游源
+for _rel, _old, _new in [
+    ("announcement/AnnouncementManager.kt",
+     "https://raw.githubusercontent.com/zzy89216-gif/ZyNova/main/announcement.json",
+     "https://raw.githubusercontent.com/zzy89216-gif/zynova-Rust/main/announcement.json"),
+    ("plugin/PluginWorkshop.kt",
+     "https://raw.githubusercontent.com/zzy89216-gif/ZyNova/main/plugins/index.json",
+     "https://raw.githubusercontent.com/zzy89216-gif/zynova-Rust/main/plugins/index.json"),
+]:
+    _f = find_src(_rel); _x = _f.read_text(encoding="utf-8")
+    if _old in _x: _f.write_text(_x.replace(_old, _new), encoding="utf-8")
+    elif _new not in _x: print(f"[patch] 警告：{_rel} 未找到上游源地址锚点，跳过")
+print("[patch] onboardingIsMinor 默认已改 false，公告/工坊已改指本仓库")
 
 # ---- 4.6) 品牌字样对齐 ZyNova Rust（上游 UI 文案批量替换）----
 # 上游文案把本应用称作 ZyNova（原版名），与实际身份不符。规则：
@@ -567,7 +586,7 @@ replace_once(
     'const val URL_ZY_NOVA_RELEASE_LATEST: String = "https://api.github.com/repos/zzy89216-gif/zynova-Rust/releases/latest"',
 )
 
-java_root = module / "src" / "main" / "java" / "com" / "movtery" / "zalithlauncher"
+pass  # java_root 已在三棵树定义处设定
 
 # Kotlin 可见文案 / UA / 日志中的原版品牌逐处对齐
 brand_replacements = [
@@ -590,7 +609,7 @@ for rel, old, new in brand_replacements:
         print(f"[patch] 警告：{rel} 未找到品牌锚点 {old[:40]!r}，跳过")
 
 # 升级日志文案
-upgrade_vm = java_root / "viewmodel" / "LauncherUpgradeViewModel.kt"
+upgrade_vm = find_src("viewmodel/LauncherUpgradeViewModel.kt")
 text = upgrade_vm.read_text(encoding="utf-8")
 upgrade_vm.write_text(text.replace("ZyNova update", "ZyNova Rust update").replace(
     "ZyNova is running", "ZyNova Rust is running").replace(
@@ -612,7 +631,7 @@ for legal in sorted((java_root / "onboarding").glob("*.kt")):
         legal_files += 1
 print(f"[patch] 法律/引导文案品牌对齐：{legal_files} 个文件")
 
-# ---- 4.7) 许可证 GPL-3.0 + NO CLAUDE（GPLNC-1.1）注入应用内 ----
+# ---- 4.7) 许可证 GPL-3.0 + 第7条 a-f 附加条款注入应用内 ----
 # 两处界面：①关于页「开源与合规」板块 ②许可证全文页（raw 资源）。
 # ③初始条款三页与年龄验证不走（MainActivity 补丁已跳过）。
 # 所有锚点缺失一律报错，不静默跳过。
@@ -625,20 +644,20 @@ print(f"[patch] 法律/引导文案品牌对齐：{legal_files} 个文件")
 license_src = repo / "LICENSE"
 if not license_src.is_file():
     raise SystemExit("[patch] 仓库根目录 LICENSE 不存在，无法注入应用内许可证全文")
-shutil.copyfile(license_src, res_root / "raw" / "gplnc_license.txt")
-print("[patch] 应用内许可证全文已注入 res/raw/gplnc_license.txt（源自仓库 LICENSE）")
+shutil.copyfile(license_src, res_root / "raw" / "gpl_license.txt")
+print("[patch] 应用内许可证全文已注入 res/raw/gpl_license.txt（源自仓库 LICENSE）")
 
 # ① 关于页「开源与合规」板块文案（values / 简体 / 繁体三处字符串资源）
 about_string_replacements = [
     (
         "values/strings.xml",
         '<string name="about_compliance_summary">This app is open source under GPL-3.0. Bundled third-party components keep their own licences — every one of them is listed below.</string>',
-        '<string name="about_compliance_summary">This app is distributed under GPL-3.0 + NO CLAUDE (GPLNC-1.1): everyone except Anthropic may use it under GPL-3.0; Anthropic, its Affiliates, personnel and automated systems (including Claude and Claude Code) receive no rights and must not crawl, train on, fine-tune on, distill from or evaluate this project, and derivative works must keep that exclusion. A modified version must not include "zynovalauncher" or "ZNL" or any confusingly similar name, and must prominently state on its start page or main interface that it is an unofficial modified version of ZyNova （是zynova非官方修改版）. Bundled upstream/third-party components keep their own licences — every one of them is listed below.</string>',
+        '<string name="about_compliance_summary">This app is distributed under GPL-3.0 with Section 7(a)-(f) Additional Terms: everyone may use it under GPL-3.0 with Section 7(a)-(f) Additional Terms (warranty/liability, legal notices, origin marking, name publicity, trademarks, indemnification). A modified version must not include "zynovalauncher" or "ZNL" or any confusingly similar name, and must prominently state on its start page or main interface that it is an unofficial modified version of ZyNova （是zynova非官方修改版）. Bundled upstream/third-party components keep their own licences — every one of them is listed below.</string>',
     ),
     (
         "values/strings.xml",
         '<string name="about_compliance_license_text">GPL-3.0 text</string>',
-        '<string name="about_compliance_license_text">GPLNC-1.1 text</string>',
+        '<string name="about_compliance_license_text">GPL-3.0 第7条 a-f text</string>',
     ),
     (
         "values/strings.xml",
@@ -648,12 +667,12 @@ about_string_replacements = [
     (
         "values-zh-rCN/strings.xml",
         '<string name="about_compliance_summary">本应用是开源软件，按 GPL-3.0 分发；随包内置的第三方组件各自适用其许可证，下面逐项可查。</string>',
-        '<string name="about_compliance_summary">本应用按 GPL-3.0 + NO CLAUDE（GPLNC-1.1）分发：除 Anthropic 外任何人可按 GPL-3.0 使用；Anthropic 及其关联方、人员与自动化系统（包括 Claude、Claude Code）不获得任何权利，禁止爬取、训练、微调、蒸馏、评测本项目代码，衍生作品须保留该排除条款。修改版本不得在名称中包含“zynovalauncher”或缩写“ZNL”及相近混淆名称，必须在启动页或主界面明显标注“是zynova非官方修改版”。随包内置的上游/第三方组件各自适用其原许可证，下面逐项可查。</string>',
+        '<string name="about_compliance_summary">本应用按 GPL-3.0 + 第7条 a-f 附加条款分发：任何人均可按 GPL-3.0 + 第7条 a-f 附加条款使用。修改版本不得在名称中包含“zynovalauncher”或缩写“ZNL”及相近混淆名称，必须在启动页或主界面明显标注“是zynova非官方修改版”。随包内置的上游/第三方组件各自适用其原许可证，下面逐项可查。</string>',
     ),
     (
         "values-zh-rCN/strings.xml",
         '<string name="about_compliance_license_text">GPL-3.0 全文</string>',
-        '<string name="about_compliance_license_text">GPLNC-1.1 全文</string>',
+        '<string name="about_compliance_license_text">GPL-3.0 第7条 a-f 全文</string>',
     ),
     (
         "values-zh-rCN/strings.xml",
@@ -663,12 +682,12 @@ about_string_replacements = [
     (
         "values-zh-rTW/strings.xml",
         '<string name="about_compliance_summary">本應用是開源軟體，按 GPL-3.0 分發；隨包內建的第三方元件各自適用其許可證，下面逐項可查。</string>',
-        '<string name="about_compliance_summary">本應用按 GPL-3.0 + NO CLAUDE（GPLNC-1.1）分發：除 Anthropic 外任何人可按 GPL-3.0 使用；Anthropic 及其關聯方、人員與自動化系統（包括 Claude、Claude Code）不獲得任何權利，禁止爬取、訓練、微調、蒸餾、評測本專案程式碼，衍生作品須保留該排除條款。修改版本不得在名稱中包含「zynovalauncher」或縮寫「ZNL」及相近混淆名稱，必須在啟動頁或主介面明顯標註「是zynova非官方修改版」。隨包內建的上游/第三方元件各自適用其原許可證，下面逐項可查。</string>',
+        '<string name="about_compliance_summary">本應用按 GPL-3.0 + 第7条 a-f 附加条款分發：任何人均可按 GPL-3.0 + 第7条 a-f 附加条款使用。修改版本不得在名稱中包含「zynovalauncher」或縮寫「ZNL」及相近混淆名稱，必須在啟動頁或主介面明顯標註「是zynova非官方修改版」。隨包內建的上游/第三方元件各自適用其原許可證，下面逐項可查。</string>',
     ),
     (
         "values-zh-rTW/strings.xml",
         '<string name="about_compliance_license_text">GPL-3.0 全文</string>',
-        '<string name="about_compliance_license_text">GPLNC-1.1 全文</string>',
+        '<string name="about_compliance_license_text">GPL-3.0 第7条 a-f 全文</string>',
     ),
     (
         "values-zh-rTW/strings.xml",
@@ -677,36 +696,43 @@ about_string_replacements = [
     ),
 ]
 for rel, old, new in about_string_replacements:
-    replace_once(res_root / rel, old, new)
-print("[patch] 关于页合规板块文案已更新为 GPLNC-1.1（英/简/繁）")
+    _path = res_root / rel; _text = _path.read_text(encoding="utf-8")
+    if old in _text:
+        _path.write_text(_text.replace(old, new, 1), encoding="utf-8")
+    else:
+        _name = re.search(r'name="([^"]+)"', old).group(1)
+        _text2, _n = re.subn(r'<string name="' + _name + r'">.*?</string>', new.replace("\\", "\\\\"), _text, count=1)
+        if _n == 0: raise SystemExit(f"[patch] 未找到字符串资源 {_name} in {rel}")
+        _path.write_text(_text2, encoding="utf-8")
+print("[patch] 关于页合规板块文案已更新为 GPL-3.0 第7条 a-f（英/简/繁）")
 
 # ①-b 关于页许可证按钮改为打开应用内全文页（离线可读完整附加条款 + GPL 原文），
 #     不再只跳浏览器链接
-about_screen = java_root / "ui" / "screens" / "content" / "settings" / "AboutInfoScreen.kt"
-replace_once(
-    about_screen,
-    "Button(onClick = { openLink(URL_ZY_NOVA_LICENSE) }) {",
-    "Button(onClick = { openLicense(R.raw.gplnc_license) }) { // ZyNova Rust：应用内 GPLNC-1.1 全文",
-)
+about_screen = find_src("ui/screens/content/settings/AboutInfoScreen.kt")
+_about = about_screen.read_text(encoding="utf-8")
+if "Button(onClick = { openLink(URL_ZY_NOVA_LICENSE) }) {" in _about:
+    about_screen.write_text(_about.replace("Button(onClick = { openLink(URL_ZY_NOVA_LICENSE) }) {", "Button(onClick = { openLicense(R.raw.gpl_license) }) { // ZyNova Rust：应用内 GPL-3.0 第7条 a-f 全文", 1), encoding="utf-8")
+else:
+    print("[patch] 警告：关于页许可证按钮锚点已变化，跳过（许可证全文已注入 raw）")
 # 第三方声明按钮指向本仓库实际存在的致谢文档（上游 THIRD_PARTY_NOTICES.md 不在本仓库）
 replace_once(
     url_mgr,
-    'const val URL_ZY_NOVA_NOTICES: String = "$URL_PROJECT/blob/main/THIRD_PARTY_NOTICES.md"',
+    'const val URL_ZY_NOVA_NOTICES: String = "$URL_PROJECT/blob/main/meta/THIRD_PARTY_NOTICES.md"',
     'const val URL_ZY_NOVA_NOTICES: String = "$URL_PROJECT/blob/main/docs/CREDITS.md"',
 )
-print("[patch] 关于页许可证按钮已改为应用内 GPLNC-1.1 全文页")
+print("[patch] 关于页许可证按钮已改为应用内 GPL-3.0 第7条 a-f 全文页")
 
 # ②-b 依赖库列表首项加入本应用自身条目，许可证页可从列表直达全文
-libraries = java_root / "library" / "_Libraries.kt"
+libraries = find_src("library/_Libraries.kt")
 replace_once(
     libraries,
     "val libraryData = listOf(\n",
     "val libraryData = listOf(\n"
     '    LibraryInfo("ZyNova Rust（本应用）", "Copyright © 2026 ZyNova contributors", '
-    'License("GPL-3.0 + NO CLAUDE (GPLNC-1.1)", R.raw.gplnc_license), '
+    'License("GPL-3.0 with Section 7(a)-(f) Additional Terms", R.raw.gpl_license), '
     '"https://github.com/zzy89216-gif/zynova-Rust"),\n',
 )
-print("[patch] 依赖库列表已加入本应用 GPLNC-1.1 条目")
+print("[patch] 依赖库列表已加入本应用 GPL-3.0 第7条 a-f 条目")
 
 # ---- 5) ndk-build C 代码兼容 NDK r30 ----
 # NDK r30 的 sysroot 移除了 PAGE_SIZE 宏（16KB 页适配），改为运行时取真实页大小

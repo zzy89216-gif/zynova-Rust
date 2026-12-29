@@ -3,6 +3,16 @@ plugins {
 }
 
 android {
+    // 代码物理分离：三类来源目录同属一个源集（见 meta/CODE_PROVENANCE.md）
+    sourceSets {
+        getByName("main") {
+            java.srcDirs(
+                "../ZalithLauncher2-Original/Terracotta/java",
+                "../ZyNova/Terracotta/java",
+                "../ZalithLauncher2-Modified/Terracotta/java"
+            )
+        }
+    }
     namespace = "net.burningtnt.terracotta"
     compileSdk {
         version = release(37)

@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! zynova-mods：模组与资源包管理模块。
 //!
 //! - [`modrinth`]：Modrinth API v2 客户端（搜索 / 项目 / 版本 / 下载任务，响应缓存 + 限速）。

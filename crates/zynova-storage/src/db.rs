@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! 数据库实现：连接管理、迁移与各领域数据访问。
 
 use std::path::{Path, PathBuf};

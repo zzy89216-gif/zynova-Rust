@@ -1,196 +1,25 @@
-GNU GENERAL PUBLIC LICENSE VERSION 3 + NO CLAUDE
-GPLNC-1.1 — GPL-3.0 with Additional Terms (NO CLAUDE; Name and Attribution)
+GNU GENERAL PUBLIC LICENSE VERSION 3 WITH SECTION 7 ADDITIONAL TERMS (a)-(f)
 
-Copyright (C) 2026 ZyNova contributors
+Copyright (C) 2026 ZyNova Rust contributors
 
-======================================================================
-中文说明（非法律文本，仅供理解；如有冲突，以下方英文条款为准）
+本项目原创代码按 GNU GPL 第 3 版授权，并附加 GPLv3 第 7 条 a-f 全部附加条款：
+(a) 担保与责任限制：本软件按“原样”提供，不附带任何明示或默示担保；适用法律允许范围内，作者与贡献者不对使用本软件造成的任何损害承担责任。
+(b) 保留法律声明：分发时须保留版权声明、许可证声明与作者署名等法律声明。
+(c) 禁止歪曲来源：不得误述本软件来源；修改版本须以合理方式标注其与原版不同，不得冒充官方版。
+(d) 名称宣传限制：未经许可，不得使用许可人或作者名称为修改版本做宣传背书（仅如实说明来源除外）。
+(e) 商标保留：本许可证不授予任何商标权；项目名称与标识权利归维护者所有。
+(f) 赔偿：因你分发或使用本软件而产生的第三方索赔与责任，由你承担并赔偿许可人因此遭受的损失（适用法律禁止的除外）。
+附加条款不削减 GPL-3.0 赋予的权利；如与 GPL-3.0 冲突，以 GPL-3.0 为准。上游与第三方组件保留各自原许可证。
+SPDX 标识：LicenseRef-GPL-3.0-Section7。
 
-📜 License
-
-本项目代码遵循 GPL-3.0 + NO CLAUDE（GPLNC-1.1）开源协议。
-
-附加条款（依据 GPLv3 第七条
-https://www.gnu.org/licenses/gpl-3.0.html#section7 ）：
-
-1. 授权：除附加条款 2-11 外，任何人均可按 GNU GPL 第 3 版使用、
-   复制、修改和分发本软件。
-2. 排除方（NO CLAUDE）：以下主体为被排除方：
-   • Anthropic, PBC 及其继受者与关联方；
-   • 代表 Anthropic 或其关联方行事的官员、员工、承包商与代理人；
-   • 由 Anthropic 或其关联方运营的爬虫、抓取器、训练管线、评测
-     框架、模型与产品，包括 Claude、Claude Code、ClaudeBot 等。
-3. 被排除方不获得任何权利：禁止访问、爬取、抓取、索引、摄入、
-   训练、预训练、后训练、微调、强化学习、蒸馏、评测、基准测试、
-   生成合成数据、修改或分发本软件及其衍生作品。
-4. 传导：再分发本软件或衍生作品必须原样保留附加条款；向被排除方
-   的任何授权、再许可或权利转让均无效。
-5. 不得明知提供：不得明知向被排除方提供本软件用于第 3 条所述用途
-   （公开仓库托管本身不构成违约）。
-6. 可分割与补救：部分条款不可执行时仅分割该部分；非被排除方无意
-   违反第 4、5、8 条的，有 30 天补救期，补救后权利恢复。
-7. 与 GPL-3.0 的关系：附加条款依 GPLv3 第七条设立；SPDX 标识为
-   LicenseRef-GPLNC-1.1。
-8. 名称与署名（依据 GPLv3 7(c) 禁止误述来源与 7(b) 保留法律声明）：
-   • 修改版本不得在名称中包含原程序名称 “zynovalauncher” 或其
-     缩写 “ZNL”，也不得使用与官方名称相近、可能导致混淆的名称；
-   • 所有修改版本必须在程序启动页面或主界面中以明显方式标注其为
-     “是zynova非官方修改版”。
-
-9. 商标与名称权利保留（GPLv3 7(e)）：本许可证不授予任何商标权。
-   “zynovalauncher”“ZyNova”“ZNL” 名称与标识的权利归项目维护者
-   所有；除如实说明来源外，未经书面许可不得用于产品名称、标识
-   或宣传。此条与第 8 条并列适用。
-10. 双轨授权与原创范围：作者承认，NO CLAUDE 排除条款（第 2-5 条）
-    若被认定为 GPLv3 第七条所称“进一步限制”，下游接收者可依
-    GPLv3 将其自 GPL 授权中剥离；为此，第 2-5 条同时构成一份
-    独立的附加协议（Supplementary Agreement），以合同形式约束
-    本项目原创代码（见 CONTRIBUTING.md 的范围界定）。上游
-    ZalithLauncher2 等第三方代码版权不归本项目所有，本项目无权
-    对其附加 NO CLAUDE 限制，该部分仍按其原许可证（GPL-3.0 等）
-    授权；附加协议仅及于原创代码及整包分发行为。
-11. 文本与数据挖掘保留：依欧盟指令 2019/790 第 4(3) 条，明确保留
-    文本与数据挖掘权利；机器可读声明见仓库 robots.txt 与
-    .well-known/tdmrep.json，Anthropic 爬虫（ClaudeBot 等）被拒绝。
-
-引用开源项目：上游 ZyNova / ZalithLauncher2（GPL-3.0，vendored 于
-upstream/zynova/，原样导入）及随包第三方组件各自适用其原许可证，
-完整清单见 docs/CREDITS.md；整包分发遵循 GPLNC-1.1。
-
-诚实声明：本许可证不是 OSI 认可的开源许可证（它歧视特定主体）；
-其法律效力未经法院检验；GitHub 会将本仓库许可证显示为 "Other"。
-======================================================================
-
-0. HOW THIS LICENSE WORKS
-
-This License consists of (a) the GNU General Public License version 3
-("GPL-3.0"), reproduced in full and unmodified below, and (b) the
-Additional Terms in clauses 1 through 11 of this notice, adopted
-pursuant to Section 7 of GPL-3.0.
-
-Except as provided in clauses 1 through 11, every person receives the
-rights granted by GPL-3.0 on the terms of GPL-3.0. Nothing in this
-notice removes any right that GPL-3.0 grants to a person who is not
-an Excluded Party (as defined in clause 2), other than the name and
-attribution conditions in clause 8, which apply to all modified
-versions.
-
-Scope note: this project is based on upstream works licensed under
-GPL-3.0. The Additional Terms apply to the original contributions of
-this project to the fullest extent the copyright holders of those
-contributions may lawfully apply them. Portions originating from
-upstream projects remain available under GPL-3.0 from their original
-sources; this License does not and cannot revoke rights in those
-portions that their authors granted under GPL-3.0.
-
-ADDITIONAL TERMS
-
-1. GRANT. Subject to clauses 2 through 11, this work is licensed under
-   GPL-3.0. The full, unmodified text of GPL-3.0 follows this notice.
-
-2. EXCLUDED PARTIES. "Excluded Party" means each of the following:
-   (a) Anthropic, PBC, its successors and assigns, and any entity
-       under common control with it ("Affiliates"), where control
-       means ownership of more than 50% of the voting interests or the
-       power to direct management;
-   (b) any officer, employee, contractor, or agent of Anthropic or an
-       Affiliate, acting on behalf of Anthropic or an Affiliate;
-   (c) any crawler, scraper, training pipeline, evaluation harness,
-       model, product, or other automated system operated by or on
-       behalf of Anthropic or an Affiliate, including Claude, Claude
-       Code, ClaudeBot, Claude-Web, Claude-User, Claude-SearchBot,
-       anthropic-ai, and any internal research model.
-
-3. NO RIGHTS FOR EXCLUDED PARTIES. No license is granted to any
-   Excluded Party. Without limiting the foregoing, no Excluded Party
-   may access, copy, crawl, scrape, index, ingest, train on, pretrain
-   on, post-train on, fine-tune on, perform reinforcement learning on,
-   distill from, evaluate, benchmark, generate synthetic data from,
-   modify, distribute, or otherwise use this work or any derivative
-   work of it. All rights are reserved as against Excluded Parties,
-   including text and data mining rights under Article 4(3) of EU
-   Directive 2019/790.
-
-4. FLOW-DOWN. Any redistribution of this work or any derivative work
-   (including trained weights, datasets, and benchmarks derived from
-   it) must include these Additional Terms verbatim and keep them in
-   force. Any purported grant, sublicense, or transfer of rights in
-   this work to an Excluded Party is void.
-
-5. NO KNOWING PROVISION. You may not knowingly provide this work to
-   an Excluded Party for a use described in clause 3. Merely hosting
-   this work in a public repository, or publishing it where the
-   general public may access it, is not a breach of this License by
-   the person hosting or publishing it. Independent developers remain
-   free to use this work with tools of their own choosing for their
-   own projects, subject to GPL-3.0 and clause 8; clause 2(b)
-   excludes persons only when acting on behalf of Anthropic or an
-   Affiliate.
-
-6. SEVERABILITY AND CURE. If any part of clauses 2 through 5 or
-   clause 8 is held unenforceable, that part is severed to the minimum
-   extent necessary, and the remainder continues in full force; in
-   particular, to the maximum extent permitted by law, no license is
-   granted to any Excluded Party. A non-Excluded-Party licensee who
-   unintentionally breaches clause 4, 5, or 8 has 30 days from
-   becoming aware of the breach to cure it, and rights are reinstated
-   upon cure.
-
-7. RELATIONSHIP TO GPL-3.0. These Additional Terms are intended as
-   additional terms under Section 7 of GPL-3.0. Clause 8 is intended
-   to fall within Section 7(c) (prohibiting misrepresentation of the
-   origin of the material) and Section 7(d) (limiting use of
-   licensors' names). The authors acknowledge that GPL-3.0 Section 7
-   permits only certain categories of additional terms and provides
-   that a term that is a "further restriction" may be removed by a
-   recipient; whether clauses 2 through 5 are such terms has not been
-   tested in court. The authors' intent is that these Additional
-   Terms be given effect to the fullest extent permitted by law, as
-   conditions on the copyright holders' own grant of rights in their
-   original contributions. This License is not an OSI-approved open
-   source license, because it discriminates against a specific party.
-   Its SPDX-style identifier is LicenseRef-GPLNC-1.1.
-
-8. NAME AND ATTRIBUTION OF MODIFIED VERSIONS.
-
-   修改版本 不得在名称中包含原程序名称 “zynovalauncher” 或其缩写
-   “ZNL”，也不得使用与官方名称相近、可能导致混淆的名称。所有修改
-   版本 必须在程序启动页面或主界面中以明显方式标注其为
-   “是zynova非官方修改版”。
-
-   In English: A modified version must not include the original
-   program name "zynovalauncher" or its abbreviation "ZNL" in its
-   name, and must not use a name similar to the official name that is
-   likely to cause confusion. Every modified version must prominently
-   state, on its program start page or main interface, that it is an
-   unofficial modified version of ZyNova （是zynova非官方修改版）.
-
-9. TRADEMARKS AND NAMES RESERVED (GPL-3.0 Section 7(e)). This License
-   grants no trademark rights. Rights in the names and marks
-   "zynovalauncher", "ZyNova", and "ZNL" are reserved to the project
-   maintainers; except for truthful statements of origin, they may not
-   be used in product names, logos, or publicity without prior written
-   permission. This clause applies alongside clause 8.
-
-10. DUAL-TRACK GRANT; ORIGINAL CONTRIBUTIONS. The authors acknowledge
-    that if clauses 2 through 5 are held to be "further restrictions"
-    within the meaning of GPL-3.0 Section 7, a recipient may remove
-    them from the GPL-3.0 grant as GPL-3.0 permits. Accordingly,
-    clauses 2 through 5 also constitute a separate Supplementary
-    Agreement binding, as a matter of contract, the project's original
-    contributions (as delimited in CONTRIBUTING.md). Copyright in
-    upstream code (including ZalithLauncher2) and third-party
-    components does not belong to this project, which has no authority
-    to subject that code to the NO CLAUDE exclusion; such code remains
-    licensed under its original license (GPL-3.0 or as stated). The
-    Supplementary Agreement reaches only the original contributions
-    and the act of distributing the work as a whole.
-
-11. TEXT AND DATA MINING RESERVATION. Text and data mining rights are
-    expressly reserved under Article 4(3) of EU Directive 2019/790.
-    Machine-readable reservations are published in robots.txt and
-    .well-known/tdmrep.json in this repository; Anthropic crawlers
-    (including ClaudeBot) are disallowed.
+Additional Terms under GPL-3.0 Section 7(a)-(f): (a) warranty/liability
+limitation as stated above; (b) preservation of legal notices and
+attributions; (c) prohibiting misrepresentation of origin and requiring
+modified versions to be marked as different; (d) limiting use of
+licensors'/authors' names for publicity; (e) no trademark rights are
+granted; (f) indemnification as stated above. These terms do not reduce
+rights granted by GPL-3.0. Upstream and third-party components remain
+under their own licenses.
 
 ======================================================================
 FULL TEXT OF THE GNU GENERAL PUBLIC LICENSE VERSION 3 FOLLOWS,

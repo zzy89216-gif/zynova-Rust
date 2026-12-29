@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: LicenseRef-GPLNC-1.1
+// SPDX-License-Identifier: LicenseRef-GPL-3.0-Section7
 //! 本地模组 jar：识别（`fabric.mod.json` / `quilt.mod.json` / `META-INF/mods.toml`）、
 //! mods 目录列表、启用 / 禁用（改名 `.disabled`）、删除。
 //!
