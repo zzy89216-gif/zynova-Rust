@@ -534,19 +534,56 @@ _s2 = _s.replace('boolSetting("onboardingIsMinor", true)', 'boolSetting("onboard
 if _s2 == _s and 'boolSetting("onboardingIsMinor", false)' not in _s:
     raise SystemExit("[patch] onboardingIsMinor 锚点缺失")
 all_settings.write_text(_s2, encoding="utf-8")
-# 公告/插件工坊改指本仓库，不拉上游源
-for _rel, _old, _new in [
-    ("announcement/AnnouncementManager.kt",
-     "https://raw.githubusercontent.com/zzy89216-gif/ZyNova/main/announcement.json",
-     "https://raw.githubusercontent.com/zzy89216-gif/zynova-Rust/main/announcement.json"),
-    ("plugin/PluginWorkshop.kt",
-     "https://raw.githubusercontent.com/zzy89216-gif/ZyNova/main/plugins/index.json",
-     "https://raw.githubusercontent.com/zzy89216-gif/zynova-Rust/main/plugins/index.json"),
-]:
+# 公告/插件工坊全部通道改指本仓库，不拉上游源。
+# 上游每条链有多个镜像（镜像站 / GitHub Pages / jsDelivr / raw / API 兜底），
+# 只改 raw 一条会让应用优先拉到原版公告与原版插件索引，必须整链替换；
+# 本仓库对应文件：announcement.json、plugins/index.json（根目录供
+# jsDelivr/raw/API，website/ 下副本供 GitHub Pages，两处须同步修改）。
+_channel_replacements = [
+    ("announcement/AnnouncementManager.kt", [
+        ("https://zynova-launcher.pages.dev/announcement.json",
+         "https://zzy89216-gif.github.io/zynova-Rust/announcement.json"),
+        ("https://zzy89216-gif.github.io/ZyNova/announcement.json",
+         "https://cdn.jsdelivr.net/gh/zzy89216-gif/zynova-Rust@main/announcement.json"),
+        ("https://cdn.jsdelivr.net/gh/zzy89216-gif/ZyNova@main/announcement.json",
+         "https://raw.githubusercontent.com/zzy89216-gif/zynova-Rust/main/announcement.json"),
+        ("https://raw.githubusercontent.com/zzy89216-gif/ZyNova/main/announcement.json",
+         "https://cdn.jsdelivr.net/gh/zzy89216-gif/zynova-Rust@main/website/announcement.json"),
+        ("https://api.github.com/repos/zzy89216-gif/ZyNova/contents/announcement.json?ref=main",
+         "https://api.github.com/repos/zzy89216-gif/zynova-Rust/contents/announcement.json?ref=main"),
+    ]),
+    ("plugin/PluginWorkshop.kt", [
+        ("https://zynova-launcher.pages.dev/plugins/index.json",
+         "https://zzy89216-gif.github.io/zynova-Rust/plugins/index.json"),
+        ("https://zzy89216-gif.github.io/ZyNova/plugins/index.json",
+         "https://cdn.jsdelivr.net/gh/zzy89216-gif/zynova-Rust@main/plugins/index.json"),
+        ("https://cdn.jsdelivr.net/gh/zzy89216-gif/ZyNova@main/plugins/index.json",
+         "https://raw.githubusercontent.com/zzy89216-gif/zynova-Rust/main/plugins/index.json"),
+        ("https://raw.githubusercontent.com/zzy89216-gif/ZyNova/main/plugins/index.json",
+         "https://cdn.jsdelivr.net/gh/zzy89216-gif/zynova-Rust@main/website/plugins/index.json"),
+        ("https://api.github.com/repos/zzy89216-gif/ZyNova/contents/$LISTINGS_DIR?ref=main",
+         "https://api.github.com/repos/zzy89216-gif/zynova-Rust/contents/$LISTINGS_DIR?ref=main"),
+    ]),
+]
+# 顺序替换会让后一条的新地址与前一条的旧地址撞名（jsDelivr/raw 链式），
+# 先全部换成占位符再落新地址，避免二次命中把链改乱。
+for _rel, _pairs in _channel_replacements:
     _f = find_src(_rel); _x = _f.read_text(encoding="utf-8")
-    if _old in _x: _f.write_text(_x.replace(_old, _new), encoding="utf-8")
-    elif _new not in _x: print(f"[patch] 警告：{_rel} 未找到上游源地址锚点，跳过")
-print("[patch] onboardingIsMinor 默认已改 false，公告/工坊已改指本仓库")
+    for _i, (_old, _new) in enumerate(_pairs):
+        if _old in _x:
+            _x = _x.replace(_old, f"@@ZYRUST_CHANNEL_{_i}@@")
+        elif _new not in _x:
+            raise SystemExit(f"[patch] {_rel} 通道锚点缺失: {_old}")
+    for _i, (_old, _new) in enumerate(_pairs):
+        _x = _x.replace(f"@@ZYRUST_CHANNEL_{_i}@@", _new)
+    # 守门：通道文件里不许再留任何指向上游原版的地址，下次同步漏改直接报错
+    for _bad in ("zynova-launcher.pages.dev", "github.io/ZyNova",
+                 "gh/zzy89216-gif/ZyNova@", "zzy89216-gif/ZyNova/main",
+                 "repos/zzy89216-gif/ZyNova/"):
+        if _bad in _x:
+            raise SystemExit(f"[patch] {_rel} 仍残留上游通道地址: {_bad}")
+    _f.write_text(_x, encoding="utf-8")
+print("[patch] onboardingIsMinor 默认已改 false，公告/工坊全部通道已改指本仓库")
 
 # ---- 4.6) 品牌字样对齐 ZyNova Rust（上游 UI 文案批量替换）----
 # 上游文案把本应用称作 ZyNova（原版名），与实际身份不符。规则：
@@ -579,12 +616,23 @@ for strings_xml in sorted(res_root.glob("values*/strings*.xml")):
         strings_xml.write_text(new, encoding="utf-8")
 print(f"[patch] 字符串资源品牌对齐：{brand_files} 个文件、约 {brand_hits} 处 ZyNova → ZyNova Rust")
 
-# 更新检查必须查本项目 Release，不能查上游原版（否则会提示装原版）
+# 更新检查必须查本项目 Release，不能查上游原版（否则会提示装原版）；
+# latest 与含 prerelease 的列表两条都要改，只改 latest 会在当前版本
+# 高于最新正式版时去原版仓库查列表、把原版更新推给本应用用户。
 replace_once(
     url_mgr,
     'const val URL_ZY_NOVA_RELEASE_LATEST: String = "https://api.github.com/repos/zzy89216-gif/ZyNova/releases/latest"',
     'const val URL_ZY_NOVA_RELEASE_LATEST: String = "https://api.github.com/repos/zzy89216-gif/zynova-Rust/releases/latest"',
 )
+replace_once(
+    url_mgr,
+    'const val URL_ZY_NOVA_RELEASES_LIST: String = "https://api.github.com/repos/zzy89216-gif/ZyNova/releases?per_page=30"',
+    'const val URL_ZY_NOVA_RELEASES_LIST: String = "https://api.github.com/repos/zzy89216-gif/zynova-Rust/releases?per_page=30"',
+)
+# 守门：UrlManager 不许再留指向上游原版仓库的地址（URL_PROJECT 已在
+# 4.5 改指本仓库，许可证/声明/Release 页都由它派生）
+if "zzy89216-gif/ZyNova" in url_mgr.read_text(encoding="utf-8"):
+    raise SystemExit("[patch] UrlManager 仍残留上游原版仓库地址")
 
 pass  # java_root 已在三棵树定义处设定
 
@@ -596,6 +644,7 @@ brand_replacements = [
     ("utils/security/IntegrityHooks.kt", '"User-Agent", "ZyNova"', '"User-Agent", "ZyNovaRust"'),
     ("setting/SettingDescriptions.kt", "用默认名 ZyNova", "用默认名 ZyNova Rust"),
     ("ui/activities/PiracyWarningActivity.kt", '"https://github.com/zzy89216-gif/ZyNova"', '"https://github.com/zzy89216-gif/zynova-Rust"'),
+    ("ui/activities/PiracyWarningActivity.kt", '"github.com/zzy89216-gif/zynova"', '"github.com/zzy89216-gif/zynova-Rust"'),
     ("ui/activities/PiracyWarningActivity.kt", 'text = "ZyNova Launcher"', 'text = "ZyNova Rust"'),
     ("ui/screens/content/settings/AboutExtras.kt", 'ClipData.newPlainText("ZyNova", text)', 'ClipData.newPlainText("ZyNova Rust", text)'),
 ]

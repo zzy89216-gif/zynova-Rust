@@ -86,6 +86,10 @@ M4 版本清单拉取缓存/原版安装/实例 CRUD；
 M5 账号（离线/微软设备码/authlib）与资源搜索（Modrinth/CurseForge）。
 另有：上游 Compose UI 直用（v0.2.0 架构反转，Slint 降级开发面）；AI 对话；更新检查；
 Android 整包构建并发布（NDK 全线 r30，核心库符号级复核通过）。
+通道自有化：公告、插件工坊、更新检查（latest 与列表）全部指向本仓库
+（GitHub Pages / jsDelivr / raw / API 多镜像），不拉上游原版源；补丁脚本
+对残留上游地址报错守门。仍依赖 vendored 的：Compose UI、启动引擎、
+渲染器与 JRE 随包组件。
 
 未完成：加载器安装（Fabric/Quilt/Forge/NeoForge）；AI 工具集；正式签名 keystore；
 Android 端 GPU 渲染路径（当前软件渲染，开发面）。
