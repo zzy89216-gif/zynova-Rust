@@ -475,6 +475,23 @@ if "RustGame.libraryPath" not in text:
     )
     print("[patch] getLibraryPath 已接入 Rust（启动/下载接缝）")
 
+# 版本解析接缝：语义版本比较优先经 Rust 自有实现，失败回退 vendored
+base_dl = find_src("game/version/download/BaseMinecraftDownloader.kt")
+text = base_dl.read_text(encoding="utf-8")
+if "RustGame.compareSemanticVersion" not in text:
+    replace_once(
+        base_dl,
+        """private fun compareSemanticVersion(a: String, b: String): Int {
+    fun parse(version: String): List<Int> {""",
+        """private fun compareSemanticVersion(a: String, b: String): Int {
+    // ZyNova Rust 版本解析接缝：语义版本比较走 Rust 自有实现，失败回退下方原逻辑
+    com.movtery.zalithlauncher.bridge.RustGame
+        .compareSemanticVersion(a, b)
+        ?.let { return it }
+    fun parse(version: String): List<Int> {""",
+    )
+    print("[patch] compareSemanticVersion 已接入 Rust（版本解析接缝）")
+
 # M5 账号/资源 Rust 化：注入 RustAccount.kt / RustResource.kt；
 # 账号保存时镜像进 Rust 账号仓（离线账号按用户名同步，失败不影响上游流程）
 for bridge_name in ("RustAccount.kt", "RustResource.kt"):

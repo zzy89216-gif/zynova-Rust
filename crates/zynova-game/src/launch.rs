@@ -460,6 +460,30 @@ pub fn library_path(original: &str, base_folder: Option<&str>) -> Option<String>
     Some(segments.join("/"))
 }
 
+/// 语义版本比较（版本解析接缝，Rust 自有实现）。
+///
+/// 语义与原 vendored Kotlin `compareSemanticVersion` 一致：取 `-`/`+`
+/// 之前的核心段，按 `.` 切分逐段比整数，无法解析的段按 0，缺段按 0 补齐。
+/// 返回 -1/0/1。
+pub fn compare_semantic_version(a: &str, b: &str) -> i32 {
+    fn parse(version: &str) -> Vec<i64> {
+        let core = version.split('-').next().unwrap_or("");
+        let core = core.split('+').next().unwrap_or("");
+        core.split('.')
+            .map(|s| s.parse::<i64>().unwrap_or(0))
+            .collect()
+    }
+    let (pa, pb) = (parse(a), parse(b));
+    for i in 0..pa.len().max(pb.len()) {
+        let ca = pa.get(i).copied().unwrap_or(0);
+        let cb = pb.get(i).copied().unwrap_or(0);
+        if ca != cb {
+            return if ca < cb { -1 } else { 1 };
+        }
+    }
+    0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -628,6 +652,19 @@ mod tests {
         let err = spawn(&[], &tmp).await.unwrap_err();
         assert!(err.to_string().contains("启动命令为空"));
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn compare_semantic_version_matches_vendored_semantics() {
+        assert_eq!(compare_semantic_version("0.15.11", "0.15.11"), 0);
+        assert_eq!(compare_semantic_version("0.15.10", "0.15.11"), -1);
+        assert_eq!(compare_semantic_version("0.16.0", "0.15.11"), 1);
+        assert_eq!(compare_semantic_version("1.20", "1.20.0"), 0);
+        assert_eq!(compare_semantic_version("1.20.1", "1.20"), 1);
+        assert_eq!(compare_semantic_version("0.15.11-beta.1", "0.15.11"), 0);
+        assert_eq!(compare_semantic_version("1.0+build", "1.0"), 0);
+        assert_eq!(compare_semantic_version("1.x.3", "1.0.3"), 0);
+        assert_eq!(compare_semantic_version("", "0.0.1"), -1);
     }
 
     #[test]

@@ -343,6 +343,19 @@ pub fn game_library_path(request_json: &str) -> String {
     json!({ "path": zynova_game::launch::library_path(original, base) }).to_string()
 }
 
+/// 版本解析接缝：语义版本比较（Rust 自有实现）。
+/// 入参 JSON：`{"a":"0.15.11","b":"0.15.11"}`，返回 `{"cmp":-1|0|1}`；
+/// 纯计算，Kotlin 侧失败时回退 vendored 实现。
+pub fn game_compare_semantic_version(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let a = req.get("a").and_then(Value::as_str).unwrap_or("");
+    let b = req.get("b").and_then(Value::as_str).unwrap_or("");
+    json!({ "cmp": zynova_game::launch::compare_semantic_version(a, b) }).to_string()
+}
+
 /// 安装原版版本：清单 → 版本 JSON → 客户端/库/资产任务全部入 Rust 下载引擎。
 /// 入参 JSON：`{"version":"1.20.1","gameDir":"/storage/emulated/0/ZyNovaRust"}`
 /// （gameDir 缺省用 Rust 路径体系的游戏目录）。

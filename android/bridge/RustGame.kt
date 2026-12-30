@@ -83,6 +83,23 @@ object RustGame {
         return json.optString("path").takeIf { it.isNotEmpty() }
     }
 
+    /**
+     * 版本解析接缝：语义版本比较（Rust 自有实现），返回 -1/0/1。
+     * Rust 不可用/失败返回 null，调用方回退 vendored Kotlin 实现。
+     * 纯计算，可在任意线程调用。
+     */
+    fun compareSemanticVersion(a: String, b: String): Int? {
+        val request = JSONObject().apply {
+            put("a", a)
+            put("b", b)
+        }
+        val reply = RustCore.bridgeCall("game.compareSemanticVersion", request.toString())
+            ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty()) return null
+        return json.optInt("cmp", Int.MIN_VALUE).takeIf { it in -1..1 }
+    }
+
     /** 实例列表原始 JSON（instances 数组）；失败返回 null。阻塞调用，IO 线程使用。 */
     fun instanceListJson(gameDir: File? = null): String? =
         callJson("instance.list", gameDirRequest(gameDir))
