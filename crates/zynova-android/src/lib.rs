@@ -268,6 +268,7 @@ fn bridge_dispatch(method: &str, arg: &str) -> String {
         "download.pause" => api::download_pause(arg),
         "download.resume" => api::download_resume(arg),
         "game.manifest" => api::game_manifest(arg == "true"),
+        "game.lwjglVersion" => api::game_lwjgl_version(arg),
         "game.install" => api::game_install(arg),
         "instance.list" => api::instance_list(arg),
         "instance.create" => api::instance_create(arg),

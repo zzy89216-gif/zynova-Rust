@@ -434,6 +434,23 @@ if "RustGame" not in text:
     )
     print("[patch] MinecraftVersions 已接入 Rust 版本清单（M4）")
 
+# 启动引擎接缝：LWJGL 版本探测优先经 Rust 自有实现，失败回退 vendored Kotlin 逻辑
+launch_args = find_src("game/launch/LaunchArgs.kt")
+text = launch_args.read_text(encoding="utf-8")
+if "RustGame.lwjglVersion" not in text:
+    replace_once(
+        launch_args,
+        """fun detectLwjglVersion(manifest: GameManifest): Int {
+    for (lib in manifest.libraries) {""",
+        """fun detectLwjglVersion(manifest: GameManifest): Int {
+    // ZyNova Rust 启动引擎接缝：LWJGL 版本探测走 Rust 自有实现，失败回退下方原逻辑
+    com.movtery.zalithlauncher.bridge.RustGame
+        .lwjglVersion(manifest.libraries.mapNotNull { it.name })
+        ?.let { return it }
+    for (lib in manifest.libraries) {""",
+    )
+    print("[patch] LaunchArgs LWJGL 探测已接入 Rust（启动引擎接缝）")
+
 # M5 账号/资源 Rust 化：注入 RustAccount.kt / RustResource.kt；
 # 账号保存时镜像进 Rust 账号仓（离线账号按用户名同步，失败不影响上游流程）
 for bridge_name in ("RustAccount.kt", "RustResource.kt"):

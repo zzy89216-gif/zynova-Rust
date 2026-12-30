@@ -307,6 +307,28 @@ pub fn game_manifest(force: bool) -> String {
     }
 }
 
+/// 启动引擎接缝：从版本库坐标列表探测 LWJGL 版本（Rust 自有实现）。
+/// 入参 JSON：`{"libraries":["org.lwjgl:lwjgl:3.3.3", ...]}`
+/// 返回 `{"version":333,"dir":"3.3.3"}`；纯计算，不依赖服务层，
+/// Kotlin 侧失败时回退 vendored Kotlin 实现。
+pub fn game_lwjgl_version(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let names: Vec<&str> = req
+        .get("libraries")
+        .and_then(Value::as_array)
+        .map(|arr| arr.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let version = zynova_game::launch::detect_lwjgl_version(names);
+    json!({
+        "version": version,
+        "dir": zynova_game::launch::lwjgl_version_dir(version),
+    })
+    .to_string()
+}
+
 /// 安装原版版本：清单 → 版本 JSON → 客户端/库/资产任务全部入 Rust 下载引擎。
 /// 入参 JSON：`{"version":"1.20.1","gameDir":"/storage/emulated/0/ZyNovaRust"}`
 /// （gameDir 缺省用 Rust 路径体系的游戏目录）。

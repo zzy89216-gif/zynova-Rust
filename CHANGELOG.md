@@ -10,6 +10,7 @@
 - 删除历史排除条款，许可证改为 GPL-3.0 + 第7条 a-f 附加条款，网站与应用内文案同步。
 - 官方口径修正：软件内与网站统一为 ZyNova 官方 Rust 版（维护者 zzy），相对 ZalithLauncher2 为非官方衍生。
 - 通道自有化补全：公告与插件工坊的全部镜像源（镜像站/GitHub Pages/jsDelivr/raw/API 兜底）整链改指本仓库，此前只改了 raw 一条、应用仍会优先拉原版公告与插件索引；更新检查的 Release 列表接口（含 prerelease）一并改指本仓库；盗版警告页显示地址改指本仓库。补丁脚本加守门，通道文件或 UrlManager 残留上游地址直接报错。网站新增 announcement.json 与 plugins/index.json 副本供 GitHub Pages 通道，改公告/索引须与根目录文件同步。
+- 启动引擎接缝第一块：LWJGL 版本探测迁到 Rust 自有实现（zynova-game launch 模块，带回归测试，语义与原 vendored Kotlin 一致），经 JNI 桥 `game.lwjglVersion` 供 LaunchArgs 优先调用，Rust 不可用时回退原 vendored 逻辑。Compose UI、启动引擎主体、渲染器与 JRE 仍为 vendored 原版。
 
 ## [0.2.8] — 2026-12-22 — 许可证升级 GPL-3.0 第7条 a-f，移除初始条款与年龄验证
 

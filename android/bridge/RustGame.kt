@@ -50,6 +50,22 @@ object RustGame {
             List(ids.length()) { ids.getString(it) }
         }
 
+    /**
+     * 启动引擎接缝：从版本库坐标列表探测 LWJGL 版本（Rust 自有实现）。
+     * 返回版本整数（3.3.3→333）；Rust 不可用/失败返回 null，调用方回退
+     * vendored Kotlin 实现。纯计算，可在任意线程调用。
+     */
+    fun lwjglVersion(libraryNames: List<String>): Int? {
+        val request = JSONObject().apply {
+            put("libraries", org.json.JSONArray(libraryNames))
+        }
+        val reply = RustCore.bridgeCall("game.lwjglVersion", request.toString())
+            ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty()) return null
+        return json.optInt("version", -1).takeIf { it >= 0 }
+    }
+
     /** 实例列表原始 JSON（instances 数组）；失败返回 null。阻塞调用，IO 线程使用。 */
     fun instanceListJson(gameDir: File? = null): String? =
         callJson("instance.list", gameDirRequest(gameDir))

@@ -383,6 +383,46 @@ where
     }
 }
 
+/// 从版本库坐标列表探测要求的 LWJGL 主版本（启动引擎接缝，Rust 自有实现）。
+///
+/// 解析 `org.lwjgl:lwjgl:X.Y.Z` / `org.lwjgl.lwjgl:lwjgl:X.Y.Z` 坐标，
+/// 返回去掉句点后的整数（如 3.3.3→333、3.4.1→341、2.9.9→299）；
+/// 无法确定时返回 0（调用方默认按 LWJGL3 处理）。语义与原 vendored
+/// Kotlin `detectLwjglVersion` 保持一致：取第一个落在 200..=999 的结果，
+/// 越界或无法解析的坐标跳过继续找。
+pub fn detect_lwjgl_version<'a>(library_names: impl IntoIterator<Item = &'a str>) -> i32 {
+    for name in library_names {
+        let prefix = if name.starts_with("org.lwjgl.lwjgl:lwjgl:") {
+            "org.lwjgl.lwjgl:lwjgl:"
+        } else if name.starts_with("org.lwjgl:lwjgl:") {
+            "org.lwjgl:lwjgl:"
+        } else {
+            continue;
+        };
+        let digits: String = name[prefix.len()..]
+            .chars()
+            .take_while(|c| c.is_ascii_digit() || *c == '.')
+            .filter(|c| *c != '.')
+            .collect();
+        if let Ok(version) = digits.parse::<i32>() {
+            if (200..=999).contains(&version) {
+                return version;
+            }
+        }
+    }
+    0
+}
+
+/// LWJGL 版本整数 -> 组件目录名。
+/// 版本 >= 3.4.1 -> 3.4.1 组件；否则（含 LWJGL2 桥接场景）-> 3.3.3 组件。
+pub fn lwjgl_version_dir(lwjgl_version: i32) -> &'static str {
+    if lwjgl_version >= 341 {
+        "3.4.1"
+    } else {
+        "3.3.3"
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -551,6 +591,41 @@ mod tests {
         let err = spawn(&[], &tmp).await.unwrap_err();
         assert!(err.to_string().contains("启动命令为空"));
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn detect_lwjgl_version_matches_vendored_semantics() {
+        // 常见坐标：3.3.3→333、3.4.1→341、LWJGL2 的 2.9.9→299
+        assert_eq!(detect_lwjgl_version(["org.lwjgl:lwjgl:3.3.3"]), 333);
+        assert_eq!(detect_lwjgl_version(["org.lwjgl:lwjgl:3.4.1"]), 341);
+        assert_eq!(detect_lwjgl_version(["org.lwjgl.lwjgl:lwjgl:2.9.9"]), 299);
+        // 混在其他库里也能找到，取第一个命中
+        assert_eq!(
+            detect_lwjgl_version([
+                "com.mojang:logging:1.1.1",
+                "org.lwjgl:lwjgl-glfw:3.3.3",
+                "org.lwjgl:lwjgl:3.3.2",
+            ]),
+            332
+        );
+        // 后缀分类器不影响版本段解析
+        assert_eq!(
+            detect_lwjgl_version(["org.lwjgl:lwjgl:3.3.3:natives-linux"]),
+            333
+        );
+        // 越界/无法解析跳过继续找；全无命中返回 0
+        assert_eq!(
+            detect_lwjgl_version(["org.lwjgl:lwjgl:3.3.3.3", "org.lwjgl:lwjgl:3.4.0"]),
+            340
+        );
+        assert_eq!(detect_lwjgl_version(["org.lwjgl:lwjgl:"]), 0);
+        assert_eq!(detect_lwjgl_version(["com.mojang:logging:1.1.1"]), 0);
+        assert_eq!(detect_lwjgl_version([] as [&str; 0]), 0);
+        // 组件目录分界
+        assert_eq!(lwjgl_version_dir(341), "3.4.1");
+        assert_eq!(lwjgl_version_dir(340), "3.3.3");
+        assert_eq!(lwjgl_version_dir(299), "3.3.3");
+        assert_eq!(lwjgl_version_dir(0), "3.3.3");
     }
 
     #[tokio::test]
