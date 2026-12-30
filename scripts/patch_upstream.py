@@ -652,7 +652,7 @@ about_string_replacements = [
     (
         "values/strings.xml",
         '<string name="about_compliance_summary">This app is open source under GPL-3.0. Bundled third-party components keep their own licences — every one of them is listed below.</string>',
-        '<string name="about_compliance_summary">This app is distributed under GPL-3.0 with Section 7(a)-(f) Additional Terms: everyone may use it under GPL-3.0 with Section 7(a)-(f) Additional Terms (warranty/liability, legal notices, origin marking, name publicity, trademarks, indemnification). A modified version must not include "zynovalauncher" or "ZNL" or any confusingly similar name, and must prominently state on its start page or main interface that it is an unofficial modified version of ZyNova （是zynova非官方修改版）. Bundled upstream/third-party components keep their own licences — every one of them is listed below.</string>',
+        '<string name="about_compliance_summary">This app is distributed under GPL-3.0 with Section 7(a)-(f) Additional Terms: everyone may use it under GPL-3.0 with Section 7(a)-(f) Additional Terms (warranty/liability, legal notices, origin marking, name publicity, trademarks, indemnification). A third-party modified version must not include "zynovalauncher" or "ZNL" or any confusingly similar name, and must prominently state on its start page or main interface that it is an unofficial modified version of ZyNova. Official releases published by the ZyNova maintainer are not unofficial modified versions. Bundled upstream/third-party components keep their own licences — every one of them is listed below.</string>',
     ),
     (
         "values/strings.xml",
@@ -662,12 +662,12 @@ about_string_replacements = [
     (
         "values/strings.xml",
         '<string name="about_launcher_unofficial_notice">ZyNova Rust is an unofficial modified version of ZalithLauncher2, independently maintained by zzy, and is not an official release.</string>',
-        '<string name="about_launcher_unofficial_notice">ZyNova Rust is an unofficial modified version of ZalithLauncher2, independently maintained by zzy, and is not an official release. This app is an unofficial modified version of ZyNova （是zynova非官方修改版）.</string>',
+        '<string name="about_launcher_unofficial_notice">ZyNova Rust is the official Rust edition of ZyNova, maintained by zzy, the ZyNova maintainer. Relative to ZalithLauncher2 it is an unofficial derivative and not an official ZalithLauncher2 release.</string>',
     ),
     (
         "values-zh-rCN/strings.xml",
         '<string name="about_compliance_summary">本应用是开源软件，按 GPL-3.0 分发；随包内置的第三方组件各自适用其许可证，下面逐项可查。</string>',
-        '<string name="about_compliance_summary">本应用按 GPL-3.0 + 第7条 a-f 附加条款分发：任何人均可按 GPL-3.0 + 第7条 a-f 附加条款使用。修改版本不得在名称中包含“zynovalauncher”或缩写“ZNL”及相近混淆名称，必须在启动页或主界面明显标注“是zynova非官方修改版”。随包内置的上游/第三方组件各自适用其原许可证，下面逐项可查。</string>',
+        '<string name="about_compliance_summary">本应用按 GPL-3.0 + 第7条 a-f 附加条款分发：任何人均可按 GPL-3.0 + 第7条 a-f 附加条款使用。第三方修改版本不得在名称中包含“zynovalauncher”或缩写“ZNL”及相近混淆名称，必须在启动页或主界面明显标注“是zynova非官方修改版”；由 ZyNova 官方维护者发布的官方版不属于非官方修改版。随包内置的上游/第三方组件各自适用其原许可证，下面逐项可查。</string>',
     ),
     (
         "values-zh-rCN/strings.xml",
@@ -677,12 +677,12 @@ about_string_replacements = [
     (
         "values-zh-rCN/strings.xml",
         '<string name="about_launcher_unofficial_notice">ZyNova Rust 是 ZalithLauncher2 的非官方修改版本，由 zzy 独立维护，并非官方发布。</string>',
-        '<string name="about_launcher_unofficial_notice">ZyNova Rust 是 ZalithLauncher2 的非官方修改版本，由 zzy 独立维护，并非官方发布。本应用是zynova非官方修改版。</string>',
+        '<string name="about_launcher_unofficial_notice">ZyNova Rust 是 ZyNova 官方 Rust 版，由 ZyNova 官方维护者 zzy 维护；相对 ZalithLauncher2 为非官方衍生，并非 ZalithLauncher2 官方发布。</string>',
     ),
     (
         "values-zh-rTW/strings.xml",
         '<string name="about_compliance_summary">本應用是開源軟體，按 GPL-3.0 分發；隨包內建的第三方元件各自適用其許可證，下面逐項可查。</string>',
-        '<string name="about_compliance_summary">本應用按 GPL-3.0 + 第7条 a-f 附加条款分發：任何人均可按 GPL-3.0 + 第7条 a-f 附加条款使用。修改版本不得在名稱中包含「zynovalauncher」或縮寫「ZNL」及相近混淆名稱，必須在啟動頁或主介面明顯標註「是zynova非官方修改版」。隨包內建的上游/第三方元件各自適用其原許可證，下面逐項可查。</string>',
+        '<string name="about_compliance_summary">本應用按 GPL-3.0 + 第7条 a-f 附加条款分發：任何人均可按 GPL-3.0 + 第7条 a-f 附加条款使用。第三方修改版本不得在名稱中包含「zynovalauncher」或縮寫「ZNL」及相近混淆名稱，必須在啟動頁或主介面明顯標註「是zynova非官方修改版」；由 ZyNova 官方維護者發布的官方版不屬於非官方修改版。隨包內建的上游/第三方元件各自適用其原許可證，下面逐項可查。</string>',
     ),
     (
         "values-zh-rTW/strings.xml",
@@ -692,7 +692,7 @@ about_string_replacements = [
     (
         "values-zh-rTW/strings.xml",
         '<string name="about_launcher_unofficial_notice">ZyNova Rust 是 ZalithLauncher2 的非官方修改版本，由 zzy 獨立維護，並非官方釋出。</string>',
-        '<string name="about_launcher_unofficial_notice">ZyNova Rust 是 ZalithLauncher2 的非官方修改版本，由 zzy 獨立維護，並非官方釋出。本應用是zynova非官方修改版。</string>',
+        '<string name="about_launcher_unofficial_notice">ZyNova Rust 是 ZyNova 官方 Rust 版，由 ZyNova 官方維護者 zzy 維護；相對 ZalithLauncher2 為非官方衍生，並非 ZalithLauncher2 官方釋出。</string>',
     ),
 ]
 for rel, old, new in about_string_replacements:

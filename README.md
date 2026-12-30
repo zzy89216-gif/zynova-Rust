@@ -8,7 +8,7 @@
 > 把上游代码**拷贝进本仓库的 `upstream/zynova/` vendored 目录**，绝不推回上游。
 > —— 此条为项目最高约束，任何任务与之冲突时以本条为准。
 
-ZyNova Launcher 的 Rust 重构版。**v0.2.0 起架构反转**：Android 端界面直接采用
+ZyNova 官方 Rust 版，由 ZyNova 官方维护者 zzy 维护，是 ZyNova Launcher 的 Rust 重构版。**v0.2.0 起架构反转**：Android 端界面直接采用
 上游 ZyNova 的 Compose UI（成熟、横屏原生），底层业务逻辑（配置/下载引擎/版本/实例/
 账号/资源搜索）**已全部替换为 Rust 并经 JNI 挂载**（M2-M5 完成，议题 #1-#4 已关闭；
 Compose UI 不动，失败时回退上游 Kotlin 实现兜底）。Slint 界面保留为桌面端开发循环与开发面（可 adb 启动），不再作为 Android 入口。
