@@ -329,6 +329,20 @@ pub fn game_lwjgl_version(request_json: &str) -> String {
     .to_string()
 }
 
+/// 启动/下载接缝：库坐标 -> 本地路径（Rust 自有实现）。
+/// 入参 JSON：`{"original":"org.lwjgl:lwjgl:3.3.3","baseFolder":"/data/.minecraft"}`
+/// （baseFolder 可缺省/null）。返回 `{"path":"..."}`；无法处理
+/// （坐标非法/OptiFine 特殊库）返回 `{"path":null}`，Kotlin 回退 vendored。
+pub fn game_library_path(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let original = req.get("original").and_then(Value::as_str).unwrap_or("");
+    let base = req.get("baseFolder").and_then(Value::as_str);
+    json!({ "path": zynova_game::launch::library_path(original, base) }).to_string()
+}
+
 /// 安装原版版本：清单 → 版本 JSON → 客户端/库/资产任务全部入 Rust 下载引擎。
 /// 入参 JSON：`{"version":"1.20.1","gameDir":"/storage/emulated/0/ZyNovaRust"}`
 /// （gameDir 缺省用 Rust 路径体系的游戏目录）。

@@ -66,6 +66,23 @@ object RustGame {
         return json.optInt("version", -1).takeIf { it >= 0 }
     }
 
+    /**
+     * 启动/下载接缝：库坐标 -> 本地路径（Rust 自有实现）。
+     * Rust 不可用/坐标非法/OptiFine 特殊库返回 null，调用方回退
+     * vendored Kotlin 实现。纯计算，可在任意线程调用。
+     */
+    fun libraryPath(original: String, baseFolder: String?): String? {
+        val request = JSONObject().apply {
+            put("original", original)
+            if (baseFolder != null) put("baseFolder", baseFolder)
+        }
+        val reply = RustCore.bridgeCall("game.libraryPath", request.toString())
+            ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty()) return null
+        return json.optString("path").takeIf { it.isNotEmpty() }
+    }
+
     /** 实例列表原始 JSON（instances 数组）；失败返回 null。阻塞调用，IO 线程使用。 */
     fun instanceListJson(gameDir: File? = null): String? =
         callJson("instance.list", gameDirRequest(gameDir))

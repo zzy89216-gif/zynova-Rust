@@ -423,6 +423,43 @@ pub fn lwjgl_version_dir(lwjgl_version: i32) -> &'static str {
     }
 }
 
+/// 库坐标 -> 本地相对路径（启动/下载接缝，Rust 自有实现）。
+///
+/// 语义与原 vendored Kotlin `getLibraryPath` 的标准路径一致：
+/// `group:artifact:version[:classifier]` ->
+/// `[base/libraries/]group/路径/artifact/version/artifact-version[-classifier].jar`
+/// （分隔符用 `/`，Android/Linux 与 Kotlin `File.separator` 一致）。
+/// 以下情形返回 `None` 让调用方回退 vendored 逻辑：
+/// 坐标段数 < 3（原逻辑抛异常）、OptiFine 特殊库（原逻辑要查
+/// installer jar 是否存在，属文件系统判断，不在纯计算里做）。
+pub fn library_path(original: &str, base_folder: Option<&str>) -> Option<String> {
+    let parts: Vec<&str> = original.split(':').collect();
+    if parts.len() < 3 {
+        return None;
+    }
+    let (group, artifact, version) = (parts[0], parts[1], parts[2]);
+    if group == "optifine" && artifact == "OptiFine" && version.starts_with("1.") {
+        return None;
+    }
+    let classifier = parts.get(3).copied().unwrap_or("");
+    let suffix = if classifier.is_empty() {
+        String::new()
+    } else {
+        format!("-{classifier}")
+    };
+    let jar = format!("{artifact}-{version}{suffix}.jar");
+    let group_path = group.replace('.', "/");
+    let mut segments: Vec<String> = Vec::new();
+    if let Some(base) = base_folder {
+        segments.push(format!("{base}/libraries"));
+    }
+    segments.push(group_path);
+    segments.push(artifact.to_string());
+    segments.push(version.to_string());
+    segments.push(jar);
+    Some(segments.join("/"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -626,6 +663,41 @@ mod tests {
         assert_eq!(lwjgl_version_dir(340), "3.3.3");
         assert_eq!(lwjgl_version_dir(299), "3.3.3");
         assert_eq!(lwjgl_version_dir(0), "3.3.3");
+    }
+
+    #[test]
+    fn library_path_matches_vendored_semantics() {
+        // 标准坐标：group 点号转路径
+        assert_eq!(
+            library_path("org.lwjgl:lwjgl:3.3.3", None).as_deref(),
+            Some("org/lwjgl/lwjgl/3.3.3/lwjgl-3.3.3.jar")
+        );
+        // 带 base 与 classifier
+        assert_eq!(
+            library_path(
+                "com.mojang:logging:1.1.1:natives-linux",
+                Some("/data/.minecraft")
+            )
+            .as_deref(),
+            Some("/data/.minecraft/libraries/com/mojang/logging/1.1.1/logging-1.1.1-natives-linux.jar")
+        );
+        // 空 classifier 不加后缀；多余段忽略（与原逻辑 getOrNull(3) 一致）
+        assert_eq!(
+            library_path("a.b:c:1.0:", None).as_deref(),
+            Some("a/b/c/1.0/c-1.0.jar")
+        );
+        assert_eq!(
+            library_path("a.b:c:1.0:cls:extra", None).as_deref(),
+            Some("a/b/c/1.0/c-1.0-cls.jar")
+        );
+        // 段数不足 / OptiFine 特殊库回退 vendored
+        assert_eq!(library_path("a.b:c", None), None);
+        assert_eq!(library_path("optifine:OptiFine:1.20.1_HD_U_I6", None), None);
+        // 非 1. 开头的 OptiFine 走标准路径（与原 isOptiFineLibrary 一致）
+        assert_eq!(
+            library_path("optifine:OptiFine:2.0", None).as_deref(),
+            Some("optifine/OptiFine/2.0/OptiFine-2.0.jar")
+        );
     }
 
     #[tokio::test]

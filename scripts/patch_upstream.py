@@ -451,6 +451,30 @@ if "RustGame.lwjglVersion" not in text:
     )
     print("[patch] LaunchArgs LWJGL 探测已接入 Rust（启动引擎接缝）")
 
+# 启动/下载接缝：库坐标转本地路径优先经 Rust 自有实现，失败/特殊库回退 vendored
+dl_utils = find_src("game/download/game/_DownloadUtils.Game.kt")
+text = dl_utils.read_text(encoding="utf-8")
+if "RustGame.libraryPath" not in text:
+    replace_once(
+        dl_utils,
+        """fun getLibraryPath(
+    original: String,
+    baseFolder: String? = null
+): String {
+    val components = parseLibraryComponents(original)""",
+        """fun getLibraryPath(
+    original: String,
+    baseFolder: String? = null
+): String {
+    // ZyNova Rust 启动/下载接缝：库路径规则走 Rust 自有实现，
+    // 坐标非法/OptiFine 特殊库/Rust 不可用时回退下方原逻辑
+    com.movtery.zalithlauncher.bridge.RustGame
+        .libraryPath(original, baseFolder)
+        ?.let { return it }
+    val components = parseLibraryComponents(original)""",
+    )
+    print("[patch] getLibraryPath 已接入 Rust（启动/下载接缝）")
+
 # M5 账号/资源 Rust 化：注入 RustAccount.kt / RustResource.kt；
 # 账号保存时镜像进 Rust 账号仓（离线账号按用户名同步，失败不影响上游流程）
 for bridge_name in ("RustAccount.kt", "RustResource.kt"):
