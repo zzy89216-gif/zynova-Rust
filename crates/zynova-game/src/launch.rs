@@ -684,8 +684,14 @@ mod tests {
     #[test]
     fn lwjgl_jar_order_matches_vendored_semantics() {
         assert_eq!(lwjgl_jar_order("lwjgl.jar", "3.3.3"), 0);
-        assert_eq!(lwjgl_jar_order("lwjgl-3.3.3-merged-modules.jar", "3.3.3"), 1);
-        assert_eq!(lwjgl_jar_order("lwjgl-3.4.1-merged-modules.jar", "3.3.3"), 2);
+        assert_eq!(
+            lwjgl_jar_order("lwjgl-3.3.3-merged-modules.jar", "3.3.3"),
+            1
+        );
+        assert_eq!(
+            lwjgl_jar_order("lwjgl-3.4.1-merged-modules.jar", "3.3.3"),
+            2
+        );
         assert_eq!(lwjgl_jar_order("lwjgl-glfw.jar", "3.3.3"), 2);
         assert_eq!(lwjgl_jar_order("lwjgl-lwjglx.jar", "3.3.3"), 3);
         assert_eq!(lwjgl_jar_order("", "3.3.3"), 2);
