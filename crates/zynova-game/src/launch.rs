@@ -460,6 +460,20 @@ pub fn library_path(original: &str, base_folder: Option<&str>) -> Option<String>
     Some(segments.join("/"))
 }
 
+/// LWJGL jar 在 classpath 中的排序权重（启动引擎接缝，Rust 自有实现）。
+///
+/// 语义与原 vendored Kotlin `lwjglJarOrder` 一致：核心 `lwjgl.jar` 最前，
+/// 合并模块 jar 次之，其余 jar 居中，桥接层 `lwjgl-lwjglx.jar` 最后
+/// （仅 LWJGL2 使用，调用方负责过滤）。
+pub fn lwjgl_jar_order(name: &str, version_dir: &str) -> i32 {
+    match name {
+        "lwjgl.jar" => 0,
+        n if n == format!("lwjgl-{version_dir}-merged-modules.jar") => 1,
+        "lwjgl-lwjglx.jar" => 3,
+        _ => 2,
+    }
+}
+
 /// 语义版本比较（版本解析接缝，Rust 自有实现）。
 ///
 /// 语义与原 vendored Kotlin `compareSemanticVersion` 一致：取 `-`/`+`
@@ -665,6 +679,22 @@ mod tests {
         assert_eq!(compare_semantic_version("1.0+build", "1.0"), 0);
         assert_eq!(compare_semantic_version("1.x.3", "1.0.3"), 0);
         assert_eq!(compare_semantic_version("", "0.0.1"), -1);
+    }
+
+    #[test]
+    fn lwjgl_jar_order_matches_vendored_semantics() {
+        assert_eq!(lwjgl_jar_order("lwjgl.jar", "3.3.3"), 0);
+        assert_eq!(
+            lwjgl_jar_order("lwjgl-3.3.3-merged-modules.jar", "3.3.3"),
+            1
+        );
+        assert_eq!(
+            lwjgl_jar_order("lwjgl-3.4.1-merged-modules.jar", "3.3.3"),
+            2
+        );
+        assert_eq!(lwjgl_jar_order("lwjgl-glfw.jar", "3.3.3"), 2);
+        assert_eq!(lwjgl_jar_order("lwjgl-lwjglx.jar", "3.3.3"), 3);
+        assert_eq!(lwjgl_jar_order("", "3.3.3"), 2);
     }
 
     #[test]

@@ -13,6 +13,7 @@
 - 启动引擎接缝第一块：LWJGL 版本探测迁到 Rust 自有实现（zynova-game launch 模块，带回归测试，语义与原 vendored Kotlin 一致），经 JNI 桥 `game.lwjglVersion` 供 LaunchArgs 优先调用，Rust 不可用时回退原 vendored 逻辑。Compose UI、启动引擎主体、渲染器与 JRE 仍为 vendored 原版。
 - 启动/下载接缝第二块：库坐标转本地路径规则迁到 Rust 自有实现（带回归测试，语义与原 vendored Kotlin 标准路径一致），经 JNI 桥 `game.libraryPath` 供 getLibraryPath 优先调用；坐标非法、OptiFine 特殊库（需查 installer 文件）与 Rust 不可用时回退原 vendored 逻辑。
 - 版本解析接缝第三块：语义版本比较迁到 Rust 自有实现（带回归测试，语义与原 vendored Kotlin 一致），经 JNI 桥 `game.compareSemanticVersion` 供 Fabric Loader 完整性检查优先调用，Rust 不可用时回退原 vendored 逻辑。
+- 启动引擎接缝第四块：LWJGL jar 排序权重迁到 Rust 自有实现（带回归测试，语义与原 vendored Kotlin 一致），经 JNI 桥 `game.lwjglJarOrder` 供 LaunchArgs 优先调用，Rust 不可用时回退原 vendored 逻辑。
 
 ## [0.2.8] — 2026-12-22 — 许可证升级 GPL-3.0 第7条 a-f，移除初始条款与年龄验证
 
