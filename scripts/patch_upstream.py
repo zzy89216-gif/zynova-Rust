@@ -492,6 +492,32 @@ if "RustGame.compareSemanticVersion" not in text:
     )
     print("[patch] compareSemanticVersion 已接入 Rust（版本解析接缝）")
 
+# 启动引擎接缝：LWJGL jar 排序优先经 Rust 自有实现，失败回退 vendored
+launch_args = find_src("game/launch/LaunchArgs.kt")
+text = launch_args.read_text(encoding="utf-8")
+if "RustGame.lwjglJarOrder" not in text:
+    replace_once(
+        launch_args,
+        """    private fun lwjglJarOrder(name: String, versionDir: String, isLwjgl2: Boolean): Int = when (name) {""",
+        """    private fun lwjglJarOrder(name: String, versionDir: String, isLwjgl2: Boolean): Int {
+        // ZyNova Rust 启动引擎接缝：LWJGL jar 排序走 Rust 自有实现，失败回退下方原逻辑
+        com.movtery.zalithlauncher.bridge.RustGame
+            .lwjglJarOrder(name, versionDir)
+            ?.let { return it }
+        return when (name) {""",
+    )
+    replace_once(
+        launch_args,
+        """        "lwjgl-lwjglx.jar" -> 3 // 桥接层放最后，仅 LWJGL2 使用
+        else -> 2
+    }""",
+        """            "lwjgl-lwjglx.jar" -> 3 // 桥接层放最后，仅 LWJGL2 使用
+            else -> 2
+        }
+    }""",
+    )
+    print("[patch] lwjglJarOrder 已接入 Rust（启动引擎接缝）")
+
 # M5 账号/资源 Rust 化：注入 RustAccount.kt / RustResource.kt；
 # 账号保存时镜像进 Rust 账号仓（离线账号按用户名同步，失败不影响上游流程）
 for bridge_name in ("RustAccount.kt", "RustResource.kt"):

@@ -100,6 +100,23 @@ object RustGame {
         return json.optInt("cmp", Int.MIN_VALUE).takeIf { it in -1..1 }
     }
 
+    /**
+     * 启动引擎接缝：LWJGL jar 排序权重（Rust 自有实现）。
+     * Rust 不可用/失败返回 null，调用方回退 vendored Kotlin 实现。
+     * 纯计算，可在任意线程调用。
+     */
+    fun lwjglJarOrder(name: String, versionDir: String): Int? {
+        val request = JSONObject().apply {
+            put("name", name)
+            put("versionDir", versionDir)
+        }
+        val reply = RustCore.bridgeCall("game.lwjglJarOrder", request.toString())
+            ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty()) return null
+        return json.optInt("order", -1).takeIf { it in 0..3 }
+    }
+
     /** 实例列表原始 JSON（instances 数组）；失败返回 null。阻塞调用，IO 线程使用。 */
     fun instanceListJson(gameDir: File? = null): String? =
         callJson("instance.list", gameDirRequest(gameDir))
