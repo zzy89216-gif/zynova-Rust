@@ -1,5 +1,7 @@
 # 更新日志（Changelog）
 
+- Discord 状态同步上游 28.9.9 修复（未发版，仍 v0.2.8）：退出游戏回发呆跨进程修复（状态只归主进程管、游戏进程退出不清状态）、图标改官网图标 URL、按钮代码不改。未真机验证。
+
 - 加载器安装接缝第二十八至三十二块：Cleanroom 安装器链接、OptiFine 官网/BMCLAPI 名称解析、OptiFine adloadx 下载链接提取、Forge HTML 版本元信息迁 Rust，桥优先回退 vendored；版本列表网络拉取/安装执行仍 vendored，未真机。
 - 加载器安装接缝第二十八至三十二块：Cleanroom 安装器下载链接、OptiFine 官网列表名称解析（display/file/version/inherit/日期/Forge 列/preview）、OptiFine BMCLAPI 名称解析、OptiFine adloadx 下载链接提取、Forge 官网 HTML 版本元信息（name/branch/time/推荐标签）迁到 Rust 自有实现（带回归测试），经 JNI 桥优先调用，Rust 不可用或无命中时回退原 vendored 逻辑。加载器版本列表网络拉取、日期解析、profile 落盘、安装器执行与真机安装仍为 vendored 原逻辑，未真机验证。
 - 加载器安装接缝第二十三至二十七块：Forge 分支解析、首选文件选择、NeoForge 无效版本判定、OptiFine 真实版本名、Forge HTML MD5 提取迁 Rust，桥优先回退 vendored；版本列表网络拉取/安装执行仍 vendored，未真机。
