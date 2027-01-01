@@ -667,6 +667,74 @@ pub fn game_forge_replace_tokens(request_json: &str) -> String {
     json!({"text": zynova_game::launch::forge_replace_tokens(&pairs, text)}).to_string()
 }
 
+/// Forge 版本分支解析（加载器安装接缝）。
+/// 入参 {"version":"...","branch":"..."|null,"inherit":"..."}，抛错情形返回 {"text":null}。
+pub fn game_forge_version_build(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let get = |k: &str| req.get(k).and_then(Value::as_str).unwrap_or("");
+    json!({"text": zynova_game::launch::forge_version_build(
+        get("version"),
+        req.get("branch").and_then(Value::as_str),
+        get("inherit")
+    )})
+    .to_string()
+}
+/// Forge 首选文件选择（加载器安装接缝）。
+/// 入参 {"files":[[category,format,hash|null]]}，返回 {"hash":...,"category":"..."}
+pub fn game_forge_preferred_file(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let files: Vec<(String, String, Option<String>)> = req
+        .get("files")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|f| {
+                    let f = f.as_array()?;
+                    Some((
+                        f.first()?.as_str()?.to_string(),
+                        f.get(1)?.as_str()?.to_string(),
+                        f.get(2).and_then(Value::as_str).map(str::to_string),
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let (hash, category) = zynova_game::launch::forge_preferred_file(&files);
+    json!({"hash": hash, "category": category}).to_string()
+}
+/// NeoForge 无效版本判定（加载器安装接缝）。入参 {"text":"47.1.82"}
+pub fn game_neoforge_version_invalid(request_json: &str) -> String {
+    match req_text(request_json) {
+        Ok(t) => json!({"invalid": zynova_game::launch::neoforge_version_invalid(&t)}).to_string(),
+        Err(e) => err_json(e),
+    }
+}
+/// OptiFine 真实版本名（加载器安装接缝）。入参 {"displayName":"...","inherit":"..."}
+pub fn game_optifine_real_version(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let get = |k: &str| req.get(k).and_then(Value::as_str).unwrap_or("");
+    json!({"text": zynova_game::launch::optifine_real_version(get("displayName"), get("inherit"))})
+        .to_string()
+}
+/// Forge 官网 HTML MD5 提取（加载器安装接缝）。入参 {"html":"...","marker":"installer.jar"}
+pub fn game_forge_html_md5(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let get = |k: &str| req.get(k).and_then(Value::as_str).unwrap_or("");
+    json!({"text": zynova_game::launch::forge_html_md5(get("html"), get("marker"))}).to_string()
+}
+
 /// 安装原版版本：清单 → 版本 JSON → 客户端/库/资产任务全部入 Rust 下载引擎。
 /// 入参 JSON：`{"version":"1.20.1","gameDir":"/storage/emulated/0/ZyNovaRust"}`
 /// （gameDir 缺省用 Rust 路径体系的游戏目录）。

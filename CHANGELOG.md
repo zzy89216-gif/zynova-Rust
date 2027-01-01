@@ -1,5 +1,6 @@
 # 更新日志（Changelog）
 
+- 加载器安装接缝第二十三至二十七块：Forge 分支解析、首选文件选择、NeoForge 无效版本判定、OptiFine 真实版本名、Forge HTML MD5 提取迁 Rust，桥优先回退 vendored；版本列表网络拉取/安装执行仍 vendored，未真机。
 - 加载器安装接缝第十九至二十二块：ForgeBuildVersion 解析、NeoForge 版本解析/baseUrl、Fabric/Quilt profile 与 Forge 安装器下载 URL 拼装、Forge 安装 token 替换迁 Rust，桥优先回退 vendored；下载/解压/安装执行仍 vendored，未真机。
 - 启动引擎接缝第十六至十八块：extractUntilCharacter、containsChinese、LevCalculator.calc 迁 Rust，桥优先回退 vendored，未真机。
 - 启动引擎接缝第十三至十五块：tokenize、decodeUnicode、stripColorCodes 迁 Rust，桥优先回退 vendored，未真机。
@@ -10,6 +11,7 @@
 ## [未发布] — 2027-01-01 — 同步上游 28.9.5，JRE 主版本解析与启动参数拆分、module path、Base64 判定与 options 解析迁 Rust
 
 - vendored 同步上游 ZyNova 28.9.5（正式版，只读拷贝构建所需文件，只留 arm64-v8a，keystore 密文不覆盖，公告通道仍指本仓库）。
+- 加载器安装接缝第二十三至二十七块：Forge 版本分支解析（特殊版本/1.7.10 分支）、BMCLAPI 首选文件选择（installer>universal>client）、NeoForge 无效版本判定（47.1.82/-alpha）、OptiFine 真实版本名、Forge 官网 HTML MD5 提取迁到 Rust 自有实现（带回归测试），经 JNI 桥优先调用，Rust 不可用或 vendored 会抛错/无命中时回退原 vendored 逻辑。加载器版本列表网络拉取、profile 落盘、安装器执行与真机安装仍为 vendored 原逻辑，未真机验证。
 - 加载器安装接缝第十九至二十二块：ForgeBuildVersion 四段解析、NeoForge 原始版本解析（构建版本/展示名/对应 MC 版本/Maven baseUrl，含 1.20.1 旧版 19 开头、0 开头特殊版、26.1+ 新格式）、Fabric/Quilt/LegacyFabric profile JSON 地址与 Forge 安装器下载地址拼装、Forge 安装处理器 token 替换（非法模式回退 vendored 抛同样的错）迁到 Rust 自有实现（带回归测试），经 JNI 桥优先调用，Rust 不可用时回退原 vendored 逻辑。加载器下载、解压、安装处理器执行与真机安装仍为 vendored 原逻辑，未真机验证。
 - 启动引擎接缝第十六至十八块：extractUntilCharacter（JRE release 解析）、containsChinese（平台搜索中文判定，含 vendored 字符类字面 `|` 行为）、LevCalculator.calc 编辑距离（UTF-16 代码单元语义）迁到 Rust 自有实现（带回归测试），经 JNI 桥供 StringUtils 优先调用，Rust 不可用或解析不出时回退原 vendored 逻辑。未真机验证。
 - 启动引擎接缝第十至十二块：module-info.class 模块名解析、启动参数 `${}` 占位符替换（键值对保序传桥）、带引号参数拆分（Kotlin 空白字符集钉住）迁到 Rust 自有实现（带回归测试），经 JNI 桥供 LaunchArgs/StringUtils 优先调用，Rust 不可用或解析不出时回退原 vendored 逻辑。未真机验证。
