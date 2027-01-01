@@ -1170,6 +1170,94 @@ pub fn forge_replace_tokens(tokens: &[(String, String)], value: &str) -> Option<
     Some(buf)
 }
 
+/// Forge 版本分支解析（加载器安装接缝）。语义同 vendored Kotlin
+/// `ForgeVersion.parseVersion`：三个 1.8.9 特殊版本强制分支、1.7.10
+/// 且 revision>=1300 时补分支，其余用传入分支；结果为标准化四段
+/// 构建版本。vendored 会抛错的输入（1.7.10 无分支时第四段缺失/
+/// 非整数）返回 None，调用方回退 vendored 抛同样的错。
+pub fn forge_version_build(version: &str, branch: Option<&str>, inherit: &str) -> Option<String> {
+    let modified_branch = if ["11.15.1.2318", "11.15.1.1902", "11.15.1.1890"].contains(&version) {
+        Some("1.8.9")
+    } else if branch.is_none() && inherit == "1.7.10" {
+        let revision: i32 = version.split('.').nth(3)?.parse().ok()?;
+        if revision >= 1300 {
+            Some("1.7.10")
+        } else {
+            None
+        }
+    } else {
+        branch
+    };
+    Some(forge_build_version(&match modified_branch {
+        Some(b) => format!("{version}-{b}"),
+        None => version.to_string(),
+    }))
+}
+
+/// Forge 首选文件选择（加载器安装接缝）。语义同 vendored Kotlin
+/// `ForgeVersions.determinePreferredFile`：installer.jar 优先于
+/// universal.zip 优先于 client.zip，同优先级后出现者覆盖
+/// （vendored 用 `<=` 比较）；无命中返回 (None, "unknown")。
+/// 入参每项为 (category, format, hash)。
+pub fn forge_preferred_file(
+    files: &[(String, String, Option<String>)],
+) -> (Option<String>, String) {
+    let mut hash: Option<String> = None;
+    let mut category = "unknown";
+    let mut priority = -1;
+    for (file_category, format, file_hash) in files {
+        let (new_category, new_priority) = match (file_category.as_str(), format.as_str()) {
+            ("installer", "jar") if priority <= 2 => ("installer", 2),
+            ("universal", "zip") if priority <= 1 => ("universal", 1),
+            ("client", "zip") if priority <= 0 => ("client", 0),
+            _ => continue,
+        };
+        hash = file_hash.clone();
+        category = new_category;
+        priority = new_priority;
+    }
+    (hash, category.to_string())
+}
+
+/// NeoForge 无效版本判定（加载器安装接缝）。语义同 vendored Kotlin
+/// `NeoForgeMergeableMaven.isVersionInvalid`：47.1.82 不可下载、
+/// 含 -alpha 的版本跳过。
+pub fn neoforge_version_invalid(version_id: &str) -> bool {
+    version_id == "47.1.82" || version_id.contains("-alpha")
+}
+
+/// OptiFine 真实版本名（加载器安装接缝）。语义同 vendored Kotlin
+/// `OptiFineVersion.realVersion`：去掉 inherit 前缀后按 Kotlin
+/// 空白定义 trim。
+pub fn optifine_real_version(display_name: &str, inherit: &str) -> String {
+    display_name
+        .strip_prefix(inherit)
+        .unwrap_or(display_name)
+        .trim_matches(is_kotlin_whitespace)
+        .to_string()
+}
+
+/// Forge 官网 HTML 里 MD5 提取（加载器安装接缝）。语义同 vendored
+/// Kotlin `parseInstaller`/`parseUniversal`/`parseClient`：取标记
+/// 之后（标记缺失时 Kotlin substringAfter 返回整串）的第一处
+/// `MD5:</strong> ` 后到 `<` 前的内容并 trim；无命中返回 None。
+pub fn forge_html_md5(html: &str, marker: &str) -> Option<String> {
+    let section = match html.find(marker) {
+        Some(index) => &html[index + marker.len()..],
+        None => html,
+    };
+    let mut rest = section;
+    while let Some(index) = rest.find("MD5:</strong> ") {
+        let after = &rest[index + "MD5:</strong> ".len()..];
+        let value = after.split('<').next().unwrap_or("");
+        if !value.is_empty() {
+            return Some(value.trim_matches(is_kotlin_whitespace).to_string());
+        }
+        rest = after;
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1359,6 +1447,80 @@ mod tests {
         assert_eq!(forge_replace_tokens(&tokens, "{NOPE}"), None);
         assert_eq!(forge_replace_tokens(&tokens, "{SIDE"), None);
         assert_eq!(forge_replace_tokens(&tokens, "abc\\"), None);
+    }
+
+    #[test]
+    fn loader_install_seams_23_27() {
+        // Forge 分支：特殊版本强制 1.8.9、1.7.10 高 revision 补分支
+        assert_eq!(
+            forge_version_build("11.15.1.2318", None, "1.8.9").as_deref(),
+            Some("11.15.1.2318")
+        );
+        assert_eq!(
+            forge_version_build("10.13.4.1614", None, "1.7.10").as_deref(),
+            Some("10.13.4.1614")
+        );
+        assert_eq!(
+            forge_version_build("10.13.2.1291", None, "1.7.10").as_deref(),
+            Some("10.13.2.1291")
+        );
+        // 传入分支拼进版本后四段解析（分支非整数段被丢弃，同 vendored）
+        assert_eq!(
+            forge_version_build("47.2.0", Some("1.20.1"), "1.20.1").as_deref(),
+            Some("47.2.0.1")
+        );
+        // 1.7.10 无分支且第四段缺失/非整数 -> None 回退 vendored 抛错
+        assert_eq!(forge_version_build("10.13.4", None, "1.7.10"), None);
+        assert_eq!(forge_version_build("10.13.4.x", None, "1.7.10"), None);
+
+        // 首选文件：installer > universal > client，同级后者覆盖
+        let files = vec![
+            ("client".into(), "zip".into(), Some("c1".into())),
+            ("universal".into(), "zip".into(), Some("u1".into())),
+            ("installer".into(), "jar".into(), Some("i1".into())),
+            ("universal".into(), "zip".into(), Some("u2".into())),
+        ];
+        assert_eq!(
+            forge_preferred_file(&files),
+            (Some("i1".into()), "installer".into())
+        );
+        let files = vec![
+            ("universal".into(), "zip".into(), Some("u1".into())),
+            ("universal".into(), "zip".into(), None),
+        ];
+        assert_eq!(forge_preferred_file(&files), (None, "universal".into()));
+        assert_eq!(
+            forge_preferred_file(&[("src".into(), "zip".into(), Some("s".into()))]),
+            (None, "unknown".into())
+        );
+
+        // NeoForge 无效版本
+        assert!(neoforge_version_invalid("47.1.82"));
+        assert!(neoforge_version_invalid("21.1.0-alpha.1"));
+        assert!(!neoforge_version_invalid("21.1.65"));
+
+        // OptiFine 真实版本名
+        assert_eq!(
+            optifine_real_version("1.20.6 J1 pre18", "1.20.6"),
+            "J1 pre18"
+        );
+        assert_eq!(optifine_real_version("HD U I6", "1.20.1"), "HD U I6");
+
+        // Forge HTML MD5：取标记之后第一处；标记缺失按整串找（同 vendored）
+        let html = "installer.jar <strong>MD5:</strong> abc123 </td> universal.zip <strong>MD5:</strong> def456 </td>";
+        assert_eq!(
+            forge_html_md5(html, "installer.jar").as_deref(),
+            Some("abc123")
+        );
+        assert_eq!(
+            forge_html_md5(html, "universal.zip").as_deref(),
+            Some("def456")
+        );
+        assert_eq!(
+            forge_html_md5(html, "client.zip").as_deref(),
+            Some("abc123")
+        );
+        assert_eq!(forge_html_md5("no hash", "installer.jar"), None);
     }
 
     #[test]

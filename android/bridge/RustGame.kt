@@ -348,6 +348,81 @@ object RustGame {
         if (json.optString("error").isNotEmpty() || json.isNull("text")) return null
         return json.optString("text").takeIf { json.has("text") }
     }
+
+    /**
+     * 加载器安装接缝：Forge 版本分支解析（Rust），返回标准化四段构建版本；
+     * vendored 会抛错的输入 Rust 返回 null、这里也返回 null，调用方回退
+     * vendored 抛同样的错；Rust 不可用同样回退。
+     */
+    fun forgeVersionBuild(version: String, branch: String?, inherit: String): String? {
+        val request = JSONObject()
+            .put("version", version)
+            .put("branch", branch ?: JSONObject.NULL)
+            .put("inherit", inherit)
+        val reply = RustCore.bridgeCall("game.forgeVersionBuild", request.toString())
+            ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty() || json.isNull("text")) return null
+        return json.optString("text").takeIf { json.has("text") }
+    }
+
+    /**
+     * 加载器安装接缝：Forge 首选文件选择（Rust），
+     * 返回 (hash, category)，失败回退 vendored。
+     */
+    fun forgePreferredFile(files: List<Triple<String, String, String?>>): Pair<String?, String>? {
+        val arr = org.json.JSONArray()
+        files.forEach { (category, format, hash) ->
+            arr.put(
+                org.json.JSONArray().put(category).put(format)
+                    .put(hash ?: JSONObject.NULL)
+            )
+        }
+        val reply = RustCore.bridgeCall(
+            "game.forgePreferredFile",
+            JSONObject().put("files", arr).toString()
+        ) ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty() || !json.has("category")) return null
+        val hash = if (json.isNull("hash")) null else json.optString("hash")
+        return hash to json.optString("category")
+    }
+
+    /** 加载器安装接缝：NeoForge 无效版本判定（Rust），失败回退 vendored。 */
+    fun neoForgeVersionInvalid(versionId: String): Boolean? {
+        val reply = RustCore.bridgeCall(
+            "game.neoForgeVersionInvalid",
+            JSONObject().put("text", versionId).toString()
+        ) ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty() || !json.has("invalid")) return null
+        return json.optBoolean("invalid")
+    }
+
+    /** 加载器安装接缝：OptiFine 真实版本名（Rust），失败回退 vendored。 */
+    fun optiFineRealVersion(displayName: String, inherit: String): String? {
+        val request = JSONObject().put("displayName", displayName).put("inherit", inherit)
+        val reply = RustCore.bridgeCall("game.optiFineRealVersion", request.toString())
+            ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty() || !json.has("text")) return null
+        return json.optString("text")
+    }
+
+    /**
+     * 加载器安装接缝：Forge 官网 HTML MD5 提取（Rust）。
+     * 无命中 Rust 返回 null、这里也返回 null，调用方回退 vendored
+     * 得到同样的 null；Rust 不可用同样回退。
+     */
+    fun forgeHtmlMd5(html: String, marker: String): String? {
+        val request = JSONObject().put("html", html).put("marker", marker)
+        val reply = RustCore.bridgeCall("game.forgeHtmlMd5", request.toString())
+            ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty() || json.isNull("text")) return null
+        return json.optString("text").takeIf { json.has("text") }
+    }
+
     private fun textBridge(method: String, text: String): String? {
         val reply = RustCore.bridgeCall(method, JSONObject().put("text", text).toString()) ?: return null
         val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null

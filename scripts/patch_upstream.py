@@ -850,6 +850,85 @@ if ".forgeReplaceTokens(tokens, value)" not in text:
     )
     print("[patch] Forge replaceTokens 已接入 Rust（加载器安装接缝）")
 
+
+# 加载器安装接缝第二十三至二十七块：Forge 分支解析 / 首选文件选择 /
+# NeoForge 无效版本判定 / OptiFine 真实版本名 / Forge HTML MD5 提取，
+# 优先 Rust，失败回退 vendored。版本列表网络拉取与安装执行仍 vendored。
+forge_version = find_src("game/addons/modloader/forgelike/forge/ForgeVersion.kt")
+text = forge_version.read_text(encoding="utf-8")
+if ".forgeVersionBuild(version, branch, inherit)" not in text:
+    replace_once(
+        forge_version,
+        """private fun parseVersion(version: String, branch: String?, inherit: String): ForgeBuildVersion {
+    val specialVersions""",
+        """private fun parseVersion(version: String, branch: String?, inherit: String): ForgeBuildVersion {
+    com.movtery.zalithlauncher.bridge.RustGame
+        .forgeVersionBuild(version, branch, inherit)
+        ?.let { return ForgeBuildVersion.parse(it) }
+    val specialVersions""",
+    )
+    print("[patch] ForgeVersion.parseVersion 已接入 Rust（加载器安装接缝）")
+
+text = forge_versions.read_text(encoding="utf-8")
+if ".forgePreferredFile(" not in text:
+    replace_once(
+        forge_versions,
+        """    private fun determinePreferredFile(files: List<ForgeVersionToken.ForgeFile>): Pair<String?, String> {
+        var hash: String? = null""",
+        """    private fun determinePreferredFile(files: List<ForgeVersionToken.ForgeFile>): Pair<String?, String> {
+        com.movtery.zalithlauncher.bridge.RustGame
+            .forgePreferredFile(files.map { Triple(it.category, it.format, it.hash) })
+            ?.let { return it }
+        var hash: String? = null""",
+    )
+    for func, marker, category in (
+        ("parseInstaller", "installer.jar", "installer"),
+        ("parseUniversal", "universal.zip", "universal"),
+        ("parseClient", "client.zip", "client"),
+    ):
+        replace_once(
+            forge_versions,
+            f"""    private fun {func}(html: String): Pair<String, String>? {{
+        val section = html.substringAfter("{marker}")""",
+            f"""    private fun {func}(html: String): Pair<String, String>? {{
+        com.movtery.zalithlauncher.bridge.RustGame
+            .forgeHtmlMd5(html, "{marker}")
+            ?.let {{ return "{category}" to it }}
+        val section = html.substringAfter("{marker}")""",
+        )
+    print("[patch] Forge determinePreferredFile/HTML MD5 已接入 Rust（加载器安装接缝）")
+
+neoforge_maven = find_src(
+    "game/addons/modloader/forgelike/neoforge/models/NeoForgeMergeableMaven.kt"
+)
+text = neoforge_maven.read_text(encoding="utf-8")
+if ".neoForgeVersionInvalid(versionId)" not in text:
+    replace_once(
+        neoforge_maven,
+        """    fun isVersionInvalid(versionId: String): Boolean {
+        val cantDownload""",
+        """    fun isVersionInvalid(versionId: String): Boolean {
+        com.movtery.zalithlauncher.bridge.RustGame
+            .neoForgeVersionInvalid(versionId)
+            ?.let { return it }
+        val cantDownload""",
+    )
+    print("[patch] NeoForge isVersionInvalid 已接入 Rust（加载器安装接缝）")
+
+optifine_version = find_src("game/addons/modloader/optifine/OptiFineVersion.kt")
+text = optifine_version.read_text(encoding="utf-8")
+if ".optiFineRealVersion(displayName, inherit)" not in text:
+    replace_once(
+        optifine_version,
+        """    val realVersion: String
+        get() = displayName.removePrefix(inherit).trim()""",
+        """    val realVersion: String
+        get() = com.movtery.zalithlauncher.bridge.RustGame
+            .optiFineRealVersion(displayName, inherit)
+            ?: displayName.removePrefix(inherit).trim()""",
+    )
+    print("[patch] OptiFine realVersion 已接入 Rust（加载器安装接缝）")
+
 # M5 账号/资源 Rust 化：注入 RustAccount.kt / RustResource.kt；
 # 账号保存时镜像进 Rust 账号仓（离线账号按用户名同步，失败不影响上游流程）
 for bridge_name in ("RustAccount.kt", "RustResource.kt"):
