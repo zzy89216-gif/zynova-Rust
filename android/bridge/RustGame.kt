@@ -423,6 +423,67 @@ object RustGame {
         return json.optString("text").takeIf { json.has("text") }
     }
 
+
+    /** 加载器安装接缝：Cleanroom 安装器链接（Rust），失败回退 vendored。 */
+    fun cleanroomInstallerUrl(version: String): String? =
+        textBridge("game.cleanroomInstallerUrl", version)
+
+    /**
+     * 加载器安装接缝：OptiFine 官网名称解析（Rust），返回
+     * [displayName, fileName, version, inherit, releaseDate, forgeVersion?,
+     * isPreview("true"/"false")]，失败回退 vendored。
+     */
+    fun optiFineOfficialNames(jar: String, date: String, forge: String): List<String?>? {
+        val request = JSONObject().put("jar", jar).put("date", date).put("forge", forge)
+        return itemsBridge("game.optiFineOfficialNames", request)
+    }
+
+    /**
+     * 加载器安装接缝：OptiFine BMCLAPI 名称解析（Rust），返回
+     * [displayName, version, requiredForgeVersion?, isPreview]，失败回退 vendored。
+     */
+    fun optiFineBmclNames(
+        mcVersion: String,
+        type: String,
+        patch: String,
+        forge: String?
+    ): List<String?>? {
+        val request = JSONObject()
+            .put("mcVersion", mcVersion).put("type", type).put("patch", patch)
+            .put("forge", forge ?: JSONObject.NULL)
+        return itemsBridge("game.optiFineBmclNames", request)
+    }
+
+    /**
+     * 加载器安装接缝：OptiFine adloadx 下载链接提取（Rust）。
+     * 无命中返回 null，调用方回退 vendored 得到同样的 null。
+     */
+    fun optiFineDownloadUrl(html: String): String? {
+        val reply = RustCore.bridgeCall(
+            "game.optiFineDownloadUrl",
+            JSONObject().put("text", html).toString()
+        ) ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty() || json.isNull("text")) return null
+        return json.optString("text").takeIf { json.has("text") }
+    }
+
+    /**
+     * 加载器安装接缝：Forge HTML 版本元信息（Rust），返回
+     * [name, branch?, timeStr, isRecommended]；无命中/Rust 不可用返回
+     * null，调用方回退 vendored。
+     */
+    fun forgeHtmlVersionMeta(html: String): List<String?>? =
+        itemsBridge("game.forgeHtmlVersionMeta", JSONObject().put("text", html))
+
+    private fun itemsBridge(method: String, request: JSONObject): List<String?>? {
+        val reply = RustCore.bridgeCall(method, request.toString()) ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty() || json.isNull("items")) return null
+        val arr = json.optJSONArray("items") ?: return null
+        return List(arr.length()) { i -> if (arr.isNull(i)) null else arr.optString(i) }
+    }
+
     private fun textBridge(method: String, text: String): String? {
         val reply = RustCore.bridgeCall(method, JSONObject().put("text", text).toString()) ?: return null
         val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
