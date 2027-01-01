@@ -21,7 +21,7 @@ Compose UI 不动，失败时回退上游 Kotlin 实现兜底）。Slint 界面�
 
 ## 当前版本
 
-> 上游 ZyNova 最新正式版为 28.9.5（2027-01-01）；本 Rust 版当前仍为 v0.2.8，vendored 已于 2027-01-01 同步上游 28.9.5，尚未发新版、未真机验证。启动引擎与加载器安装接缝小块已迁至第三十二块（桥优先、Rust 不可用时回退 vendored），但 Compose UI、启动引擎主体、渲染器与 JRE 仍为 vendored 原版，远未脱离原版。
+> 本 Rust 版当前仍为 v0.2.8，vendored 已于 2027-01-01 同步上游 ZyNova 28.9.5，尚未发新版、未真机验证（上游原版最新正式版已到 28.9.9，vendored 本体尚未整包同步到 28.9.9，仅 Discord 状态修复已单独同步，见下）。启动引擎与加载器安装接缝小块已迁至第三十二块（桥优先、Rust 不可用时回退 vendored），但 Compose UI、启动引擎主体、渲染器与 JRE 仍为 vendored 原版，远未脱离原版。
 
 **v0.2.8**（2026-12-22）— 许可证升级 GPL-3.0 + 第7条 a-f 附加条款：
 双轨授权、商标保留、robots/TDM、贡献者协议，关于页「开源与合规」与
@@ -44,7 +44,8 @@ M2-M5 底层（配置/下载引擎/版本清单与安装/实例/账号/资源搜
 | 离线账号、第三方 authlib-injector 登录 | ✅ |
 | AI 助手（OpenAI 兼容、流式、停止、会话持久化） | ✅ 对话可用，工具未接 |
 | 检查更新（GitHub Release，下载 APK 注入下载引擎） | ✅ |
-| 加载器安装（Fabric/Quilt/Forge/NeoForge） | ⬜ 未实现（仅原版） |
+| 加载器安装（Fabric/Quilt/Forge/NeoForge） | ⬜ 安装执行仍为 vendored 原逻辑（接缝小块已迁 Rust 至第三十二块，未真机；目前仅原版可装） |
+| Discord 游戏状态（实验性） | ⬜ 已配未发版（SDK 由 CI 注入、同步上游 28.9.9 修复，未真机验证，v0.2.8 下载不含） |
 | 微软正版登录 | ✅ 共用原版 ZyNova 登录配置（同一 client ID，设备码流程，待真机验收） |
 | AI 工具集（装版本/读日志等） | ⬜ 未接 |
 
@@ -97,6 +98,7 @@ NDK r30（clang 21，与 skia 预编译库同工具链）编译 Rust 动态库 �
 - [更新日志](CHANGELOG.md)
 - [交接文档](docs/HANDOVER.md)
 - [致谢与上游](docs/CREDITS.md)
+- [上游同步记录](docs/UPSTREAM_SYNC.md)
 - 项目网站：<https://zzy89216-gif.github.io/zynova-Rust/>（源码在 `website/`，GitHub Pages 部署；
   多页面：首页 / 功能 / 架构 / 下载 / 指南 / 更新日志）
 
@@ -119,4 +121,4 @@ NDK r30（clang 21，与 skia 预编译库同工具链）编译 Rust 动态库 �
 - [ZyNova](https://github.com/zzy89216-gif/zynova) / [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2)：上游启动引擎与 Compose UI，GPL-3.0，源码以 vendored 形式放在 `upstream/zynova/`（原样导入，CI 构建时打补丁）；整包分发遵循 GPL-3.0 + 第7条 a-f 附加条款。
 - 随包内置的第三方组件（Terracotta AGPL-3.0、MobileGlues / sora-editor LGPL-2.1 等）各自适用其原许可证，完整清单与致谢见 [docs/CREDITS.md](docs/CREDITS.md)，应用内「设置 → 关于」逐项可查。
 
-Discord 游戏状态（实验性）：玩游戏时 Discord 显示「Playing ZyNova Launcher」与 Minecraft 版本、时长，按钮跳官网与 GitHub；需手机装 Discord 并登录，服务器地址默认不显示。SDK 不进仓库，官方构建注入，未注入的构建功能自动关闭。未真机验证。
+Discord 游戏状态（实验性，已配未发版）：主界面显示「正在 ZyNova Launcher 发呆」，玩游戏时显示 Playing ZyNova Launcher 与 Minecraft 版本、时长，退出游戏回发呆，按钮跳官网与 GitHub；需手机装 Discord 并登录，服务器地址默认不显示。SDK 不进仓库、由 CI 注入私有资产，未注入的构建功能自动关闭；已同步上游 28.9.9 的跨进程回发呆与图标修复。仍为 v0.2.8 未发新版、未真机验证，当前 v0.2.8 下载不含此功能。

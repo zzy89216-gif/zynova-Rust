@@ -91,7 +91,8 @@ vendored 已于 2027-01-01 同步上游 ZyNova 28.9.5，启动引擎与加载器
 对残留上游地址报错守门。仍依赖 vendored 的：Compose UI、启动引擎、
 渲染器与 JRE 随包组件。
 
-未完成：加载器安装（Fabric/Quilt/Forge/NeoForge）；AI 工具集；正式签名 keystore；
+Discord 游戏状态（实验性）已配未发版：SDK 由 CI 注入、同步上游 28.9.9 修复，未真机验证，v0.2.8 下载不含。
+未完成：加载器安装执行（Fabric/Quilt/Forge/NeoForge，接缝小块已迁至第三十二块）；AI 工具集；正式签名 keystore；
 Android 端 GPU 渲染路径（当前软件渲染，开发面）。
 真机验收：v0.2.0 上游 UI 可进（已实测）；v0.2.8 许可证 GPL-3.0 第7条 a-f（关于页可查，不走初始条款与年龄验证），UI 为上游默认视觉，M2-M5 端到端验收待进行
 （清单见 [TEST_REPORT.md](TEST_REPORT.md)）。

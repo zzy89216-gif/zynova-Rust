@@ -31,3 +31,9 @@
   ∪ bionic 解析，缺一拒发。
 
 > 更新提醒：本仓库更新（发版、版本或项目状态变化）时，记得同步更新 zhou 的 GitHub 个人主页（`zzy89216-gif/zzy89216-gif` Profile README）。
+
+## 状态口径与文档同步
+
+- 当前口径：v0.2.8 未发新版、未真机验证；vendored 同步上游 28.9.5（上游最新正式版 28.9.9 未整包跟进，仅 Discord 修复单独同步）；接缝迁 Rust 至第三十二块；Discord 状态实验性已配未发版。README 顶部加粗实验性警告保留，官方 Rust 版口径不变。
+- 改状态须同步 README、CHANGELOG、docs/（HANDOVER/ARCHITECTURE/UPSTREAM_SYNC/TEST_REPORT）与 website/，历史条目不改写成现行口径。
+- 所有 Git 分支永不删（本地远端、已合并的也不删）；并行开发先拉最新 main，改动走 PR、检查全绿再合并，不覆盖他人未合并工作。
