@@ -544,6 +544,23 @@ if "RustGame.javaMajorVersion" not in text:
     )
     print("[patch] javaMajorVersion 已接入 Rust（启动引擎接缝）")
 
+# 启动引擎接缝：启动参数拆分优先经 Rust 自有实现，失败回退 vendored
+launch_args = find_src("game/launch/LaunchArgs.kt")
+text = launch_args.read_text(encoding="utf-8")
+if "RustGame.splitLaunchArgs" not in text:
+    replace_once(
+        launch_args,
+        """    private fun splitAndFilterEmpty(arg: String): Array<String> {
+        val list: MutableList<String> = ArrayList()""",
+        """    private fun splitAndFilterEmpty(arg: String): Array<String> {
+        // ZyNova Rust 启动引擎接缝：参数拆分走 Rust，失败回退原逻辑
+        com.movtery.zalithlauncher.bridge.RustGame
+            .splitLaunchArgs(arg)
+            ?.let { return it }
+        val list: MutableList<String> = ArrayList()""",
+    )
+    print("[patch] splitLaunchArgs 已接入 Rust（启动引擎接缝）")
+
 # M5 账号/资源 Rust 化：注入 RustAccount.kt / RustResource.kt；
 # 账号保存时镜像进 Rust 账号仓（离线账号按用户名同步，失败不影响上游流程）
 for bridge_name in ("RustAccount.kt", "RustResource.kt"):
