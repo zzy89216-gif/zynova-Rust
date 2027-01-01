@@ -555,6 +555,117 @@ pub fn game_strip_color_codes(request_json: &str) -> String {
         Err(e) => err_json(e),
     }
 }
+/// extractUntilCharacter（接缝）。入参 {"text":"...","whatFor":"...","terminator":"\""}
+/// 找不到返回 {"text":null}，调用方回退 vendored 逻辑得到同样的 null。
+pub fn game_extract_until_character(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let text = req.get("text").and_then(Value::as_str).unwrap_or("");
+    let what_for = req.get("whatFor").and_then(Value::as_str).unwrap_or("");
+    let terminator = req
+        .get("terminator")
+        .and_then(Value::as_str)
+        .and_then(|s| s.chars().next());
+    match terminator {
+        Some(t) => json!({"text": zynova_game::launch::extract_until_character(text, what_for, t)})
+            .to_string(),
+        None => err_json("terminator 缺失".to_string()),
+    }
+}
+pub fn game_contains_chinese(request_json: &str) -> String {
+    match req_text(request_json) {
+        Ok(t) => json!({"contains": zynova_game::launch::contains_chinese(&t)}).to_string(),
+        Err(e) => err_json(e),
+    }
+}
+/// LevCalculator.calc（接缝）。入参 {"a":"...","b":"..."}
+pub fn game_levenshtein(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let a = req.get("a").and_then(Value::as_str).unwrap_or("");
+    let b = req.get("b").and_then(Value::as_str).unwrap_or("");
+    json!({"distance": zynova_game::launch::levenshtein(a, b)}).to_string()
+}
+/// ForgeBuildVersion.parse（加载器安装接缝）。入参 {"text":"47.2.0"}
+pub fn game_forge_build_version(request_json: &str) -> String {
+    match req_text(request_json) {
+        Ok(t) => json!({"text": zynova_game::launch::forge_build_version(&t)}).to_string(),
+        Err(e) => err_json(e),
+    }
+}
+/// NeoForgeVersion 解析（加载器安装接缝）。
+/// 入参 {"text":"21.1.65","isLegacyForge":false}，返回 {"args":[build,name,inherit,baseUrl]}
+pub fn game_neoforge_version_info(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let text = req.get("text").and_then(Value::as_str).unwrap_or("");
+    let is_legacy = req
+        .get("isLegacyForge")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    json!({"args": zynova_game::launch::neoforge_version_info(text, is_legacy)}).to_string()
+}
+/// FabricLike profile JSON 地址（加载器安装接缝）。
+pub fn game_fabric_like_profile_url(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let get = |k: &str| req.get(k).and_then(Value::as_str).unwrap_or("");
+    json!({"text": zynova_game::launch::fabric_like_profile_url(
+        get("loaderUrl"),
+        get("inherit"),
+        get("version")
+    )})
+    .to_string()
+}
+/// Forge 安装器下载地址（加载器安装接缝）。
+pub fn game_forge_installer_url(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let get = |k: &str| req.get(k).and_then(Value::as_str).unwrap_or("");
+    json!({"text": zynova_game::launch::forge_installer_url(
+        get("baseUrl"),
+        get("inherit"),
+        get("fileVersion"),
+        get("category"),
+        get("fileExtension")
+    )})
+    .to_string()
+}
+/// Forge 安装 token 替换（加载器安装接缝）。入参 {"text":"...","pairs":[[k,v]]}
+/// 非法模式返回 {"text":null}，调用方回退 vendored 抛同样的错。
+pub fn game_forge_replace_tokens(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let text = req.get("text").and_then(Value::as_str).unwrap_or("");
+    let pairs: Vec<(String, String)> = req
+        .get("pairs")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|p| {
+                    let p = p.as_array()?;
+                    Some((
+                        p.first()?.as_str()?.to_string(),
+                        p.get(1)?.as_str()?.to_string(),
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    json!({"text": zynova_game::launch::forge_replace_tokens(&pairs, text)}).to_string()
+}
 
 /// 安装原版版本：清单 → 版本 JSON → 客户端/库/资产任务全部入 Rust 下载引擎。
 /// 入参 JSON：`{"version":"1.20.1","gameDir":"/storage/emulated/0/ZyNovaRust"}`
