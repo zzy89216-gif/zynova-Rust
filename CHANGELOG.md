@@ -4,9 +4,10 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
 
-## [未发布] — 2027-01-01 — 同步上游 28.9.5，JRE 主版本解析与启动参数拆分迁 Rust
+## [未发布] — 2027-01-01 — 同步上游 28.9.5，JRE 主版本解析与启动参数拆分、module path、Base64 判定与 options 解析迁 Rust
 
 - vendored 同步上游 ZyNova 28.9.5（正式版，只读拷贝构建所需文件，只留 arm64-v8a，keystore 密文不覆盖，公告通道仍指本仓库）。
+- 启动引擎接缝第七至九块：module path 条目解析、Base64 intrinsic 判定、options.txt 解析迁到 Rust 自有实现（带回归测试），经 JNI 桥供 LaunchArgs/MCOptions 优先调用，Rust 不可用时回退原 vendored 逻辑。未真机验证。
 - 启动引擎接缝第六块：启动参数拆分迁到 Rust 自有实现（带回归测试，语义与原 vendored Kotlin 一致），经 JNI 桥 `game.splitLaunchArgs` 供 LaunchArgs 优先调用，Rust 不可用时回退原 vendored 逻辑。未真机验证。
 - 启动引擎接缝第五块：JRE 主版本解析迁到 Rust 自有实现（带回归测试，语义与原 vendored Kotlin 一致），经 JNI 桥 `game.javaMajorVersion` 供 RuntimesManager 优先调用，Rust 不可用时回退原 vendored 逻辑。Compose UI、启动引擎主体、渲染器与 JRE 仍为 vendored 原版，未真机验证。
 

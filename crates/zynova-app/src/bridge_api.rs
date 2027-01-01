@@ -390,6 +390,52 @@ pub fn game_split_launch_args(request_json: &str) -> String {
     json!({ "args": zynova_game::launch::split_launch_args(arg) }).to_string()
 }
 
+/// module path 解析（启动引擎接缝）。入参 `{"args":[...]}`，返回 `{"paths":[...]}`。
+pub fn game_module_path(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let args: Vec<String> = req
+        .get("args")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    json!({ "paths": zynova_game::launch::module_path_entries(&args) }).to_string()
+}
+
+/// Base64 intrinsic 判定（启动引擎接缝）。
+pub fn game_base64_intrinsics(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let arch = req.get("arch").and_then(Value::as_str);
+    let java = req.get("javaVersion").and_then(Value::as_i64).unwrap_or(0) as i32;
+    let version = req.get("versionString").and_then(Value::as_str);
+    json!({ "disable": zynova_game::launch::should_disable_base64_intrinsics(arch, java, version) })
+        .to_string()
+}
+
+/// options.txt 解析（启动引擎接缝）。入参 `{"text":"..."}`，返回 `{"options":{...}}`。
+pub fn game_parse_mc_options(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let text = req.get("text").and_then(Value::as_str).unwrap_or("");
+    let map: serde_json::Map<String, Value> = zynova_game::launch::parse_mc_options(text)
+        .into_iter()
+        .map(|(k, v)| (k, Value::String(v)))
+        .collect();
+    json!({ "options": map }).to_string()
+}
+
 /// 安装原版版本：清单 → 版本 JSON → 客户端/库/资产任务全部入 Rust 下载引擎。
 /// 入参 JSON：`{"version":"1.20.1","gameDir":"/storage/emulated/0/ZyNovaRust"}`
 /// （gameDir 缺省用 Rust 路径体系的游戏目录）。
