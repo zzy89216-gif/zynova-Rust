@@ -124,7 +124,13 @@ fun GameSettingsScreen(
                         position = CardPosition.Top,
                         title = stringResource(R.string.settings_tab_java_manage),
                         summary = stringResource(R.string.settings_game_java_entry_summary),
-                        onClick = { toSettingsScreen(NormalNavKey.Settings.JavaManager) }
+                        onClick = { toSettingsScreen(NormalNavKey.Settings.JavaManager) },
+                        trailingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_keyboard_arrow_right),
+                                contentDescription = null
+                            )
+                        },
                     )
 
                     SettingsCard(
@@ -132,7 +138,13 @@ fun GameSettingsScreen(
                         position = CardPosition.Middle,
                         title = stringResource(R.string.settings_tab_control),
                         summary = stringResource(R.string.settings_game_control_entry_summary),
-                        onClick = { toSettingsScreen(NormalNavKey.Settings.Control) }
+                        onClick = { toSettingsScreen(NormalNavKey.Settings.Control) },
+                        trailingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_keyboard_arrow_right),
+                                contentDescription = null
+                            )
+                        },
                     )
 
                     SettingsCard(
@@ -140,7 +152,13 @@ fun GameSettingsScreen(
                         position = CardPosition.Bottom,
                         title = stringResource(R.string.settings_tab_gamepad),
                         summary = stringResource(R.string.settings_game_gamepad_entry_summary),
-                        onClick = { toSettingsScreen(NormalNavKey.Settings.Gamepad) }
+                        onClick = { toSettingsScreen(NormalNavKey.Settings.Gamepad) },
+                        trailingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_keyboard_arrow_right),
+                                contentDescription = null
+                            )
+                        },
                     )
                 }
             }
@@ -156,7 +174,7 @@ fun GameSettingsScreen(
                         position = CardPosition.Top,
                         unit = AllSettings.versionIsolation,
                         title = stringResource(R.string.settings_game_version_isolation_title),
-                        summary = stringResource(R.string.hint_game_version_isolation)
+                        summary = stringResource(R.string.hint_game_version_isolation),
                     )
 
                     SwitchSettingsCard(
@@ -164,7 +182,7 @@ fun GameSettingsScreen(
                         position = CardPosition.Middle,
                         unit = AllSettings.skipGameIntegrityCheck,
                         title = stringResource(R.string.settings_game_skip_game_integrity_check_title),
-                        summary = stringResource(R.string.hint_game_skip_integrity_check)
+                        summary = stringResource(R.string.hint_game_skip_integrity_check),
                     )
 
                     TextInputSettingsCard(
@@ -172,7 +190,7 @@ fun GameSettingsScreen(
                         position = CardPosition.Bottom,
                         unit = AllSettings.versionCustomInfo,
                         title = stringResource(R.string.settings_game_version_custom_info_title),
-                        summary = stringResource(R.string.settings_game_version_custom_info_summary)
+                        summary = stringResource(R.string.settings_game_version_custom_info_summary),
                     )
                 }
             }
@@ -194,7 +212,7 @@ fun GameSettingsScreen(
                             title = stringResource(R.string.settings_game_java_runtime_title),
                             summary = stringResource(R.string.hint_game_java_runtime),
                             getItemText = { it.name },
-                            getItemId = { it.name }
+                            getItemId = { it.name },
                         )
                     }
 
@@ -203,7 +221,7 @@ fun GameSettingsScreen(
                         position = if (runtimes.isNotEmpty()) CardPosition.Middle else CardPosition.Top,
                         unit = AllSettings.autoPickJavaRuntime,
                         title = stringResource(R.string.settings_game_auto_pick_java_runtime_title),
-                        summary = stringResource(R.string.settings_game_auto_pick_java_runtime_summary)
+                        summary = stringResource(R.string.settings_game_auto_pick_java_runtime_summary),
                     )
 
                     val nativePlugins = remember {
@@ -261,11 +279,11 @@ fun GameSettingsScreen(
                             modifier = Modifier.fillMaxWidth(),
                             position = CardPosition.Middle,
                             title = stringResource(R.string.settings_game_native_lib_plugin_title),
-                            summary = stringResource(R.string.settings_game_native_lib_plugin_summary),
+                            summary = stringResource(R.string.settings_game_native_lib_plugin_empty),
                             onClick = {},
                             trailingIcon = {
                                 DLNativeLibsButton()
-                            }
+                            },
                         )
                     }
 
@@ -291,7 +309,7 @@ fun GameSettingsScreen(
                                     stringResource(R.string.settings_game_java_memory_allocation_text, preview.toInt())
                                 }
                             )
-                        }
+                        },
                     )
 
                     TextInputSettingsCard(
@@ -299,7 +317,7 @@ fun GameSettingsScreen(
                         position = CardPosition.Bottom,
                         unit = AllSettings.jvmArgs,
                         title = stringResource(R.string.settings_game_jvm_args_title),
-                        summary = stringResource(R.string.hint_game_jvm_args)
+                        summary = stringResource(R.string.hint_game_jvm_args),
                     )
                 }
             }
@@ -315,7 +333,7 @@ fun GameSettingsScreen(
                         position = CardPosition.Top,
                         unit = AllSettings.showLogAutomatic,
                         title = stringResource(R.string.settings_game_show_log_automatic_title),
-                        summary = stringResource(R.string.hint_game_show_log_automatic)
+                        summary = stringResource(R.string.hint_game_show_log_automatic),
                     )
 
                     IntSliderSettingsCard(
@@ -326,7 +344,7 @@ fun GameSettingsScreen(
                         summary = stringResource(R.string.hint_game_log_text_size),
                         valueRange = AllSettings.logTextSize.floatRange,
                         suffix = "Sp",
-                        fineTuningControl = true
+                        fineTuningControl = true,
                     )
 
                     IntSliderSettingsCard(
@@ -337,7 +355,7 @@ fun GameSettingsScreen(
                         summary = stringResource(R.string.hint_game_log_flush_interval),
                         valueRange = AllSettings.logBufferFlushInterval.floatRange,
                         suffix = "ms",
-                        fineTuningControl = true
+                        fineTuningControl = true,
                     )
                 }
             }

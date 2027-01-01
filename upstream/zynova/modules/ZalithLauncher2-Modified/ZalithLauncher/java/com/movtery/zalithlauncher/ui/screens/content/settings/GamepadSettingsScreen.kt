@@ -208,7 +208,7 @@ BaseScreen(
                         position = CardPosition.Top,
                         unit = AllSettings.gamepadControl,
                         title = stringResource(R.string.settings_gamepad_title),
-                        summary = stringResource(R.string.settings_gamepad_summary)
+                        summary = stringResource(R.string.settings_gamepad_summary),
                     )
 
                     ListSettingsCard(
@@ -217,7 +217,7 @@ BaseScreen(
                         unit = AllSettings.gamepadInputMode,
                         items = GamepadInputMode.entries,
                         title = stringResource(R.string.settings_gamepad_input_mode_title),
-                        summary = stringResource(R.string.hint_gamepad_input_mode),
+                        summary = stringResource(if (AllSettings.gamepadControl.state) R.string.hint_gamepad_input_mode else R.string.settings_gamepad_inactive),
                         getItemText = { mode ->
                             stringResource(mode.titleRes)
                         },
@@ -228,7 +228,7 @@ BaseScreen(
                                 style = MaterialTheme.typography.labelSmall
                             )
                         },
-                        enabled = AllSettings.gamepadControl.state
+                        enabled = AllSettings.gamepadControl.state,
                     )
                 }
             }
@@ -245,7 +245,7 @@ BaseScreen(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Top,
                         title = stringResource(R.string.settings_gamepad_remapping_reset_title),
-                        summary = stringResource(R.string.settings_gamepad_remapping_reset_summary),
+                        summary = stringResource(if (remapEnabled) R.string.settings_gamepad_remapping_reset_summary else R.string.settings_gamepad_remap_inactive),
                         enabled = remapEnabled,
                         onClick = {
                             scope.launch(Dispatchers.IO) {
@@ -255,7 +255,7 @@ BaseScreen(
                                     androidText(R.string.settings_gamepad_remapping_reset_finished)
                                 )
                             }
-                        }
+                        },
                     )
 
                     IntSliderSettingsCard(
@@ -263,11 +263,11 @@ BaseScreen(
                         position = CardPosition.Middle,
                         unit = AllSettings.gamepadDeadZoneScale,
                         title = stringResource(R.string.settings_gamepad_deadzone_title),
-                        summary = stringResource(R.string.hint_gamepad_deadzone),
+                        summary = stringResource(if (remapEnabled) R.string.hint_gamepad_deadzone else R.string.settings_gamepad_remap_inactive),
                         valueRange = AllSettings.gamepadDeadZoneScale.floatRange,
                         suffix = "%",
                         enabled = remapEnabled,
-                        fineTuningControl = true
+                        fineTuningControl = true,
                     )
 
                     IntSliderSettingsCard(
@@ -275,11 +275,11 @@ BaseScreen(
                         position = CardPosition.Middle,
                         unit = AllSettings.gamepadCursorSensitivity,
                         title = stringResource(R.string.settings_gamepad_cursor_sensitivity_title),
-                        summary = stringResource(R.string.settings_gamepad_cursor_sensitivity_summary),
+                        summary = stringResource(if (remapEnabled) R.string.settings_gamepad_cursor_sensitivity_summary else R.string.settings_gamepad_remap_inactive),
                         valueRange = AllSettings.gamepadCursorSensitivity.floatRange,
                         suffix = "%",
                         enabled = remapEnabled,
-                        fineTuningControl = true
+                        fineTuningControl = true,
                     )
 
                     IntSliderSettingsCard(
@@ -287,11 +287,11 @@ BaseScreen(
                         position = CardPosition.Middle,
                         unit = AllSettings.gamepadCameraSensitivity,
                         title = stringResource(R.string.settings_gamepad_camera_sensitivity_title),
-                        summary = stringResource(R.string.settings_gamepad_camera_sensitivity_summary),
+                        summary = stringResource(if (remapEnabled) R.string.settings_gamepad_camera_sensitivity_summary else R.string.settings_gamepad_remap_inactive),
                         valueRange = AllSettings.gamepadCameraSensitivity.floatRange,
                         suffix = "%",
                         enabled = remapEnabled,
-                        fineTuningControl = true
+                        fineTuningControl = true,
                     )
 
                     ListSettingsCard(
@@ -300,7 +300,7 @@ BaseScreen(
                         unit = AllSettings.joystickControlMode,
                         items = JoystickMode.entries,
                         title = stringResource(R.string.settings_gamepad_joystick_mode_title),
-                        summary = stringResource(R.string.settings_gamepad_joystick_mode_summary),
+                        summary = stringResource(if (remapEnabled) R.string.settings_gamepad_joystick_mode_summary else R.string.settings_gamepad_remap_inactive),
                         getItemText = { mode ->
                             stringResource(mode.titleRes)
                         },
@@ -311,7 +311,7 @@ BaseScreen(
                                 style = MaterialTheme.typography.labelSmall
                             )
                         },
-                        enabled = remapEnabled
+                        enabled = remapEnabled,
                     )
                 }
             }
@@ -338,12 +338,12 @@ BaseScreen(
                             getItemText = { it },
                             getItemId = { it },
                             title = stringResource(R.string.settings_gamepad_config_title),
-                            summary = stringResource(R.string.settings_gamepad_config_summary),
+                            summary = stringResource(if (remapEnabled) R.string.settings_gamepad_config_summary else R.string.settings_gamepad_remap_inactive),
                             enabled = remapEnabled,
                             onValueChange = {
                                 viewModel.reloadAllMappings()
                                 refreshed = refreshed.not()
-                            }
+                            },
                         )
                     }
 
@@ -352,12 +352,11 @@ BaseScreen(
                             modifier = Modifier.fillMaxWidth(),
                             position = CardPosition.Middle,
                             title = stringResource(R.string.settings_gamepad_config_delete),
-                            summary = stringResource(R.string.hint_gamepad_config_delete),
-                            innerPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
-                            enabled = remapEnabled,
+                            summary = stringResource(if (remapEnabled) R.string.hint_gamepad_config_delete else R.string.settings_gamepad_remap_inactive),
+                                                        enabled = remapEnabled,
                             onClick = {
                                 createConfigOperation = CreateNewConfigOperation.Delete
-                            }
+                            },
                         )
                     }
 
@@ -365,12 +364,11 @@ BaseScreen(
                         modifier = Modifier.fillMaxWidth(),
                         position = if (isCreateOnly) CardPosition.Single else CardPosition.Bottom,
                         title = stringResource(R.string.settings_gamepad_config_create),
-                        summary = stringResource(R.string.hint_gamepad_config_create),
-                        innerPadding = PaddingValues(horizontal = 16.dp, vertical = 24.dp),
-                        enabled = remapEnabled,
+                        summary = stringResource(if (remapEnabled) R.string.hint_gamepad_config_create else R.string.settings_gamepad_remap_inactive),
+                                                enabled = remapEnabled,
                         onClick = {
                             createConfigOperation = CreateNewConfigOperation.Create
-                        }
+                        },
                     )
                 }
             }
@@ -423,7 +421,7 @@ BaseScreen(
                         enabled = remapEnabled,
                         onClick = {
                             bindKeyOperation = BindKeyOperation.OnBind(item)
-                        }
+                        },
                     ) {
                         Row(
                             modifier = Modifier
