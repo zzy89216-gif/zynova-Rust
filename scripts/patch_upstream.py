@@ -1523,16 +1523,22 @@ if "DiscordPresence" not in vm_text:
         """    override fun onDestroy() {
         //先停心跳再清标记""",
         """    override fun onDestroy() {
-        DiscordPresence.stop()
+        //退出游戏回发呆状态（不要 stop 清状态：onDestroy 在 MainActivity.onResume
+        //之后执行，清掉会把刚要挂的发呆状态一起抹掉；关应用由 MainActivity 清）
+        DiscordPresence.backToIdle()
         //先停心跳再清标记""",
     )
 
-# vendored 已含旧版注入时迁移调用名（start -> startGame）
+# vendored 已含旧版注入时迁移调用名（start -> startGame、stop -> backToIdle）
 vm_text = vm_activity.read_text(encoding="utf-8")
 if "DiscordPresence.start(" in vm_text:
+    vm_text = vm_text.replace("DiscordPresence.start(\n                context = this,",
+                        "DiscordPresence.startGame(\n                activity = this,")
+    vm_activity.write_text(vm_text, encoding="utf-8")
+vm_text = vm_activity.read_text(encoding="utf-8")
+if "DiscordPresence.stop()" in vm_text:
     vm_activity.write_text(
-        vm_text.replace("DiscordPresence.start(\n                context = this,",
-                        "DiscordPresence.startGame(\n                activity = this,"),
+        vm_text.replace("DiscordPresence.stop()", "DiscordPresence.backToIdle()"),
         encoding="utf-8")
 
 # 主界面发呆状态：MainActivity onResume 挂、关应用清

@@ -111,7 +111,8 @@ M2-M5 已全部完成并关闭议题 #1-#4，v0.2.8 已发布；此后 vendored 
 
 ## 8. Discord Social SDK 私有仓注入（实验性游戏状态，2027-01-01 落地）
 
-- **初始化铁律（28.9.6 真机崩溃根因）**：创建 Client 前必须反射调 `DiscordSocialSdkInit.setEngineActivity(activity)` 且主线程执行，否则 SDK 内部 Context 为空、connect 异步 NPE 拖崩启动器（try/catch 兜不住异步异常）。状态两档：主界面/其他界面「正在 ZyNova Launcher 发呆」（CustomStatus），游戏 Playing + 版本时长，退出回发呆、关应用清除。Rust 同步原版修复，仍 v0.2.8 不发版。
+- **初始化铁律（28.9.6 真机崩溃根因）**：创建 Client 前必须反射调 `DiscordSocialSdkInit.setEngineActivity(activity)` 且主线程执行，否则 SDK 内部 Context 为空、connect 异步 NPE 拖崩启动器（try/catch 兜不住异步异常）。状态两档：主界面/其他界面「正在 ZyNova Launcher 发呆」，游戏 Playing + 版本时长，退出回发呆、关应用清除。Rust 同步原版修复，仍 v0.2.8 不发版。
+- **状态类型铁律（28.9.7 真机发呆不显示根因）**：两档都必须用 `ActivityTypes::Playing`（0）。SDK 头文件明说只有 Playing 真正相关、其余枚举只是完整性；`CustomStatus`（4）是用户自己的自定义状态，应用经 RPC 发 type=4 客户端不渲染。发呆文案放 details + `StatusDisplayType=Details`。退出游戏 `VMActivity.onDestroy` 必须调 `backToIdle()` 不能 `stop()` 清状态（onDestroy 在 MainActivity.onResume 之后，清掉会抹掉发呆状态；靠弱引用主界面补挂）。大图代码传资产名 `logo` 正确，卡片无图是后台 Art Assets 未上传命名 `logo` 的 1024x1024 图标，维护者后台上传后生效（可能有延迟）。
 
 > ⚠️ 这一套很容易出问题，改之前先读完本节。核心红线：**SDK 本体禁止进任何公开仓库**（Discord Social SDK Terms 禁止再分发 SDK 二进制；只能随应用成品分发）。源码里只有集成代码（原生桥、Kotlin 开关、CI 注入脚本），没有 SDK 文件。
 
