@@ -672,6 +672,26 @@ if ".splitPreservingQuotes(this, delimiter)" not in text:
     )
     print("[patch] splitPreservingQuotes 已接入 Rust（启动引擎接缝）")
 
+
+text = string_utils.read_text(encoding="utf-8")
+if ".tokenize(str, vars)" not in text:
+    replace_once(string_utils,
+        "fun tokenize(str: String, vars: Map<String, String>? = null): List<String> {\n    if (str.isBlank()) return emptyList()",
+        "fun tokenize(str: String, vars: Map<String, String>? = null): List<String> {\n    com.movtery.zalithlauncher.bridge.RustGame.tokenize(str, vars)?.let { return it }\n    if (str.isBlank()) return emptyList()")
+    print("[patch] tokenize 已接入 Rust")
+text = string_utils.read_text(encoding="utf-8")
+if ".decodeUnicode(input)" not in text:
+    replace_once(string_utils,
+        "fun decodeUnicode(input: String): String {\n    val regex",
+        "fun decodeUnicode(input: String): String {\n    com.movtery.zalithlauncher.bridge.RustGame.decodeUnicode(input)?.let { return it }\n    val regex")
+    print("[patch] decodeUnicode 已接入 Rust")
+text = string_utils.read_text(encoding="utf-8")
+if ".stripColorCodes(this)" not in text:
+    replace_once(string_utils,
+        "fun String.stripColorCodes(): String {\n    return replace",
+        "fun String.stripColorCodes(): String {\n    com.movtery.zalithlauncher.bridge.RustGame.stripColorCodes(this)?.let { return it }\n    return replace")
+    print("[patch] stripColorCodes 已接入 Rust")
+
 # M5 账号/资源 Rust 化：注入 RustAccount.kt / RustResource.kt；
 # 账号保存时镜像进 Rust 账号仓（离线账号按用户名同步，失败不影响上游流程）
 for bridge_name in ("RustAccount.kt", "RustResource.kt"):

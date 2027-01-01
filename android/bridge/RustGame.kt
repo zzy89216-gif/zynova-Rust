@@ -225,6 +225,26 @@ object RustGame {
         return List(arr.length()) { arr.optString(it) }
     }
 
+
+    fun tokenize(text: String, vars: Map<String, String>?): List<String>? {
+        val pairs = org.json.JSONArray()
+        vars?.forEach { (k, v) -> pairs.put(org.json.JSONArray().put(k).put(v)) }
+        val request = JSONObject().put("text", text).put("pairs", pairs)
+        val reply = RustCore.bridgeCall("game.tokenize", request.toString()) ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty()) return null
+        val arr = json.optJSONArray("args") ?: return null
+        return List(arr.length()) { arr.optString(it) }
+    }
+    fun decodeUnicode(text: String): String? = textBridge("game.decodeUnicode", text)
+    fun stripColorCodes(text: String): String? = textBridge("game.stripColorCodes", text)
+    private fun textBridge(method: String, text: String): String? {
+        val reply = RustCore.bridgeCall(method, JSONObject().put("text", text).toString()) ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty() || !json.has("text")) return null
+        return json.optString("text")
+    }
+
     /** 实例列表原始 JSON（instances 数组）；失败返回 null。阻塞调用，IO 线程使用。 */
     fun instanceListJson(gameDir: File? = null): String? =
         callJson("instance.list", gameDirRequest(gameDir))

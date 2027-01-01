@@ -806,6 +806,171 @@ pub fn split_preserving_quotes(text: &str, delimiter: char) -> Vec<String> {
     result
 }
 
+/// HMCL 式参数 tokenize（接缝，Rust 自有实现）。语义同 vendored
+/// Kotlin `tokenize`：单引号原样、双引号内反引号转义与 $变量、
+/// 裸 $变量，未知变量保留 $名，无效变量保留 $。
+pub fn tokenize(text: &str, vars: &[(String, String)]) -> Vec<String> {
+    if text.trim().is_empty() {
+        return Vec::new();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let mut tokens = Vec::new();
+    let mut cur = String::new();
+    let mut i = 0;
+    let lookup = |name: &str| vars.iter().find(|(k, _)| k == name).map(|(_, v)| v.clone());
+    let var_end = |start: usize| -> Option<usize> {
+        if start >= chars.len()
+            || !(chars[start].is_alphabetic() || chars[start] == '_' || chars[start] == '$')
+        {
+            return None;
+        }
+        let mut p = start + 1;
+        while p < chars.len() && (chars[p].is_alphanumeric() || chars[p] == '_' || chars[p] == '$')
+        {
+            p += 1;
+        }
+        Some(p)
+    };
+    while i < chars.len() {
+        match chars[i] {
+            '\'' => {
+                let end = (i + 1..chars.len())
+                    .find(|&j| chars[j] == '\'')
+                    .unwrap_or(chars.len());
+                cur.extend(&chars[i + 1..end]);
+                i = end + 1;
+            }
+            '"' => {
+                i += 1;
+                while i < chars.len() {
+                    let ch = chars[i];
+                    i += 1;
+                    match ch {
+                        '"' => break,
+                        '`' => {
+                            if i < chars.len() {
+                                let esc = chars[i];
+                                i += 1;
+                                cur.push(match esc {
+                                    'a' => '\u{7}',
+                                    'b' => '\u{8}',
+                                    'f' => '\u{c}',
+                                    'n' => '\n',
+                                    'r' => '\r',
+                                    't' => '\t',
+                                    'v' => '\u{b}',
+                                    o => o,
+                                });
+                            }
+                        }
+                        '$' => match var_end(i) {
+                            Some(e) => {
+                                let name: String = chars[i..e].iter().collect();
+                                cur.push_str(&lookup(&name).unwrap_or_else(|| format!("${name}")));
+                                i = e;
+                            }
+                            None => {
+                                cur.push('$');
+                            }
+                        },
+                        o => cur.push(o),
+                    }
+                }
+            }
+            '$' => match var_end(i + 1) {
+                Some(e) => {
+                    let name: String = chars[i + 1..e].iter().collect();
+                    cur.push_str(&lookup(&name).unwrap_or_else(|| format!("${name}")));
+                    i = e;
+                }
+                None => {
+                    cur.push('$');
+                    i += 1;
+                }
+            },
+            ' ' => {
+                if !cur.is_empty() {
+                    tokens.push(std::mem::take(&mut cur));
+                }
+                i += 1;
+            }
+            o => {
+                cur.push(o);
+                i += 1;
+            }
+        }
+    }
+    if !cur.is_empty() {
+        tokens.push(cur);
+    }
+    tokens
+}
+
+/// `\uXXXX` 解码（接缝）。同 vendored `decodeUnicode`：
+/// 逐个替换，代理对按 Java char 语义拼回。
+pub fn decode_unicode(input: &str) -> String {
+    let chars: Vec<char> = input.chars().collect();
+    let mut out = String::new();
+    let mut i = 0;
+    let mut pending_high: Option<u32> = None;
+    while i < chars.len() {
+        if chars[i] == '\\'
+            && i + 5 < chars.len() + 1
+            && i + 6 <= chars.len()
+            && chars[i + 1] == 'u'
+            && chars[i + 2..i + 6].iter().all(|c| c.is_ascii_hexdigit())
+        {
+            let code =
+                u32::from_str_radix(&chars[i + 2..i + 6].iter().collect::<String>(), 16).unwrap();
+            if let Some(high) = pending_high.take() {
+                if (0xDC00..0xE000).contains(&code) {
+                    let cp = 0x10000 + ((high - 0xD800) << 10) + (code - 0xDC00);
+                    out.push(char::from_u32(cp).unwrap_or('\u{fffd}'));
+                    i += 6;
+                    continue;
+                } else {
+                    out.push('\u{fffd}');
+                }
+            }
+            if (0xD800..0xDC00).contains(&code) {
+                pending_high = Some(code);
+            } else {
+                out.push(char::from_u32(code).unwrap_or('\u{fffd}'));
+            }
+            i += 6;
+        } else {
+            if pending_high.take().is_some() {
+                out.push('\u{fffd}');
+            }
+            out.push(chars[i]);
+            i += 1;
+        }
+    }
+    if pending_high.is_some() {
+        out.push('\u{fffd}');
+    }
+    out
+}
+
+/// 去 Minecraft 颜色码（接缝）。同 vendored `stripColorCodes`。
+pub fn strip_color_codes(input: &str) -> String {
+    let mut out = String::new();
+    let mut chars = input.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '§' {
+            match chars.peek() {
+                Some('0'..='9' | 'a'..='f' | 'k'..='o' | 'r' | 'A'..='F' | 'K'..='O' | 'R') => {
+                    chars.next();
+                }
+                _ => out.push(c),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -843,6 +1008,27 @@ mod tests {
             features: Features::new(),
             resolution: None,
         }
+    }
+
+    #[test]
+    fn tokenize_seam() {
+        let vars = vec![("name".into(), "Steve".into())];
+        assert_eq!(
+            tokenize("a 'b c' \"d $name\" $name $unknown $", &vars),
+            vec!["a", "b c", "d Steve", "Steve", "$unknown", "$"]
+        );
+        assert_eq!(tokenize("\"a`nb\"", &[]), vec!["a\nb"]);
+        assert!(tokenize("  ", &[]).is_empty());
+    }
+    #[test]
+    fn decode_unicode_seam() {
+        assert_eq!(decode_unicode(r"\u4e2d\u6587"), "中文");
+        assert_eq!(decode_unicode(r"\ud83d\ude00"), "😀");
+        assert_eq!(decode_unicode(r"a\u12"), r"a\u12");
+    }
+    #[test]
+    fn strip_color_seam() {
+        assert_eq!(strip_color_codes("§a绿§r白§x§"), "绿白§x§");
     }
 
     #[test]
