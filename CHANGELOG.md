@@ -1,5 +1,7 @@
 # 更新日志（Changelog）
 
+- 加载器安装接缝第二十八至三十二块：Cleanroom 安装器链接、OptiFine 官网/BMCLAPI 名称解析、OptiFine adloadx 下载链接提取、Forge HTML 版本元信息迁 Rust，桥优先回退 vendored；版本列表网络拉取/安装执行仍 vendored，未真机。
+- 加载器安装接缝第二十八至三十二块：Cleanroom 安装器下载链接、OptiFine 官网列表名称解析（display/file/version/inherit/日期/Forge 列/preview）、OptiFine BMCLAPI 名称解析、OptiFine adloadx 下载链接提取、Forge 官网 HTML 版本元信息（name/branch/time/推荐标签）迁到 Rust 自有实现（带回归测试），经 JNI 桥优先调用，Rust 不可用或无命中时回退原 vendored 逻辑。加载器版本列表网络拉取、日期解析、profile 落盘、安装器执行与真机安装仍为 vendored 原逻辑，未真机验证。
 - 加载器安装接缝第二十三至二十七块：Forge 分支解析、首选文件选择、NeoForge 无效版本判定、OptiFine 真实版本名、Forge HTML MD5 提取迁 Rust，桥优先回退 vendored；版本列表网络拉取/安装执行仍 vendored，未真机。
 - 加载器安装接缝第十九至二十二块：ForgeBuildVersion 解析、NeoForge 版本解析/baseUrl、Fabric/Quilt profile 与 Forge 安装器下载 URL 拼装、Forge 安装 token 替换迁 Rust，桥优先回退 vendored；下载/解压/安装执行仍 vendored，未真机。
 - 启动引擎接缝第十六至十八块：extractUntilCharacter、containsChinese、LevCalculator.calc 迁 Rust，桥优先回退 vendored，未真机。

@@ -735,6 +735,67 @@ pub fn game_forge_html_md5(request_json: &str) -> String {
     json!({"text": zynova_game::launch::forge_html_md5(get("html"), get("marker"))}).to_string()
 }
 
+/// Cleanroom 安装器链接（加载器安装接缝）。入参 {"text":"0.4.2"}
+pub fn game_cleanroom_installer_url(request_json: &str) -> String {
+    match req_text(request_json) {
+        Ok(t) => json!({"text": zynova_game::launch::cleanroom_installer_url(&t)}).to_string(),
+        Err(e) => err_json(e),
+    }
+}
+/// OptiFine 官网名称解析（加载器安装接缝）。
+/// 入参 {"jar":"...","date":"...","forge":"..."}，
+/// 返回 {"items":[display,file,version,inherit,date,forge|null,"true"|"false"]}
+pub fn game_optifine_official_names(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let get = |k: &str| req.get(k).and_then(Value::as_str).unwrap_or("");
+    let (display, file, version, inherit, date, forge, preview) =
+        zynova_game::launch::optifine_official_names(get("jar"), get("date"), get("forge"));
+    json!({"items": [display, file, version, inherit, date, forge, preview.to_string()]})
+        .to_string()
+}
+/// OptiFine BMCLAPI 名称解析（加载器安装接缝）。
+/// 入参 {"mcVersion":"...","type":"...","patch":"...","forge":"..."|null}，
+/// 返回 {"items":[display,version,forge|null,"true"|"false"]}
+pub fn game_optifine_bmcl_names(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let get = |k: &str| req.get(k).and_then(Value::as_str).unwrap_or("");
+    let (display, version, forge, preview) = zynova_game::launch::optifine_bmcl_names(
+        get("mcVersion"),
+        get("type"),
+        get("patch"),
+        req.get("forge").and_then(Value::as_str),
+    );
+    json!({"items": [display, version, forge, preview.to_string()]}).to_string()
+}
+/// OptiFine adloadx 下载链接提取（加载器安装接缝）。入参 {"text":"<html>"}
+pub fn game_optifine_download_url(request_json: &str) -> String {
+    match req_text(request_json) {
+        Ok(t) => json!({"text": zynova_game::launch::optifine_download_url(&t)}).to_string(),
+        Err(e) => err_json(e),
+    }
+}
+/// Forge HTML 版本元信息（加载器安装接缝）。入参 {"text":"<html>"}，
+/// 返回 {"items":[name,branch|null,time,"true"|"false"]} 或 {"items":null}
+pub fn game_forge_html_version_meta(request_json: &str) -> String {
+    match req_text(request_json) {
+        Ok(t) => {
+            let items = zynova_game::launch::forge_html_version_meta(&t).map(
+                |(name, branch, time, recommended)| {
+                    json!([name, branch, time, recommended.to_string()])
+                },
+            );
+            json!({"items": items}).to_string()
+        }
+        Err(e) => err_json(e),
+    }
+}
+
 /// 安装原版版本：清单 → 版本 JSON → 客户端/库/资产任务全部入 Rust 下载引擎。
 /// 入参 JSON：`{"version":"1.20.1","gameDir":"/storage/emulated/0/ZyNovaRust"}`
 /// （gameDir 缺省用 Rust 路径体系的游戏目录）。

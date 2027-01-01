@@ -1258,6 +1258,202 @@ pub fn forge_html_md5(html: &str, marker: &str) -> Option<String> {
     None
 }
 
+/// Cleanroom 安装器下载链接（加载器安装接缝）。语义同 vendored Kotlin
+/// `CleanroomVersion.installerUrl`。
+pub fn cleanroom_installer_url(version: &str) -> String {
+    format!("https://hmcl-dev.github.io/metadata/cleanroom/files/cleanroom-{version}-installer.jar")
+}
+
+/// OptiFine 官网列表单条名称解析（加载器安装接缝）。语义同 vendored
+/// Kotlin `OptiFineVersions.fetchOfficialVersions` 循环体：由 jar 名、
+/// 日期、Forge 列推导 (displayName, fileName, version, inherit,
+/// releaseDate, forgeVersion, isPreview)。Kotlin `replace` 为全量替换。
+pub fn optifine_official_names(
+    jar: &str,
+    date: &str,
+    forge: &str,
+) -> (String, String, String, String, String, Option<String>, bool) {
+    let raw_name = jar
+        .strip_suffix(".jar")
+        .unwrap_or(jar)
+        .strip_prefix("preview_")
+        .unwrap_or_else(|| jar.strip_suffix(".jar").unwrap_or(jar));
+    let is_preview = jar.starts_with("preview_");
+    let display_name = raw_name
+        .replace('_', " ")
+        .replace("OptiFine ", "")
+        .replace("HD U ", "")
+        .replace(".0 ", " ");
+    let inherit = display_name.split(' ').next().unwrap_or("").to_string();
+    let file_name = format!("{}{raw_name}.jar", if is_preview { "preview_" } else { "" });
+    let version_name = if raw_name.contains(&format!("{inherit}.0_")) {
+        format!(
+            "{inherit}-{}",
+            raw_name.replace(&format!("{inherit}.0_"), "")
+        )
+    } else {
+        format!("{inherit}-{}", raw_name.replace(&format!("{inherit}_"), ""))
+    };
+    let parts: Vec<&str> = date.split('.').collect();
+    let formatted_date = if parts.len() == 3 {
+        format!("{}/{}/{}", parts[2], parts[1], parts[0])
+    } else {
+        date.to_string()
+    };
+    let forge_version = if forge.contains("N/A") {
+        None
+    } else {
+        Some(
+            forge
+                .strip_prefix("Forge ")
+                .unwrap_or(forge)
+                .replace('#', "")
+                .trim_matches(is_kotlin_whitespace)
+                .to_string(),
+        )
+    };
+    (
+        display_name,
+        file_name,
+        version_name,
+        inherit,
+        formatted_date,
+        forge_version,
+        is_preview,
+    )
+}
+
+/// OptiFine BMCLAPI 列表单条名称解析（加载器安装接缝）。语义同
+/// vendored Kotlin `OptiFineVersions.fetchListWithBMCLAPI` 的 map 体：
+/// 返回 (displayName, version, requiredForgeVersion, isPreview)，
+/// 其中 N/A 判定不分大小写（同 vendored）。
+pub fn optifine_bmcl_names(
+    mc_version: &str,
+    token_type: &str,
+    patch: &str,
+    forge: Option<&str>,
+) -> (String, String, Option<String>, bool) {
+    let display_name = format!(
+        "{mc_version}{} {patch}",
+        token_type.replace("HD_U", "").replace('_', " ")
+    )
+    .replace(".0 ", " ");
+    let required_forge = forge
+        .map(|f| f.replace("Forge ", "").replace('#', ""))
+        .filter(|f| !f.to_lowercase().contains("n/a"));
+    let version_name = format!(
+        "{mc_version}-OptiFine_{}",
+        format!("{token_type} {patch}")
+            .replace(".0 ", " ")
+            .replace(' ', "_")
+            .replace(&format!("{mc_version}_"), "")
+    );
+    let is_preview = patch.to_lowercase().contains("pre");
+    (display_name, version_name, required_forge, is_preview)
+}
+
+/// OptiFine adloadx 页面下载链接提取（加载器安装接缝）。语义同
+/// vendored Kotlin 正则 `downloadx\?f=[^"'<>]+` 取第一处命中并拼
+/// 官网前缀；无命中返回 None，调用方回退 vendored 得到同样的 null。
+pub fn optifine_download_url(html: &str) -> Option<String> {
+    let mut rest = html;
+    while let Some(index) = rest.find("downloadx?f=") {
+        let after = &rest[index..];
+        let value_len = after
+            .char_indices()
+            .find(|(_, c)| matches!(c, '"' | '\'' | '<' | '>'))
+            .map(|(i, _)| i)
+            .unwrap_or(after.len());
+        let value = &after[..value_len];
+        if value.len() > "downloadx?f=".len() {
+            return Some(format!("https://optifine.net/{value}"));
+        }
+        rest = &after["downloadx?f=".len()..];
+    }
+    None
+}
+
+/// Forge 官网 HTML 版本元信息提取（加载器安装接缝）。语义同 vendored
+/// Kotlin `parseVersionFromHtml` 头部三条正则与推荐标签判定：返回
+/// (name, branch, timeStr, isRecommended)；name 或 timeStr 无命中
+/// 返回 None，调用方回退 vendored 得到同样的 null。日期解析与
+/// 分类/MD5 仍 vendored。
+pub fn forge_html_version_meta(html: &str) -> Option<(String, Option<String>, String, bool)> {
+    // (?<=\D)\d+(\.\d+)+ ：前一字符存在且非 ASCII 数字处起的点分数字
+    let bytes = html.as_bytes();
+    let mut name: Option<(usize, usize)> = None;
+    let mut i = 1;
+    while i < bytes.len() {
+        if bytes[i].is_ascii_digit() && !bytes[i - 1].is_ascii_digit() {
+            let mut end = i;
+            while end < bytes.len() && bytes[end].is_ascii_digit() {
+                end += 1;
+            }
+            let mut groups = 0;
+            while end + 1 < bytes.len() && bytes[end] == b'.' && bytes[end + 1].is_ascii_digit() {
+                end += 1;
+                while end < bytes.len() && bytes[end].is_ascii_digit() {
+                    end += 1;
+                }
+                groups += 1;
+            }
+            if groups > 0 {
+                name = Some((i, end));
+                break;
+            }
+            i = end;
+        } else {
+            i += 1;
+        }
+    }
+    let (start, end) = name?;
+    let name = &html[start..end];
+    let is_recommended =
+        html.contains("promo-latest  fa") || html.contains("promo-recommended  fa");
+    // (?<=-name-)[^-"]+(?=-[a-z]+\.[a-z]{3})
+    let marker = format!("-{name}-");
+    let mut branch = None;
+    let mut rest = html;
+    while let Some(index) = rest.find(&marker) {
+        let after = &rest[index + marker.len()..];
+        let capture_len = after
+            .char_indices()
+            .find(|(_, c)| matches!(c, '-' | '"'))
+            .map(|(j, _)| j)
+            .unwrap_or(after.len());
+        let suffix = &after[capture_len..];
+        let suffix_ok = suffix.strip_prefix('-').is_some_and(|s| {
+            let lower = s.bytes().take_while(u8::is_ascii_lowercase).count();
+            lower > 0
+                && s.as_bytes().get(lower) == Some(&b'.')
+                && s.bytes()
+                    .skip(lower + 1)
+                    .take(3)
+                    .filter(u8::is_ascii_lowercase)
+                    .count()
+                    == 3
+        });
+        if capture_len > 0 && suffix_ok {
+            branch = Some(after[..capture_len].to_string());
+            break;
+        }
+        rest = after;
+    }
+    // (?<="download-time" title=")[^"]+
+    let time_marker = "\"download-time\" title=\"";
+    let time_start = html.find(time_marker)? + time_marker.len();
+    let time_str = html[time_start..].split('"').next().unwrap_or("");
+    if time_str.is_empty() {
+        return None;
+    }
+    Some((
+        name.to_string(),
+        branch,
+        time_str.to_string(),
+        is_recommended,
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1521,6 +1717,89 @@ mod tests {
             Some("abc123")
         );
         assert_eq!(forge_html_md5("no hash", "installer.jar"), None);
+    }
+
+    #[test]
+    fn loader_install_seams_28_32() {
+        // Cleanroom 安装器链接
+        assert_eq!(
+            cleanroom_installer_url("0.4.2-alpha"),
+            "https://hmcl-dev.github.io/metadata/cleanroom/files/cleanroom-0.4.2-alpha-installer.jar"
+        );
+
+        // OptiFine 官网：普通版 / .0 版 / preview / N/A
+        assert_eq!(
+            optifine_official_names("OptiFine_1.20.1_HD_U_I6.jar", "18.08.2023", "Forge 47.1.0"),
+            (
+                "1.20.1 I6".into(),
+                "OptiFine_1.20.1_HD_U_I6.jar".into(),
+                "1.20.1-OptiFine_HD_U_I6".into(),
+                "1.20.1".into(),
+                "2023/08/18".into(),
+                Some("47.1.0".into()),
+                false
+            )
+        );
+        let names = optifine_official_names("preview_OptiFine_1.9.0_HD_U_E7.jar", "2016", "N/A");
+        assert_eq!(names.0, "1.9 E7");
+        assert_eq!(names.1, "preview_OptiFine_1.9.0_HD_U_E7.jar");
+        assert_eq!(names.2, "1.9-OptiFine_HD_U_E7");
+        assert_eq!(names.4, "2016");
+        assert_eq!(names.5, None);
+        assert!(names.6);
+
+        // OptiFine BMCLAPI：display/version/Forge # 去除/pre 判定不分大小写
+        assert_eq!(
+            optifine_bmcl_names("1.20.1", "HD_U", "I6", Some("Forge #47.1.0")),
+            (
+                "1.20.1 I6".into(),
+                "1.20.1-OptiFine_HD_U_I6".into(),
+                Some("47.1.0".into()),
+                false
+            )
+        );
+        let names = optifine_bmcl_names("1.21", "HD_U", "J1_pre18", Some("n/a"));
+        assert_eq!(names.2, None);
+        assert!(names.3);
+
+        // OptiFine adloadx：第一处命中、引号截断、空 f= 跳过找下一处
+        assert_eq!(
+            optifine_download_url("<a href=\"downloadx?f=OptiFine.jar&x=1\">").as_deref(),
+            Some("https://optifine.net/downloadx?f=OptiFine.jar&x=1")
+        );
+        assert_eq!(
+            optifine_download_url("downloadx?f=\" downloadx?f=a.jar'").as_deref(),
+            Some("https://optifine.net/downloadx?f=a.jar")
+        );
+        assert_eq!(optifine_download_url("no link"), None);
+
+        // Forge HTML 元信息：name/branch/time/推荐标签
+        let html =
+            "<td class=\"download-version\"> 47.2.0 <i class=\"promo-recommended  fa\"></i> \
+            forge-1.20.1-47.2.0-1.20.1-installer.jar \
+            <td class=\"download-time\" title=\"2023-08-18 10:00:00\">";
+        assert_eq!(
+            forge_html_version_meta(html),
+            Some((
+                "47.2.0".into(),
+                Some("1.20.1".into()),
+                "2023-08-18 10:00:00".into(),
+                true
+            ))
+        );
+        // 无分支、无推荐；name 或 time 缺失 -> None 回退 vendored
+        let html = "x 14.23.5.2860 forge-14.23.5.2860-installer.jar \"download-time\" title=\"2020-01-01 00:00:00\"";
+        assert_eq!(
+            forge_html_version_meta(html),
+            Some((
+                "14.23.5.2860".into(),
+                None,
+                "2020-01-01 00:00:00".into(),
+                false
+            ))
+        );
+        assert_eq!(forge_html_version_meta("no version here"), None);
+        assert_eq!(forge_html_version_meta("x 47.2.0 no time"), None);
     }
 
     #[test]

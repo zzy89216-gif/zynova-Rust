@@ -929,6 +929,110 @@ if ".optiFineRealVersion(displayName, inherit)" not in text:
     )
     print("[patch] OptiFine realVersion 已接入 Rust（加载器安装接缝）")
 
+# 加载器安装接缝第二十八至三十二块：Cleanroom 安装器链接 / OptiFine
+# 官网与 BMCLAPI 名称解析 / OptiFine adloadx 下载链接提取 / Forge HTML
+# 版本元信息，优先 Rust，失败回退 vendored。版本列表网络拉取、日期
+# 解析与安装执行仍 vendored。
+cleanroom_version = find_src("game/addons/modloader/cleanroom/CleanroomVersion.kt")
+text = cleanroom_version.read_text(encoding="utf-8")
+if ".cleanroomInstallerUrl(version)" not in text:
+    replace_once(
+        cleanroom_version,
+        """    val installerUrl: String
+        get() = "https://hmcl-dev.github.io/metadata/cleanroom/files/cleanroom-$version-installer.jar\"""",
+        """    val installerUrl: String
+        get() = com.movtery.zalithlauncher.bridge.RustGame
+            .cleanroomInstallerUrl(version)
+            ?: "https://hmcl-dev.github.io/metadata/cleanroom/files/cleanroom-$version-installer.jar\"""",
+    )
+    print("[patch] Cleanroom installerUrl 已接入 Rust（加载器安装接缝）")
+
+optifine_versions = find_src("game/addons/modloader/optifine/OptiFineVersions.kt")
+text = optifine_versions.read_text(encoding="utf-8")
+if ".optiFineOfficialNames(" not in text:
+    replace_once(
+        optifine_versions,
+        """            for (i in names.indices) {
+                ensureActive()
+""",
+        """            for (i in names.indices) {
+                ensureActive()
+
+                val rustNames = com.movtery.zalithlauncher.bridge.RustGame
+                    .optiFineOfficialNames(jars[i], dates[i], forges[i])
+                if (rustNames != null) {
+                    versions.add(
+                        OptiFineVersion(
+                            displayName = rustNames[0]!!,
+                            fileName = rustNames[1]!!,
+                            version = rustNames[2]!!,
+                            inherit = rustNames[3]!!,
+                            releaseDate = rustNames[4]!!,
+                            forgeVersion = rustNames[5],
+                            isPreview = rustNames[6] == "true"
+                        )
+                    )
+                    continue
+                }
+""",
+    )
+    replace_once(
+        optifine_versions,
+        """                tokens.map { token ->
+                    val nameDisplay""",
+        """                tokens.map { token ->
+                    val rustNames = com.movtery.zalithlauncher.bridge.RustGame
+                        .optiFineBmclNames(token.mcVersion, token.type, token.patch, token.forge)
+                    if (rustNames != null) {
+                        return@map OptiFineVersion(
+                            displayName = rustNames[0]!!,
+                            fileName = token.fileName,
+                            version = rustNames[1]!!,
+                            inherit = token.mcVersion,
+                            releaseDate = "",
+                            forgeVersion = rustNames[2],
+                            isPreview = rustNames[3] == "true"
+                        )
+                    }
+                    val nameDisplay""",
+    )
+    replace_once(
+        optifine_versions,
+        '''            val html = response.safeBodyAsText()
+
+            val match = Regex("""downloadx\\?f=[^"'<>]+""").find(html)''',
+        '''            val html = response.safeBodyAsText()
+
+            val rustDownloadUrl = com.movtery.zalithlauncher.bridge.RustGame
+                .optiFineDownloadUrl(html)
+            if (rustDownloadUrl != null) return@withContext rustDownloadUrl
+            val match = Regex("""downloadx\\?f=[^"'<>]+""").find(html)''',
+    )
+    print("[patch] OptiFine 名称解析/下载链接已接入 Rust（加载器安装接缝）")
+
+text = forge_versions.read_text(encoding="utf-8")
+if ".forgeHtmlVersionMeta(html)" not in text:
+    replace_once(
+        forge_versions,
+        r'''            val name = Regex("""(?<=\D)\d+(\.\d+)+""").find(html)?.value ?: return null
+            //                      <i class="promo-latest  fa" aria-hidden="true"></i>     <i class="promo-recommended  fa" aria-hidden="true"></i>
+            val isRecommended = html.contains("promo-latest  fa" /* 最新推荐标签 */) || html.contains("promo-recommended  fa" /* 推荐标签 */)
+            val branch = Regex("""(?<=-$name-)[^-"]+(?=-[a-z]+\.[a-z]{3})""").find(html)?.value
+            val timeStr = Regex("""(?<="download-time" title=")[^"]+""").find(html)?.value ?: return null''',
+        r'''            val rustMeta = com.movtery.zalithlauncher.bridge.RustGame
+                .forgeHtmlVersionMeta(html)
+            val name = rustMeta?.get(0)
+                ?: Regex("""(?<=\D)\d+(\.\d+)+""").find(html)?.value ?: return null
+            //                      <i class="promo-latest  fa" aria-hidden="true"></i>     <i class="promo-recommended  fa" aria-hidden="true"></i>
+            val isRecommended = rustMeta?.let { it[3] == "true" }
+                ?: (html.contains("promo-latest  fa" /* 最新推荐标签 */) || html.contains("promo-recommended  fa" /* 推荐标签 */))
+            val branch = if (rustMeta != null) rustMeta[1]
+                else Regex("""(?<=-$name-)[^-"]+(?=-[a-z]+\.[a-z]{3})""").find(html)?.value
+            val timeStr = rustMeta?.get(2)
+                ?: Regex("""(?<="download-time" title=")[^"]+""").find(html)?.value ?: return null''',
+    )
+    print("[patch] Forge HTML 版本元信息已接入 Rust（加载器安装接缝）")
+
 # M5 账号/资源 Rust 化：注入 RustAccount.kt / RustResource.kt；
 # 账号保存时镜像进 Rust 账号仓（离线账号按用户名同步，失败不影响上游流程）
 for bridge_name in ("RustAccount.kt", "RustResource.kt"):
