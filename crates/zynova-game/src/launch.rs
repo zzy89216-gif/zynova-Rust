@@ -959,7 +959,7 @@ pub fn strip_color_codes(input: &str) -> String {
     while let Some(c) = chars.next() {
         if c == '§' {
             match chars.peek() {
-                Some(n) if matches!(n,'0'..='9'|'a'..='f'|'k'..='o'|'r'|'A'..='F'|'K'..='O'|'R') => {
+                Some('0'..='9' | 'a'..='f' | 'k'..='o' | 'r' | 'A'..='F' | 'K'..='O' | 'R') => {
                     chars.next();
                 }
                 _ => out.push(c),
