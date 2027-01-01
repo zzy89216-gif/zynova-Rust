@@ -510,6 +510,52 @@ pub fn game_split_preserving_quotes(request_json: &str) -> String {
     json!({ "args": zynova_game::launch::split_preserving_quotes(text, delimiter) }).to_string()
 }
 
+fn req_text(request_json: &str) -> Result<String, String> {
+    let req: Value =
+        serde_json::from_str(request_json).map_err(|e| format!("请求 JSON 非法: {e}"))?;
+    Ok(req
+        .get("text")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string())
+}
+/// tokenize（接缝）。入参 {"text":"...","pairs":[[k,v]]}
+pub fn game_tokenize(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let text = req.get("text").and_then(Value::as_str).unwrap_or("");
+    let pairs: Vec<(String, String)> = req
+        .get("pairs")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|p| {
+                    let p = p.as_array()?;
+                    Some((
+                        p.first()?.as_str()?.to_string(),
+                        p.get(1)?.as_str()?.to_string(),
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    json!({"args":zynova_game::launch::tokenize(text,&pairs)}).to_string()
+}
+pub fn game_decode_unicode(request_json: &str) -> String {
+    match req_text(request_json) {
+        Ok(t) => json!({"text":zynova_game::launch::decode_unicode(&t)}).to_string(),
+        Err(e) => err_json(e),
+    }
+}
+pub fn game_strip_color_codes(request_json: &str) -> String {
+    match req_text(request_json) {
+        Ok(t) => json!({"text":zynova_game::launch::strip_color_codes(&t)}).to_string(),
+        Err(e) => err_json(e),
+    }
+}
+
 /// 安装原版版本：清单 → 版本 JSON → 客户端/库/资产任务全部入 Rust 下载引擎。
 /// 入参 JSON：`{"version":"1.20.1","gameDir":"/storage/emulated/0/ZyNovaRust"}`
 /// （gameDir 缺省用 Rust 路径体系的游戏目录）。

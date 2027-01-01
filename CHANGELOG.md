@@ -1,5 +1,6 @@
 # 更新日志（Changelog）
 
+- 启动引擎接缝第十三至十五块：tokenize、decodeUnicode、stripColorCodes 迁 Rust，桥优先回退 vendored，未真机。
 本文件记录 zynova-Rust 的每个阶段进展与版本变更。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
