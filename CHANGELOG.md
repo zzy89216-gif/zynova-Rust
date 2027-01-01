@@ -11,6 +11,7 @@
 
 
 ## [未发布] — 2027-01-01 — 同步上游 28.9.5，JRE 主版本解析与启动参数拆分、module path、Base64 判定与 options 解析迁 Rust
+- Discord 游戏状态（实验性）：与原版同套官方 Social SDK 免认证 Rich Presence，显示 Playing ZyNova Launcher + Minecraft 版本 + 时长，按钮跳官网与 GitHub，服务器地址默认不显示；SDK 不进仓库、CI 注入，未注入功能自动关闭。未发新版、未真机验证。
 
 - vendored 同步上游 ZyNova 28.9.5（正式版，只读拷贝构建所需文件，只留 arm64-v8a，keystore 密文不覆盖，公告通道仍指本仓库）。
 - 加载器安装接缝第二十三至二十七块：Forge 版本分支解析（特殊版本/1.7.10 分支）、BMCLAPI 首选文件选择（installer>universal>client）、NeoForge 无效版本判定（47.1.82/-alpha）、OptiFine 真实版本名、Forge 官网 HTML MD5 提取迁到 Rust 自有实现（带回归测试），经 JNI 桥优先调用，Rust 不可用或 vendored 会抛错/无命中时回退原 vendored 逻辑。加载器版本列表网络拉取、profile 落盘、安装器执行与真机安装仍为 vendored 原逻辑，未真机验证。

@@ -45,3 +45,5 @@ Cargo.lock
 
 # CI 生成的调试签名
 keystore.jks
+# Discord Social SDK 本体禁止再分发，绝不提交
+upstream/zynova/modules/ZalithLauncher/libs/discord_partner_sdk.aar
