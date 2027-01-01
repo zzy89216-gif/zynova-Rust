@@ -112,7 +112,7 @@ M2-M5 已全部完成并关闭议题 #1-#4，v0.2.8 已发布；此后 vendored 
 ## 8. Discord Social SDK 私有仓注入（实验性游戏状态，2027-01-01 落地）
 
 - **初始化铁律（28.9.6 真机崩溃根因）**：创建 Client 前必须反射调 `DiscordSocialSdkInit.setEngineActivity(activity)` 且主线程执行，否则 SDK 内部 Context 为空、connect 异步 NPE 拖崩启动器（try/catch 兜不住异步异常）。状态两档：主界面/其他界面「正在 ZyNova Launcher 发呆」，游戏 Playing + 版本时长，退出回发呆、关应用清除。Rust 同步原版修复，仍 v0.2.8 不发版。
-- **状态类型铁律（28.9.7 真机发呆不显示根因）**：两档都必须用 `ActivityTypes::Playing`（0）。SDK 头文件明说只有 Playing 真正相关、其余枚举只是完整性；`CustomStatus`（4）是用户自己的自定义状态，应用经 RPC 发 type=4 客户端不渲染。发呆文案放 details + `StatusDisplayType=Details`。退出游戏 `VMActivity.onDestroy` 必须调 `backToIdle()` 不能 `stop()` 清状态（onDestroy 在 MainActivity.onResume 之后，清掉会抹掉发呆状态；靠弱引用主界面补挂）。大图代码传资产名 `logo` 正确，卡片无图是后台 Art Assets 未上传命名 `logo` 的 1024x1024 图标，维护者后台上传后生效（可能有延迟）。
+- **状态类型铁律（28.9.7 真机发呆不显示根因）**：两档都必须用 `ActivityTypes::Playing`（0）。SDK 头文件明说只有 Playing 真正相关、其余枚举只是完整性；`CustomStatus`（4）是用户自己的自定义状态，应用经 RPC 发 type=4 客户端不渲染。发呆文案放 details + `StatusDisplayType=Details`。⚠️ 跨进程铁律（上游 28.9.8 真机退出游戏回发呆不显示根因）：游戏在 :game 独立进程，单例/inGame 每进程各一份；状态只归主进程管，主进程 onResume 无条件补挂发呆，游戏进程退出 `backToIdle()` 必须什么都不做、绝不能 `stop()` 清状态。大图直接传官网图标 https URL，不依赖后台 logo 资产。按钮自己资料页看不到是 Discord 规则、别人能看到，代码不改。已同步上游 28.9.9 正式版修复，Rust 仍 v0.2.8 不发版。
 
 > ⚠️ 这一套很容易出问题，改之前先读完本节。核心红线：**SDK 本体禁止进任何公开仓库**（Discord Social SDK Terms 禁止再分发 SDK 二进制；只能随应用成品分发）。源码里只有集成代码（原生桥、Kotlin 开关、CI 注入脚本），没有 SDK 文件。
 
@@ -130,7 +130,7 @@ M2-M5 已全部完成并关闭议题 #1-#4，v0.2.8 已发布；此后 vendored 
   - `sha256sum` 校验失败：zip 换过但 secret 没同步更新，或上传的 zip 与算校验的不是同一个文件。重算 SHA256 并更新两仓 secret。
   - `discordpp.h file not found`：头文件路径写错，见上（`<discordpp.h>`）。
   - 原生桥 API 编译错误：SDK 大版本升级改了 API，对照新版 aar 里 `discordpp.h` 的签名改桥代码，两仓桥（原版 `modules/ZalithLauncher/src/main/jni/discord_bridge.cpp`、Rust `android/discord/discord_bridge.cpp`）要同步改。
-  - 状态不显示但构建正常：先确认包是带 SDK 的官方构建（`DISCORD_SDK_AVAILABLE=true`），手机装了 Discord 并已登录，设置里「Discord 游戏状态（实验性）」开关开着；大图资产名 `logo` 需在 Discord 后台 Rich Presence Art Assets 上传，未上传不阻塞文字状态。
+  - 状态不显示但构建正常：先确认包是带 SDK 的官方构建（`DISCORD_SDK_AVAILABLE=true`），手机装了 Discord 并已登录，设置里「Discord 游戏状态（实验性）」开关开着；大图传官网图标 URL，不依赖后台资产；退出游戏回发呆靠主进程 onResume 补挂，游戏进程不清状态。
   - 时间戳单位：官方文档秒/毫秒说法冲突，桥代码暂按毫秒传，真机计时不对改秒。
 - **账号与密钥**：Application ID 是公开编号，写在 `DiscordPresence.kt`；Client Secret / Bot Token / Public Key 本功能都用不到，绝不写进仓库或聊天。免认证 Rich Presence 不拿用户令牌、不绑账号。
 - **状态**：注入管道与校验已于 2027-01-01 真构建验证（日志 `Discord SDK injected`、校验 OK）；真机状态显示未验，发版前必须真机验。
