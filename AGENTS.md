@@ -29,3 +29,5 @@
   避免工具链不一致导致 CI 绿而发版链出问题）。
 - APK 交叉校验是发布守门员：核心库的 C++ 符号必须能被 APK 内 libc++_shared
   ∪ bionic 解析，缺一拒发。
+
+> 更新提醒：本仓库更新（发版、版本或项目状态变化）时，记得同步更新 zhou 的 GitHub 个人主页（`zzy89216-gif/zzy89216-gif` Profile README）。
