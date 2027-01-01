@@ -111,6 +111,8 @@ M2-M5 已全部完成并关闭议题 #1-#4，v0.2.8 已发布；此后 vendored 
 
 ## 8. Discord Social SDK 私有仓注入（实验性游戏状态，2027-01-01 落地）
 
+- **初始化铁律（28.9.6 真机崩溃根因）**：创建 Client 前必须反射调 `DiscordSocialSdkInit.setEngineActivity(activity)` 且主线程执行，否则 SDK 内部 Context 为空、connect 异步 NPE 拖崩启动器（try/catch 兜不住异步异常）。状态两档：主界面/其他界面「正在 ZyNova Launcher 发呆」（CustomStatus），游戏 Playing + 版本时长，退出回发呆、关应用清除。Rust 同步原版修复，仍 v0.2.8 不发版。
+
 > ⚠️ 这一套很容易出问题，改之前先读完本节。核心红线：**SDK 本体禁止进任何公开仓库**（Discord Social SDK Terms 禁止再分发 SDK 二进制；只能随应用成品分发）。源码里只有集成代码（原生桥、Kotlin 开关、CI 注入脚本），没有 SDK 文件。
 
 - **SDK 放哪**：私有仓库 `zzy89216-gif/zynova-private-assets`（private，别人看不到）根目录的 `discord-sdk.zip`，zip 里只放一个文件 `discord_partner_sdk.aar`（release 版）。当前版本 Social SDK 1.11.25943（2026-12-17 发布），aar 约 29MB。
