@@ -141,6 +141,36 @@ object RustGame {
         return Array(arr.length()) { arr.optString(it) }
     }
 
+    fun modulePath(args: List<String>): List<String>? {
+        val request = JSONObject().apply { put("args", org.json.JSONArray(args)) }
+        val reply = RustCore.bridgeCall("game.modulePath", request.toString()) ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty()) return null
+        val arr = json.optJSONArray("paths") ?: return null
+        return List(arr.length()) { arr.optString(it) }
+    }
+
+    fun shouldDisableBase64Intrinsics(arch: String?, javaVersion: Int, versionString: String?): Boolean? {
+        val request = JSONObject().apply {
+            put("arch", arch ?: JSONObject.NULL)
+            put("javaVersion", javaVersion)
+            put("versionString", versionString ?: JSONObject.NULL)
+        }
+        val reply = RustCore.bridgeCall("game.base64Intrinsics", request.toString()) ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty() || !json.has("disable")) return null
+        return json.optBoolean("disable")
+    }
+
+    fun parseMcOptions(text: String): Map<String, String>? {
+        val request = JSONObject().apply { put("text", text) }
+        val reply = RustCore.bridgeCall("game.parseMcOptions", request.toString()) ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty()) return null
+        val obj = json.optJSONObject("options") ?: return null
+        return obj.keys().asSequence().associateWith { obj.optString(it) }
+    }
+
     /** 实例列表原始 JSON（instances 数组）；失败返回 null。阻塞调用，IO 线程使用。 */
     fun instanceListJson(gameDir: File? = null): String? =
         callJson("instance.list", gameDirRequest(gameDir))

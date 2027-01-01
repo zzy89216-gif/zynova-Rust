@@ -561,6 +561,47 @@ if "RustGame.splitLaunchArgs" not in text:
     )
     print("[patch] splitLaunchArgs 已接入 Rust（启动引擎接缝）")
 
+# 启动引擎接缝第七至九块：module path / Base64 判定 / options 解析优先 Rust
+launch_args = find_src("game/launch/LaunchArgs.kt")
+text = launch_args.read_text(encoding="utf-8")
+if "RustGame.modulePath" not in text:
+    replace_once(
+        launch_args,
+        """    private fun findModulePath(jvmArgs: List<String>): List<File> {
+        val values = mutableListOf<String>()""",
+        """    private fun findModulePath(jvmArgs: List<String>): List<File> {
+        com.movtery.zalithlauncher.bridge.RustGame
+            .modulePath(jvmArgs)
+            ?.let { paths -> return paths.map(::File) }
+        val values = mutableListOf<String>()""",
+    )
+    print("[patch] modulePath 已接入 Rust（启动引擎接缝）")
+text = launch_args.read_text(encoding="utf-8")
+if "RustGame.shouldDisableBase64Intrinsics" not in text:
+    replace_once(
+        launch_args,
+        """fun Runtime.shouldDisableBase64Intrinsics(): Boolean {
+    val arch = arch ?: return false""",
+        """fun Runtime.shouldDisableBase64Intrinsics(): Boolean {
+    com.movtery.zalithlauncher.bridge.RustGame
+        .shouldDisableBase64Intrinsics(arch, javaVersion, versionString)
+        ?.let { return it }
+    val arch = arch ?: return false""",
+    )
+    print("[patch] base64Intrinsics 已接入 Rust（启动引擎接缝）")
+
+mc_options = find_src("game/launch/MCOptions.kt")
+text = mc_options.read_text(encoding="utf-8")
+if "RustGame.parseMcOptions" not in text:
+    replace_once(
+        mc_options,
+        """            val newMap = optionsFile.readLines()""",
+        """            val newMap = com.movtery.zalithlauncher.bridge.RustGame
+                .parseMcOptions(optionsFile.readText())
+                ?: optionsFile.readLines()""",
+    )
+    print("[patch] parseMcOptions 已接入 Rust（启动引擎接缝）")
+
 # M5 账号/资源 Rust 化：注入 RustAccount.kt / RustResource.kt；
 # 账号保存时镜像进 Rust 账号仓（离线账号按用户名同步，失败不影响上游流程）
 for bridge_name in ("RustAccount.kt", "RustResource.kt"):

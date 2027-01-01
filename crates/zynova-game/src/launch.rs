@@ -524,6 +524,80 @@ pub fn split_launch_args(arg: &str) -> Vec<String> {
         .collect()
 }
 
+/// module path 条目解析（启动引擎接缝，Rust 自有实现）。
+/// 语义与 vendored Kotlin `LaunchArgs.findModulePath` 一致：兼容
+/// `-p <path>` / `--module-path <path>` / `--module-path=<path>`，
+/// 条目按 `:` 拆分并丢弃空段。
+pub fn module_path_entries(jvm_args: &[String]) -> Vec<String> {
+    let mut values = Vec::new();
+    let mut i = 0;
+    while i < jvm_args.len() {
+        let arg = &jvm_args[i];
+        if arg == "-p" || arg == "--module-path" {
+            if let Some(v) = jvm_args.get(i + 1) {
+                values.push(v.clone());
+            }
+            i += 2;
+            continue;
+        }
+        if let Some(v) = arg.strip_prefix("--module-path=") {
+            values.push(v.to_string());
+        }
+        i += 1;
+    }
+    values
+        .iter()
+        .flat_map(|v| v.split(':'))
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
+/// 是否禁用 Base64 intrinsic（启动引擎接缝，Rust 自有实现）。
+/// 语义与 vendored Kotlin `shouldDisableBase64Intrinsics` 一致。
+pub fn should_disable_base64_intrinsics(
+    arch: Option<&str>,
+    java_version: i32,
+    version_string: Option<&str>,
+) -> bool {
+    let arch = match arch {
+        Some(a) => a,
+        None => return false,
+    };
+    if arch != "x86_64" && arch != "amd64" {
+        return false;
+    }
+    match java_version {
+        18 | 19 | 20 | 22 | 23 | 24 | 26 => true,
+        17 => version_string.is_some_and(|v| {
+            compare_semantic_version(v, "17.0.6") >= 0
+                && compare_semantic_version(v, "17.0.21.1") < 0
+        }),
+        21 => version_string.is_some_and(|v| compare_semantic_version(v, "21.0.13.1") < 0),
+        25 => version_string.is_some_and(|v| compare_semantic_version(v, "25.0.5.1") < 0),
+        27 => version_string.is_some_and(|v| compare_semantic_version(v, "27.0.1.1") < 0),
+        _ => false,
+    }
+}
+
+/// options.txt 解析（启动引擎接缝，Rust 自有实现）。
+/// 语义与 vendored Kotlin `MCOptions.loadInternal` 一致：每行取第一个
+/// `:` 分隔，冒号不在行首才算有效；重复键后者覆盖。
+pub fn parse_mc_options(text: &str) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for line in text.lines() {
+        if let Some(idx) = line.find(':').filter(|&i| i > 0) {
+            let (k, v) = (line[..idx].to_string(), line[idx + 1..].to_string());
+            if let Some(slot) = out.iter_mut().find(|(ek, _)| *ek == k) {
+                slot.1 = v;
+            } else {
+                out.push((k, v));
+            }
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -741,6 +815,83 @@ mod tests {
         assert_eq!(split_launch_args(""), Vec::<String>::new());
         assert_eq!(split_launch_args("   "), Vec::<String>::new());
         assert_eq!(split_launch_args("single"), ["single"]);
+    }
+
+    #[test]
+    fn module_path_entries_matches_vendored_semantics() {
+        let args: Vec<String> = [
+            "-p",
+            "a.jar:b.jar",
+            "--module-path",
+            "c.jar",
+            "--module-path=d.jar::e.jar",
+            "-Xmx2G",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        assert_eq!(
+            module_path_entries(&args),
+            ["a.jar", "b.jar", "c.jar", "d.jar", "e.jar"]
+        );
+        assert_eq!(
+            module_path_entries(&["-p".to_string()]),
+            Vec::<String>::new()
+        );
+        assert_eq!(module_path_entries(&[]), Vec::<String>::new());
+    }
+
+    #[test]
+    fn base64_intrinsics_matches_vendored_semantics() {
+        assert!(should_disable_base64_intrinsics(
+            Some("x86_64"),
+            17,
+            Some("17.0.10")
+        ));
+        assert!(!should_disable_base64_intrinsics(
+            Some("x86_64"),
+            17,
+            Some("17.0.5")
+        ));
+        assert!(!should_disable_base64_intrinsics(
+            Some("x86_64"),
+            17,
+            Some("17.0.21.1")
+        ));
+        assert!(should_disable_base64_intrinsics(Some("amd64"), 22, None));
+        assert!(!should_disable_base64_intrinsics(
+            Some("aarch64"),
+            21,
+            Some("21.0.1")
+        ));
+        assert!(!should_disable_base64_intrinsics(None, 21, Some("21.0.1")));
+        assert!(!should_disable_base64_intrinsics(
+            Some("x86_64"),
+            8,
+            Some("1.8.0_442")
+        ));
+        assert!(should_disable_base64_intrinsics(
+            Some("x86_64"),
+            25,
+            Some("25.0.5")
+        ));
+        assert!(!should_disable_base64_intrinsics(
+            Some("x86_64"),
+            25,
+            Some("25.0.5.1")
+        ));
+    }
+
+    #[test]
+    fn parse_mc_options_matches_vendored_semantics() {
+        assert_eq!(
+            parse_mc_options("lang:zh_cn\n:keyless\nnope\nkey:a:b\nlang:en_us"),
+            [
+                ("lang".into(), "en_us".into()),
+                ("key".into(), "a:b".into())
+            ]
+        );
+        assert_eq!(parse_mc_options(""), Vec::<(String, String)>::new());
     }
 
     #[test]
