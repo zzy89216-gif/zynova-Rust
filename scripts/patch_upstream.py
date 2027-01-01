@@ -1510,8 +1510,8 @@ if "DiscordPresence" not in vm_text:
             val config = runCatching {
                 intent.extras?.getParcelableSafely(INTENT_GAME_CONFIG, LaunchConfig::class.java)
             }.getOrNull()
-            DiscordPresence.start(
-                context = this,
+            DiscordPresence.startGame(
+                activity = this,
                 minecraftVersion = config?.version?.getMinecraftVersionOrNull(),
                 serverIp = config?.version?.getServerIp()
             )
@@ -1525,6 +1525,44 @@ if "DiscordPresence" not in vm_text:
         """    override fun onDestroy() {
         DiscordPresence.stop()
         //先停心跳再清标记""",
+    )
+
+# vendored 已含旧版注入时迁移调用名（start -> startGame）
+vm_text = vm_activity.read_text(encoding="utf-8")
+if "DiscordPresence.start(" in vm_text:
+    vm_activity.write_text(
+        vm_text.replace("DiscordPresence.start(\n                context = this,",
+                        "DiscordPresence.startGame(\n                activity = this,"),
+        encoding="utf-8")
+
+# 主界面发呆状态：MainActivity onResume 挂、关应用清
+main_activity = find_src("ui/activities/MainActivity.kt")
+main_text = main_activity.read_text(encoding="utf-8")
+if "DiscordPresence" not in main_text:
+    replace_once(
+        main_activity,
+        "import com.movtery.zalithlauncher.coroutine.Task\n",
+        "import com.movtery.zalithlauncher.coroutine.Task\n"
+        "import com.movtery.zalithlauncher.discord.DiscordPresence\n",
+    )
+    replace_once(
+        main_activity,
+        """    override fun onResume() {
+        super.onResume()
+        ControlManager.checkDefaultAndRefresh(this@MainActivity)""",
+        """    override fun onResume() {
+        super.onResume()
+        //Discord 状态（实验性）：主界面/其他界面显示「正在 ZyNova Launcher 发呆」
+        DiscordPresence.startIdle(this)
+        ControlManager.checkDefaultAndRefresh(this@MainActivity)""",
+    )
+    replace_once(
+        main_activity,
+        """    override fun onDestroy() {
+        //注销自己注册的插件代办处理器""",
+        """    override fun onDestroy() {
+        if (isFinishing) DiscordPresence.stop()
+        //注销自己注册的插件代办处理器""",
     )
 
 manifest_text = manifest.read_text(encoding="utf-8")
