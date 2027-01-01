@@ -272,6 +272,7 @@ fn bridge_dispatch(method: &str, arg: &str) -> String {
         "game.libraryPath" => api::game_library_path(arg),
         "game.compareSemanticVersion" => api::game_compare_semantic_version(arg),
         "game.lwjglJarOrder" => api::game_lwjgl_jar_order(arg),
+        "game.javaMajorVersion" => api::game_java_major_version(arg),
         "game.install" => api::game_install(arg),
         "instance.list" => api::instance_list(arg),
         "instance.create" => api::instance_create(arg),

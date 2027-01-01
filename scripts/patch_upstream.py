@@ -518,6 +518,32 @@ if "RustGame.lwjglJarOrder" not in text:
     )
     print("[patch] lwjglJarOrder 已接入 Rust（启动引擎接缝）")
 
+# 启动引擎接缝：JRE 主版本解析优先经 Rust 自有实现，失败回退 vendored
+runtimes_manager = find_src("game/multirt/RuntimesManager.kt")
+text = runtimes_manager.read_text(encoding="utf-8")
+if "RustGame.javaMajorVersion" not in text:
+    replace_once(
+        runtimes_manager,
+        """                    val versionParts = javaVersion.split('.')
+                    val majorVersion = if (versionParts.first() == "1") {
+                        versionParts.getOrNull(1)?.toIntOrNull() ?: 0
+                    } else {
+                        versionParts.first().toIntOrNull() ?: 0
+                    }""",
+        """                    // ZyNova Rust 启动引擎接缝：JRE 主版本解析走 Rust，失败回退原逻辑
+                    val majorVersion = com.movtery.zalithlauncher.bridge.RustGame
+                        .javaMajorVersion(javaVersion)
+                        ?: run {
+                            val versionParts = javaVersion.split('.')
+                            if (versionParts.first() == "1") {
+                                versionParts.getOrNull(1)?.toIntOrNull() ?: 0
+                            } else {
+                                versionParts.first().toIntOrNull() ?: 0
+                            }
+                        }""",
+    )
+    print("[patch] javaMajorVersion 已接入 Rust（启动引擎接缝）")
+
 # M5 账号/资源 Rust 化：注入 RustAccount.kt / RustResource.kt；
 # 账号保存时镜像进 Rust 账号仓（离线账号按用户名同步，失败不影响上游流程）
 for bridge_name in ("RustAccount.kt", "RustResource.kt"):

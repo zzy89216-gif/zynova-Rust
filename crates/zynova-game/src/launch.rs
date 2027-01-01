@@ -498,6 +498,21 @@ pub fn compare_semantic_version(a: &str, b: &str) -> i32 {
     0
 }
 
+/// JRE 主版本解析（启动引擎接缝，Rust 自有实现）。
+///
+/// 语义与原 vendored Kotlin `RuntimesManager.loadRuntime` 一致：
+/// 旧式 `1.8.0_402` 取第二段（8），新式 `21.0.3` 取第一段（21），
+/// 无法解析返回 0。
+pub fn java_major_version(version: &str) -> i32 {
+    let mut parts = version.split('.');
+    let first = parts.next().unwrap_or("");
+    if first == "1" {
+        parts.next().and_then(|s| s.parse().ok()).unwrap_or(0)
+    } else {
+        first.parse().unwrap_or(0)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -695,6 +710,17 @@ mod tests {
         assert_eq!(lwjgl_jar_order("lwjgl-glfw.jar", "3.3.3"), 2);
         assert_eq!(lwjgl_jar_order("lwjgl-lwjglx.jar", "3.3.3"), 3);
         assert_eq!(lwjgl_jar_order("", "3.3.3"), 2);
+    }
+
+    #[test]
+    fn java_major_version_matches_vendored_semantics() {
+        assert_eq!(java_major_version("1.8.0_402"), 8);
+        assert_eq!(java_major_version("17.0.9"), 17);
+        assert_eq!(java_major_version("21"), 21);
+        assert_eq!(java_major_version("25.0.1"), 25);
+        assert_eq!(java_major_version("1"), 0);
+        assert_eq!(java_major_version(""), 0);
+        assert_eq!(java_major_version("abc"), 0);
     }
 
     #[test]
