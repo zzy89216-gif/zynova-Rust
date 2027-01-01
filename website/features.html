@@ -78,13 +78,18 @@
   <section class="section" id="more">
     <h2>其他能力</h2>
     <div class="card glass wide">
-      <p></p>
       <ul>
           <li>启动引擎：复用上游 ZyNova / ZalithLauncher2（vendored，GPL-3.0；整包分发遵循 GPL-3.0 + 第7条 a-f 附加条款），最小 JNI 桥接，不重造 JVM 启动轮子</li>
           <li>AI 助手：OpenAI 兼容、流式输出、会话持久化——对话可用，工具集（装版本/读日志等）未接</li>
           <li>检查更新：GitHub Release 检查，APK 下载注入 Rust 下载引擎</li>
           <li>Slint 界面（15 页）保留为桌面开发循环与开发面，可 adb 启动</li>
       </ul>
+    </div>
+  </section>
+  <section class="section" id="discord">
+    <h2>Discord 游戏状态（实验性，已配未发版）</h2>
+    <div class="card glass wide">
+      <p>主界面显示「正在 ZyNova Launcher 发呆」，玩游戏时显示 Playing ZyNova Launcher 与 Minecraft 版本、时长，退出游戏回发呆，按钮跳官网与 GitHub；需手机装 Discord 并登录，服务器地址默认不显示。SDK 不进仓库、由 CI 注入，未注入的构建功能自动关闭；已同步上游 28.9.9 修复。仍为 v0.2.8 未发新版、未真机验证，当前下载不含此功能。</p>
     </div>
   </section>
   <section class="section">
@@ -103,6 +108,5 @@
      <a href="https://github.com/zzy89216-gif/zynova-Rust/issues">Issues</a></p>
   <p class="note">非 Minecraft 官方项目，与 Mojang / Microsoft 无关。Minecraft 是 Mojang Studios 的商标。</p>
 </footer>
-<section><h2>Discord 游戏状态（实验性）</h2><p>玩游戏时 Discord 显示 Playing ZyNova Launcher 与 Minecraft 版本、时长，按钮跳官网与 GitHub；需手机装 Discord 并登录，服务器地址默认不显示。未真机验证。</p></section>
 </body>
 </html>

@@ -1,19 +1,13 @@
 # 更新日志（Changelog）
 
-- Discord 状态同步上游 28.9.9 修复（未发版，仍 v0.2.8）：退出游戏回发呆跨进程修复（状态只归主进程管、游戏进程退出不清状态）、图标改官网图标 URL、按钮代码不改。未真机验证。
-
-- 加载器安装接缝第二十八至三十二块：Cleanroom 安装器链接、OptiFine 官网/BMCLAPI 名称解析、OptiFine adloadx 下载链接提取、Forge HTML 版本元信息迁 Rust，桥优先回退 vendored；版本列表网络拉取/安装执行仍 vendored，未真机。
-- 加载器安装接缝第二十八至三十二块：Cleanroom 安装器下载链接、OptiFine 官网列表名称解析（display/file/version/inherit/日期/Forge 列/preview）、OptiFine BMCLAPI 名称解析、OptiFine adloadx 下载链接提取、Forge 官网 HTML 版本元信息（name/branch/time/推荐标签）迁到 Rust 自有实现（带回归测试），经 JNI 桥优先调用，Rust 不可用或无命中时回退原 vendored 逻辑。加载器版本列表网络拉取、日期解析、profile 落盘、安装器执行与真机安装仍为 vendored 原逻辑，未真机验证。
-- 加载器安装接缝第二十三至二十七块：Forge 分支解析、首选文件选择、NeoForge 无效版本判定、OptiFine 真实版本名、Forge HTML MD5 提取迁 Rust，桥优先回退 vendored；版本列表网络拉取/安装执行仍 vendored，未真机。
-- 加载器安装接缝第十九至二十二块：ForgeBuildVersion 解析、NeoForge 版本解析/baseUrl、Fabric/Quilt profile 与 Forge 安装器下载 URL 拼装、Forge 安装 token 替换迁 Rust，桥优先回退 vendored；下载/解压/安装执行仍 vendored，未真机。
-- 启动引擎接缝第十六至十八块：extractUntilCharacter、containsChinese、LevCalculator.calc 迁 Rust，桥优先回退 vendored，未真机。
-- 启动引擎接缝第十三至十五块：tokenize、decodeUnicode、stripColorCodes 迁 Rust，桥优先回退 vendored，未真机。
 本文件记录 zynova-Rust 的每个阶段进展与版本变更。
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-
 ## [未发布] — 2027-01-01 — 同步上游 28.9.5，JRE 主版本解析与启动参数拆分、module path、Base64 判定与 options 解析迁 Rust
 - Discord 游戏状态（实验性）：与原版同套官方 Social SDK 免认证 Rich Presence，显示 Playing ZyNova Launcher + Minecraft 版本 + 时长，按钮跳官网与 GitHub，服务器地址默认不显示；SDK 不进仓库、CI 注入，未注入功能自动关闭。未发新版、未真机验证。
+- Discord 状态同步上游 28.9.9 修复（未发版，仍 v0.2.8）：退出游戏回发呆跨进程修复（状态只归主进程管、游戏进程退出不清状态）、图标改官网图标 URL、按钮代码不改。未真机验证。
+- 加载器安装接缝第二十八至三十二块：Cleanroom 安装器下载链接、OptiFine 官网列表名称解析（display/file/version/inherit/日期/Forge 列/preview）、OptiFine BMCLAPI 名称解析、OptiFine adloadx 下载链接提取、Forge 官网 HTML 版本元信息（name/branch/time/推荐标签）迁到 Rust 自有实现（带回归测试），经 JNI 桥优先调用，Rust 不可用或无命中时回退原 vendored 逻辑。加载器版本列表网络拉取、日期解析、profile 落盘、安装器执行与真机安装仍为 vendored 原逻辑，未真机验证。
+- 启动引擎接缝第十三至十五块：tokenize、decodeUnicode、stripColorCodes 迁 Rust，桥优先回退 vendored，未真机。
 
 - vendored 同步上游 ZyNova 28.9.5（正式版，只读拷贝构建所需文件，只留 arm64-v8a，keystore 密文不覆盖，公告通道仍指本仓库）。
 - 加载器安装接缝第二十三至二十七块：Forge 版本分支解析（特殊版本/1.7.10 分支）、BMCLAPI 首选文件选择（installer>universal>client）、NeoForge 无效版本判定（47.1.82/-alpha）、OptiFine 真实版本名、Forge 官网 HTML MD5 提取迁到 Rust 自有实现（带回归测试），经 JNI 桥优先调用，Rust 不可用或 vendored 会抛错/无命中时回退原 vendored 逻辑。加载器版本列表网络拉取、profile 落盘、安装器执行与真机安装仍为 vendored 原逻辑，未真机验证。

@@ -30,13 +30,14 @@
     <p class="lead">
       ZyNova Rust 是 ZyNova 官方 Rust 版，由 ZyNova 官方维护者 zzy 维护，是 ZyNova Launcher 的 Rust 重构版：Android 端直接采用上游 ZyNova 的
       Compose 界面，配置、下载引擎、版本与实例、账号、资源搜索等底层业务逻辑
-      全部由 Rust 实现，经 JNI 挂载。打开即原版体验，底层已经换了引擎。
+      已由 Rust 实现并经 JNI 挂载（M2–M5）；Compose UI、启动引擎主体、渲染器与 JRE 仍为 vendored 原版，远未脱离原版。
     </p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/zzy89216-gif/zynova-Rust/releases/download/v0.2.8/ZyNova.Rust-0.2.8.apk">下载 v0.2.8 APK</a>
       <a class="btn glass" href="features.html">看看功能</a>
       <a class="btn glass" href="https://github.com/zzy89216-gif/zynova-Rust">查看源码</a>
     </div>
+    <p class="note"><strong>实验性项目，不一定会一直更新维护，不推荐长期使用，仅限尝鲜，存在众多 bug；要长期使用请用原版 ZyNova。</strong></p>
     <p class="note">包名 <code>com.zzy89216.zynovarust</code> · versionCode 15 · 可覆盖安装 v0.2.7 · 不走初始条款与年龄验证 · 公有游戏目录 <code>ZyNovaRust</code>，不与原版 App 冲突</p>
   </section>
 
@@ -70,6 +71,7 @@
           <li>vendored 已于 2027-01-01 同步上游 ZyNova 28.9.5，启动引擎与加载器安装接缝小块迁 Rust 至第三十二块（桥优先、回退 vendored）；仍未发新版，下载仍为 v0.2.8，未真机验证，Compose UI、启动引擎主体、渲染器与 JRE 仍为 vendored 原版，远未脱离原版；M2–M5 端到端真机验收进行中</li>
           <li>加载器安装（Fabric/Quilt/Forge/NeoForge）未实现，目前仅原版</li>
           <li>AI 助手对话可用，工具集未接；正式签名 keystore 未配置</li>
+          <li>Discord 游戏状态（实验性）已配未发版：SDK 由 CI 注入、已同步上游 28.9.9 修复，未真机验证，当前 v0.2.8 下载不含</li>
         </ul>
       </article>
     </div>
