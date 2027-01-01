@@ -692,6 +692,164 @@ if ".stripColorCodes(this)" not in text:
         "fun String.stripColorCodes(): String {\n    com.movtery.zalithlauncher.bridge.RustGame.stripColorCodes(this)?.let { return it }\n    return replace")
     print("[patch] stripColorCodes 已接入 Rust")
 
+# 启动引擎接缝第十六至十八块：extractUntilCharacter / containsChinese /
+# LevCalculator.calc 优先 Rust，失败回退 vendored
+text = string_utils.read_text(encoding="utf-8")
+if ".extractUntilCharacter(this, whatFor, terminator)" not in text:
+    replace_once(
+        string_utils,
+        """fun String.extractUntilCharacter(whatFor: String, terminator: Char): String? {
+    var whatForStart = indexOf(whatFor)""",
+        """fun String.extractUntilCharacter(whatFor: String, terminator: Char): String? {
+    com.movtery.zalithlauncher.bridge.RustGame
+        .extractUntilCharacter(this, whatFor, terminator)
+        ?.let { return it }
+    var whatForStart = indexOf(whatFor)""",
+    )
+    print("[patch] extractUntilCharacter 已接入 Rust（启动引擎接缝）")
+text = string_utils.read_text(encoding="utf-8")
+if ".containsChinese(this)" not in text:
+    replace_once(
+        string_utils,
+        """fun String?.containsChinese(): Boolean {
+    if (this == null || this.isEmpty()) {""",
+        """fun String?.containsChinese(): Boolean {
+    com.movtery.zalithlauncher.bridge.RustGame
+        .containsChinese(this)
+        ?.let { return it }
+    if (this == null || this.isEmpty()) {""",
+    )
+    print("[patch] containsChinese 已接入 Rust（启动引擎接缝）")
+text = string_utils.read_text(encoding="utf-8")
+if ".levenshtein(a.toString(), b.toString())" not in text:
+    replace_once(
+        string_utils,
+        """        fun calc(a: CharSequence, b: CharSequence): Int {
+            if (lev.isEmpty()""",
+        """        fun calc(a: CharSequence, b: CharSequence): Int {
+            com.movtery.zalithlauncher.bridge.RustGame
+                .levenshtein(a.toString(), b.toString())
+                ?.let { return it }
+            if (lev.isEmpty()""",
+    )
+    print("[patch] LevCalculator.calc 已接入 Rust（启动引擎接缝）")
+
+# 加载器安装接缝第十九至二十二块：ForgeBuildVersion 解析 / NeoForge 版本
+# 解析与 baseUrl / Fabric·Quilt profile 与 Forge 安装器下载 URL 拼装 /
+# Forge 安装 token 替换，优先 Rust，失败回退 vendored。
+# 下载、解压、安装处理器执行与真机安装仍为 vendored 原逻辑。
+forge_build_version = find_src("game/addons/modloader/forgelike/ForgeBuildVersion.kt")
+text = forge_build_version.read_text(encoding="utf-8")
+if ".forgeBuildVersion(versionString)" not in text:
+    replace_once(
+        forge_build_version,
+        """        fun parse(versionString: String): ForgeBuildVersion {
+            val parts = versionString.split('.', '-').mapNotNull { it.toIntOrNull() }""",
+        """        fun parse(versionString: String): ForgeBuildVersion {
+            com.movtery.zalithlauncher.bridge.RustGame
+                .forgeBuildVersion(versionString)
+                ?.let { normalized ->
+                    val p = normalized.split('.').map { it.toInt() }
+                    if (p.size == 4) return ForgeBuildVersion(p[0], p[1], p[2], p[3])
+                }
+            val parts = versionString.split('.', '-').mapNotNull { it.toIntOrNull() }""",
+    )
+    print("[patch] ForgeBuildVersion.parse 已接入 Rust（加载器安装接缝）")
+
+neoforge_version = find_src("game/addons/modloader/forgelike/neoforge/NeoForgeVersion.kt")
+text = neoforge_version.read_text(encoding="utf-8")
+if ".neoForgeVersionInfo(rawVersion" not in text:
+    replace_once(
+        neoforge_version,
+        """    val baseUrl: String
+        get() {
+            val packageName = if (isLegacyForge) "forge" else "neoforge""",
+        """    val baseUrl: String
+        get() {
+            com.movtery.zalithlauncher.bridge.RustGame
+                .neoForgeVersionInfo(rawVersion, isLegacyForge)
+                ?.let { return it[3] }
+            val packageName = if (isLegacyForge) "forge" else "neoforge""",
+    )
+    replace_once(
+        neoforge_version,
+        """private fun parseVersion(rawVersion: String): ForgeBuildVersion {
+    return when {""",
+        """private fun parseVersion(rawVersion: String): ForgeBuildVersion {
+    com.movtery.zalithlauncher.bridge.RustGame
+        .neoForgeVersionInfo(rawVersion, false)
+        ?.let { return ForgeBuildVersion.parse(it[0]) }
+    return when {""",
+    )
+    replace_once(
+        neoforge_version,
+        """private fun parseVersionName(rawVersion: String): String {
+    return if (rawVersion.contains("1.20.1")) {""",
+        """private fun parseVersionName(rawVersion: String): String {
+    com.movtery.zalithlauncher.bridge.RustGame
+        .neoForgeVersionInfo(rawVersion, false)
+        ?.let { return it[1] }
+    return if (rawVersion.contains("1.20.1")) {""",
+    )
+    replace_once(
+        neoforge_version,
+        """private fun parseInherit(rawVersion: String): String {
+    return when {""",
+        """private fun parseInherit(rawVersion: String): String {
+    com.movtery.zalithlauncher.bridge.RustGame
+        .neoForgeVersionInfo(rawVersion, false)
+        ?.let { return it[2] }
+    return when {""",
+    )
+    print("[patch] NeoForgeVersion 解析/baseUrl 已接入 Rust（加载器安装接缝）")
+
+fabric_like_version = find_src("game/addons/modloader/fabriclike/FabricLikeVersion.kt")
+text = fabric_like_version.read_text(encoding="utf-8")
+if ".fabricLikeProfileUrl(loaderUrl, inherit, version)" not in text:
+    replace_once(
+        fabric_like_version,
+        """    val loaderJsonUrl: String =
+        "$loaderUrl/${""",
+        """    val loaderJsonUrl: String =
+        com.movtery.zalithlauncher.bridge.RustGame
+            .fabricLikeProfileUrl(loaderUrl, inherit, version)
+            ?: "$loaderUrl/${""",
+    )
+    print("[patch] FabricLike loaderJsonUrl 已接入 Rust（加载器安装接缝）")
+
+forge_versions = find_src("game/addons/modloader/forgelike/forge/ForgeVersions.kt")
+text = forge_versions.read_text(encoding="utf-8")
+if ".forgeInstallerUrl(" not in text:
+    replace_once(
+        forge_versions,
+        """    fun getDownloadUrl(version: ForgeVersion) =
+        "$FORGE_FILE_URL/${version.inherit}-${version.fileVersion}/forge-${version.inherit}-${version.fileVersion}-${version.category}.${version.fileExtension}""",
+        """    fun getDownloadUrl(version: ForgeVersion): String =
+        com.movtery.zalithlauncher.bridge.RustGame.forgeInstallerUrl(
+            FORGE_FILE_URL,
+            version.inherit,
+            version.fileVersion,
+            version.category,
+            version.fileExtension
+        ) ?: "$FORGE_FILE_URL/${version.inherit}-${version.fileVersion}/forge-${version.inherit}-${version.fileVersion}-${version.category}.${version.fileExtension}""",
+    )
+    print("[patch] Forge getDownloadUrl 已接入 Rust（加载器安装接缝）")
+
+forge_like_utils = find_src("game/download/game/forge/_ForgeLikeUtils.kt")
+text = forge_like_utils.read_text(encoding="utf-8")
+if ".forgeReplaceTokens(tokens, value)" not in text:
+    replace_once(
+        forge_like_utils,
+        """private fun replaceTokens(tokens: Map<String, String>, value: String): String {
+    val buf = StringBuilder()""",
+        """private fun replaceTokens(tokens: Map<String, String>, value: String): String {
+    com.movtery.zalithlauncher.bridge.RustGame
+        .forgeReplaceTokens(tokens, value)
+        ?.let { return it }
+    val buf = StringBuilder()""",
+    )
+    print("[patch] Forge replaceTokens 已接入 Rust（加载器安装接缝）")
+
 # M5 账号/资源 Rust 化：注入 RustAccount.kt / RustResource.kt；
 # 账号保存时镜像进 Rust 账号仓（离线账号按用户名同步，失败不影响上游流程）
 for bridge_name in ("RustAccount.kt", "RustResource.kt"):

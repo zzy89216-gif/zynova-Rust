@@ -971,6 +971,205 @@ pub fn strip_color_codes(input: &str) -> String {
     out
 }
 
+/// 取标记与终止字符之间的子串（接缝，Rust 自有实现）。语义同 vendored
+/// Kotlin `extractUntilCharacter`：找标记首次出现，取其后到终止字符
+/// 首次出现之间的内容；标记或终止字符找不到返回 None。供
+/// RuntimesManager 解析 JRE release 文件的 JAVA_VERSION / OS_ARCH。
+pub fn extract_until_character(text: &str, what_for: &str, terminator: char) -> Option<String> {
+    let start = text.find(what_for)? + what_for.len();
+    let end = text[start..].find(terminator)? + start;
+    Some(text[start..end].to_string())
+}
+
+/// 是否含中文字符/中文标点（接缝）。语义同 vendored Kotlin
+/// `containsChinese` 的字符类 `[一-龥|！，。（）《》“”？：；【】]`
+/// （原文字符类里含字面 `|`，照原样保留该行为）；空串返回 false。
+pub fn contains_chinese(text: &str) -> bool {
+    text.chars().any(|c| {
+        ('\u{4e00}'..='\u{9fa5}').contains(&c)
+            || matches!(
+                c,
+                '|' | '！'
+                    | '，'
+                    | '。'
+                    | '（'
+                    | '）'
+                    | '《'
+                    | '》'
+                    | '“'
+                    | '”'
+                    | '？'
+                    | '：'
+                    | '；'
+                    | '【'
+                    | '】'
+            )
+    })
+}
+
+/// Levenshtein 编辑距离（接缝）。语义同 vendored Kotlin
+/// `LevCalculator.calc`：按 Java CharSequence 的 UTF-16 代码单元
+/// 计算（星平面字符占两个单元），供平台搜索结果排序。
+pub fn levenshtein(a: &str, b: &str) -> usize {
+    let a: Vec<u16> = a.encode_utf16().collect();
+    let b: Vec<u16> = b.encode_utf16().collect();
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    let mut cur = vec![0usize; b.len() + 1];
+    for (i, ca) in a.iter().enumerate() {
+        cur[0] = i + 1;
+        for (j, cb) in b.iter().enumerate() {
+            cur[j + 1] = (cur[j] + 1)
+                .min(prev[j + 1] + 1)
+                .min(prev[j] + usize::from(ca != cb));
+        }
+        std::mem::swap(&mut prev, &mut cur);
+    }
+    prev[b.len()]
+}
+
+/// Forge/NeoForge 构建版本四段解析（加载器安装接缝，Rust 自有实现）。
+/// 语义同 vendored Kotlin `ForgeBuildVersion.parse`：按 `.`/`-` 拆分，
+/// 非整数段丢弃，不足四段补 0，返回标准化 `major.minor.build.revision`。
+fn forge_build_parts(version: &str) -> [i32; 4] {
+    let parts: Vec<i32> = version
+        .split(['.', '-'])
+        .filter_map(|part| part.parse::<i32>().ok())
+        .collect();
+    [
+        parts.first().copied().unwrap_or(0),
+        parts.get(1).copied().unwrap_or(0),
+        parts.get(2).copied().unwrap_or(0),
+        parts.get(3).copied().unwrap_or(0),
+    ]
+}
+
+pub fn forge_build_version(version: &str) -> String {
+    let [major, minor, build, revision] = forge_build_parts(version);
+    format!("{major}.{minor}.{build}.{revision}")
+}
+
+/// NeoForge 原始版本解析（加载器安装接缝）。语义同 vendored Kotlin
+/// `NeoForgeVersion` 的 parseVersion/parseVersionName/parseInherit/baseUrl：
+/// 返回 [标准化构建版本, 展示版本名, 对应 MC 版本, Maven baseUrl]。
+/// 1.20.1 旧版人为映射到 19 开头；0 开头为特殊版本；26.1+ 新格式
+/// 直接拼 MC 版本，其余按 1.<major>[.<minor>] 推导。
+pub fn neoforge_version_info(raw_version: &str, is_legacy_forge: bool) -> [String; 4] {
+    let build = if raw_version.contains("1.20.1") {
+        forge_build_version(&format!("19.{}", raw_version.replace("1.20.1-", "")))
+    } else {
+        forge_build_version(raw_version.split('-').next().unwrap_or(""))
+    };
+    let version_name = if raw_version.contains("1.20.1") {
+        raw_version.replace("1.20.1-", "")
+    } else {
+        raw_version.to_string()
+    };
+    let inherit = if raw_version.contains("1.20.1") {
+        "1.20.1".to_string()
+    } else if raw_version.starts_with("0.") {
+        // vendored 用 replace("0.", "") 去掉全部出现，再取 '-' 前、最后 '.' 前
+        let version_part = raw_version.replace("0.", "");
+        let version_part = version_part.split('-').next().unwrap_or("");
+        match version_part.rsplit_once('.') {
+            Some((head, _)) => head.to_string(),
+            None => version_part.to_string(),
+        }
+    } else {
+        let [major, minor, build_part, _] = forge_build_parts(&build);
+        if major >= 26 {
+            if build_part > 0 {
+                format!("{major}.{minor}.{build_part}")
+            } else {
+                format!("{major}.{minor}")
+            }
+        } else if minor != 0 {
+            format!("1.{major}.{minor}")
+        } else {
+            format!("1.{major}")
+        }
+    };
+    let package_name = if is_legacy_forge { "forge" } else { "neoforge" };
+    let base_url = format!(
+        "https://maven.neoforged.net/releases/net/neoforged/{package_name}/{raw_version}/{package_name}-{raw_version}"
+    );
+    [build, version_name, inherit, base_url]
+}
+
+/// Fabric/Quilt/LegacyFabric profile JSON 下载地址拼装（加载器安装接缝）。
+/// 语义同 vendored Kotlin `FabricLikeVersion.loaderJsonUrl`：
+/// MC 版本里的 `∞` 替换为 `infinite`。
+pub fn fabric_like_profile_url(loader_url: &str, inherit: &str, version: &str) -> String {
+    format!(
+        "{loader_url}/{}/{version}/profile/json",
+        inherit.replace('∞', "infinite")
+    )
+}
+
+/// Forge 安装器下载地址拼装（加载器安装接缝）。语义同 vendored Kotlin
+/// `ForgeVersions.getDownloadUrl`，base 由调用方传入（vendored 常量）。
+pub fn forge_installer_url(
+    base_url: &str,
+    inherit: &str,
+    file_version: &str,
+    category: &str,
+    file_extension: &str,
+) -> String {
+    format!(
+        "{base_url}/{inherit}-{file_version}/forge-{inherit}-{file_version}-{category}.{file_extension}"
+    )
+}
+
+/// Forge 安装处理器参数 token 替换（加载器安装接缝）。语义同 vendored
+/// Kotlin `_ForgeLikeUtils.replaceTokens`：`{key}` 查表替换、`'...'` 原样
+/// 输出、`\` 转义下一字符；未闭合/坏转义/缺 key 时返回 None，
+/// 调用方回退 vendored 逻辑抛同样的 IllegalArgumentException。
+pub fn forge_replace_tokens(tokens: &[(String, String)], value: &str) -> Option<String> {
+    let chars: Vec<char> = value.chars().collect();
+    let mut buf = String::new();
+    let mut x = 0;
+    while x < chars.len() {
+        let c = chars[x];
+        if c == '\\' {
+            if x == chars.len() - 1 {
+                return None;
+            }
+            x += 1;
+            buf.push(chars[x]);
+        } else if c == '{' || c == '\'' {
+            let mut key = String::new();
+            let mut y = x + 1;
+            loop {
+                if y == chars.len() {
+                    return None;
+                }
+                let d = chars[y];
+                if d == '\\' {
+                    if y == chars.len() - 1 {
+                        return None;
+                    }
+                    y += 1;
+                    key.push(chars[y]);
+                } else if (c == '{' && d == '}') || (c == '\'' && d == '\'') {
+                    x = y;
+                    break;
+                } else {
+                    key.push(d);
+                }
+                y += 1;
+            }
+            if c == '\'' {
+                buf.push_str(&key);
+            } else {
+                buf.push_str(&tokens.iter().find(|(k, _)| k == &key)?.1);
+            }
+        } else {
+            buf.push(c);
+        }
+        x += 1;
+    }
+    Some(buf)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1029,6 +1228,137 @@ mod tests {
     #[test]
     fn strip_color_seam() {
         assert_eq!(strip_color_codes("§a绿§r白§x§"), "绿白§x§");
+    }
+
+    #[test]
+    fn extract_until_character_seam() {
+        let release = "JAVA_VERSION=\"21.0.3\"\nOS_ARCH=\"aarch64\"\n";
+        assert_eq!(
+            extract_until_character(release, "JAVA_VERSION=\"", '"'),
+            Some("21.0.3".to_string())
+        );
+        assert_eq!(
+            extract_until_character(release, "OS_ARCH=\"", '"'),
+            Some("aarch64".to_string())
+        );
+        // 标记找不到 / 终止字符找不到 -> None（同 vendored）
+        assert_eq!(extract_until_character(release, "NOPE=\"", '"'), None);
+        assert_eq!(
+            extract_until_character("JAVA_VERSION=\"21", "JAVA_VERSION=\"", '"'),
+            None
+        );
+        // 标记与终止字符相邻 -> 空串；只取首次出现
+        assert_eq!(
+            extract_until_character("a=\"\" b=\"x\"", "a=\"", '"'),
+            Some(String::new())
+        );
+    }
+    #[test]
+    fn contains_chinese_seam() {
+        assert!(contains_chinese("机械动力 Create"));
+        assert!(contains_chinese("hello。"));
+        assert!(contains_chinese("【模组】"));
+        // vendored 正则字符类含字面 '|'，照原样保留
+        assert!(contains_chinese("a|b"));
+        assert!(!contains_chinese("Create 6.0"));
+        assert!(!contains_chinese(""));
+    }
+    #[test]
+    fn levenshtein_seam() {
+        assert_eq!(levenshtein("kitten", "sitting"), 3);
+        assert_eq!(levenshtein("create", "create"), 0);
+        assert_eq!(levenshtein("", "abc"), 3);
+        assert_eq!(levenshtein("abc", ""), 3);
+        assert_eq!(levenshtein("", ""), 0);
+        // UTF-16 代码单元语义：星平面字符占两个单元（同 Java CharSequence）
+        assert_eq!(levenshtein("\u{1f600}", "a"), 2);
+    }
+
+    #[test]
+    fn forge_build_version_seam() {
+        assert_eq!(forge_build_version("47.2.0"), "47.2.0.0");
+        assert_eq!(forge_build_version("14.23.5.2860"), "14.23.5.2860");
+        // 非整数段丢弃（同 vendored mapNotNull toIntOrNull）
+        assert_eq!(forge_build_version("1.20.1-47.2.0"), "1.20.1.47");
+        assert_eq!(forge_build_version("beta"), "0.0.0.0");
+        assert_eq!(forge_build_version(""), "0.0.0.0");
+    }
+    #[test]
+    fn neoforge_version_info_seam() {
+        // 1.20.1 旧版：构建版本人为 19 开头，展示名去掉前缀
+        assert_eq!(
+            neoforge_version_info("1.20.1-47.1.106", true),
+            [
+                "19.47.1.106",
+                "47.1.106",
+                "1.20.1",
+                "https://maven.neoforged.net/releases/net/neoforged/forge/1.20.1-47.1.106/forge-1.20.1-47.1.106"
+            ]
+        );
+        // 常规版：21.1.65 -> MC 1.21.1
+        let info = neoforge_version_info("21.1.65", false);
+        assert_eq!(info[0], "21.1.65.0");
+        assert_eq!(info[1], "21.1.65");
+        assert_eq!(info[2], "1.21.1");
+        assert!(info[3].ends_with("/neoforge/21.1.65/neoforge-21.1.65"));
+        // minor 为 0 时 MC 版本不带第三段；beta 后缀在构建版本里截断
+        assert_eq!(neoforge_version_info("21.0.167-beta", false)[2], "1.21");
+        // 26.1+ 新格式直接拼 MC 版本
+        assert_eq!(neoforge_version_info("26.1.2.3", false)[2], "26.1.2");
+        assert_eq!(neoforge_version_info("26.1.0.5", false)[2], "26.1");
+        // 0 开头特殊版本
+        assert_eq!(
+            neoforge_version_info("0.25w14craftmine.3-beta", false)[2],
+            "25w14craftmine"
+        );
+    }
+    #[test]
+    fn loader_download_url_seam() {
+        assert_eq!(
+            fabric_like_profile_url(
+                "https://meta.fabricmc.net/v2/versions/loader",
+                "1.21.1",
+                "0.16.9"
+            ),
+            "https://meta.fabricmc.net/v2/versions/loader/1.21.1/0.16.9/profile/json"
+        );
+        // ∞ 替换为 infinite（同 vendored）
+        assert!(fabric_like_profile_url(
+            "https://meta.fabricmc.net/v2/versions/loader",
+            "∞",
+            "0.16.9"
+        )
+        .contains("/infinite/"));
+        assert_eq!(
+            forge_installer_url(
+                "https://files.minecraftforge.net/maven/net/minecraftforge/forge",
+                "1.20.1",
+                "47.2.0",
+                "installer",
+                "jar"
+            ),
+            "https://files.minecraftforge.net/maven/net/minecraftforge/forge/1.20.1-47.2.0/forge-1.20.1-47.2.0-installer.jar"
+        );
+    }
+    #[test]
+    fn forge_replace_tokens_seam() {
+        let tokens = vec![
+            ("MINECRAFT_JAR".into(), "/game/1.20.1.jar".into()),
+            ("SIDE".into(), "client".into()),
+        ];
+        assert_eq!(
+            forge_replace_tokens(&tokens, "--input {MINECRAFT_JAR} --side {SIDE}"),
+            Some("--input /game/1.20.1.jar --side client".to_string())
+        );
+        // 单引号原样、反斜杠转义
+        assert_eq!(
+            forge_replace_tokens(&tokens, "'{SIDE}' \\{SIDE}"),
+            Some("{SIDE} {SIDE}".to_string())
+        );
+        // 缺 key / 未闭合 / 坏转义 -> None（回退 vendored 抛错）
+        assert_eq!(forge_replace_tokens(&tokens, "{NOPE}"), None);
+        assert_eq!(forge_replace_tokens(&tokens, "{SIDE"), None);
+        assert_eq!(forge_replace_tokens(&tokens, "abc\\"), None);
     }
 
     #[test]

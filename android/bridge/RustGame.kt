@@ -238,6 +238,116 @@ object RustGame {
     }
     fun decodeUnicode(text: String): String? = textBridge("game.decodeUnicode", text)
     fun stripColorCodes(text: String): String? = textBridge("game.stripColorCodes", text)
+
+    /**
+     * 启动引擎接缝：取标记与终止字符之间的子串（Rust 自有实现）。
+     * 找不到时 Rust 返回 null、这里也返回 null，调用方回退 vendored
+     * 逻辑得到同样的 null；Rust 不可用同样回退。
+     */
+    fun extractUntilCharacter(text: String, whatFor: String, terminator: Char): String? {
+        val request = JSONObject()
+            .put("text", text)
+            .put("whatFor", whatFor)
+            .put("terminator", terminator.toString())
+        val reply = RustCore.bridgeCall("game.extractUntilCharacter", request.toString())
+            ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty() || json.isNull("text")) return null
+        return json.optString("text").takeIf { json.has("text") }
+    }
+
+    /** 接缝：是否含中文字符/中文标点（Rust 自有实现），失败回退 vendored。 */
+    fun containsChinese(text: String?): Boolean? {
+        if (text == null) return null
+        val reply = RustCore.bridgeCall(
+            "game.containsChinese",
+            JSONObject().put("text", text).toString()
+        ) ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty() || !json.has("contains")) return null
+        return json.optBoolean("contains")
+    }
+
+    /** 接缝：Levenshtein 编辑距离（Rust 自有实现），失败回退 vendored。 */
+    fun levenshtein(a: String, b: String): Int? {
+        val request = JSONObject().put("a", a).put("b", b)
+        val reply = RustCore.bridgeCall("game.levenshtein", request.toString()) ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty() || !json.has("distance")) return null
+        return json.optInt("distance", -1).takeIf { it >= 0 }
+    }
+
+    /** 加载器安装接缝：Forge/NeoForge 构建版本标准化（Rust），失败回退 vendored。 */
+    fun forgeBuildVersion(version: String): String? =
+        textBridge("game.forgeBuildVersion", version)
+
+    /**
+     * 加载器安装接缝：NeoForge 原始版本解析（Rust），
+     * 返回 [标准化构建版本, 展示版本名, 对应 MC 版本, Maven baseUrl]，
+     * 失败回退 vendored。
+     */
+    fun neoForgeVersionInfo(rawVersion: String, isLegacyForge: Boolean): List<String>? {
+        val request = JSONObject()
+            .put("text", rawVersion)
+            .put("isLegacyForge", isLegacyForge)
+        val reply = RustCore.bridgeCall("game.neoForgeVersionInfo", request.toString())
+            ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty()) return null
+        val arr = json.optJSONArray("args") ?: return null
+        if (arr.length() != 4) return null
+        return List(arr.length()) { arr.optString(it) }
+    }
+
+    /** 加载器安装接缝：Fabric/Quilt profile JSON 地址拼装（Rust），失败回退 vendored。 */
+    fun fabricLikeProfileUrl(loaderUrl: String, inherit: String, version: String): String? {
+        val request = JSONObject()
+            .put("loaderUrl", loaderUrl)
+            .put("inherit", inherit)
+            .put("version", version)
+        val reply = RustCore.bridgeCall("game.fabricLikeProfileUrl", request.toString())
+            ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty() || !json.has("text")) return null
+        return json.optString("text")
+    }
+
+    /** 加载器安装接缝：Forge 安装器下载地址拼装（Rust），失败回退 vendored。 */
+    fun forgeInstallerUrl(
+        baseUrl: String,
+        inherit: String,
+        fileVersion: String,
+        category: String,
+        fileExtension: String
+    ): String? {
+        val request = JSONObject()
+            .put("baseUrl", baseUrl)
+            .put("inherit", inherit)
+            .put("fileVersion", fileVersion)
+            .put("category", category)
+            .put("fileExtension", fileExtension)
+        val reply = RustCore.bridgeCall("game.forgeInstallerUrl", request.toString())
+            ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty() || !json.has("text")) return null
+        return json.optString("text")
+    }
+
+    /**
+     * 加载器安装接缝：Forge 安装处理器 token 替换（Rust）。
+     * 非法模式 Rust 返回 null、这里也返回 null，调用方回退 vendored
+     * 抛同样的 IllegalArgumentException；Rust 不可用同样回退。
+     */
+    fun forgeReplaceTokens(tokens: Map<String, String>, value: String): String? {
+        val pairs = org.json.JSONArray()
+        tokens.forEach { (k, v) -> pairs.put(org.json.JSONArray().put(k).put(v)) }
+        val request = JSONObject().put("text", value).put("pairs", pairs)
+        val reply = RustCore.bridgeCall("game.forgeReplaceTokens", request.toString())
+            ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty() || json.isNull("text")) return null
+        return json.optString("text").takeIf { json.has("text") }
+    }
     private fun textBridge(method: String, text: String): String? {
         val reply = RustCore.bridgeCall(method, JSONObject().put("text", text).toString()) ?: return null
         val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
