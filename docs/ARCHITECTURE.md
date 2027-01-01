@@ -86,7 +86,7 @@ M4 版本清单拉取缓存/原版安装/实例 CRUD；
 M5 账号（离线/微软设备码/authlib）与资源搜索（Modrinth/CurseForge）。
 另有：上游 Compose UI 直用（v0.2.0 架构反转，Slint 降级开发面）；AI 对话；更新检查；
 Android 整包构建并发布（NDK 全线 r30，核心库符号级复核通过）。
-通道自有化：公告、插件工坊、更新检查（latest 与列表）全部指向本仓库
+vendored 已于 2027-01-01 同步上游 ZyNova 28.9.5，启动引擎与加载器安装接缝小块迁 Rust 至第二十七块（桥优先、回退 vendored）；仍为 v0.2.8、未发新版、未真机验证。通道自有化：公告、插件工坊、更新检查（latest 与列表）全部指向本仓库
 （GitHub Pages / jsDelivr / raw / API 多镜像），不拉上游原版源；补丁脚本
 对残留上游地址报错守门。仍依赖 vendored 的：Compose UI、启动引擎、
 渲染器与 JRE 随包组件。
