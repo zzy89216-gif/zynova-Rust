@@ -171,6 +171,60 @@ object RustGame {
         return obj.keys().asSequence().associateWith { obj.optString(it) }
     }
 
+    /**
+     * 启动引擎接缝：解析 module-info.class 的模块名（Rust 自有实现）。
+     * 解析不出 / Rust 不可用返回 null，调用方回退 vendored Kotlin 实现。
+     * 纯计算，可在任意线程调用。
+     */
+    fun moduleName(bytes: ByteArray): String? {
+        val request = JSONObject().apply {
+            put("bytes", org.json.JSONArray(bytes.map { it.toInt() and 0xFF }))
+        }
+        val reply = RustCore.bridgeCall("game.moduleName", request.toString()) ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty() || json.isNull("name")) return null
+        return json.optString("name").takeIf { json.has("name") }
+    }
+
+    /**
+     * 启动引擎接缝：启动参数 `${}` 占位符替换（Rust 自有实现）。
+     * 键值对按 Map 迭代顺序传有序列表，保住原有替换顺序语义；
+     * Rust 不可用/失败返回 null，调用方回退 vendored Kotlin 实现。
+     */
+    fun insertJSONValueList(args: Array<String>, keyValueMap: Map<String, String>): Array<String>? {
+        val pairs = org.json.JSONArray()
+        for ((k, v) in keyValueMap) {
+            pairs.put(org.json.JSONArray().put(k).put(v))
+        }
+        val request = JSONObject().apply {
+            put("args", org.json.JSONArray(args.toList()))
+            put("pairs", pairs)
+        }
+        val reply = RustCore.bridgeCall("game.insertJsonValues", request.toString()) ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty()) return null
+        val arr = json.optJSONArray("args") ?: return null
+        if (arr.length() != args.size) return null
+        return Array(arr.length()) { arr.optString(it) }
+    }
+
+    /**
+     * 启动引擎接缝：带引号参数拆分（Rust 自有实现）。
+     * Rust 不可用/失败返回 null，调用方回退 vendored Kotlin 实现。
+     */
+    fun splitPreservingQuotes(text: String, delimiter: Char): List<String>? {
+        val request = JSONObject().apply {
+            put("text", text)
+            put("delimiter", delimiter.toString())
+        }
+        val reply = RustCore.bridgeCall("game.splitPreservingQuotes", request.toString())
+            ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty()) return null
+        val arr = json.optJSONArray("args") ?: return null
+        return List(arr.length()) { arr.optString(it) }
+    }
+
     /** 实例列表原始 JSON（instances 数组）；失败返回 null。阻塞调用，IO 线程使用。 */
     fun instanceListJson(gameDir: File? = null): String? =
         callJson("instance.list", gameDirRequest(gameDir))

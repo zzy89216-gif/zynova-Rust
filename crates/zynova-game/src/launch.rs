@@ -598,6 +598,214 @@ pub fn parse_mc_options(text: &str) -> Vec<(String, String)> {
     out
 }
 
+/// 解析 module-info.class 的模块名（启动引擎接缝，Rust 自有实现）。
+/// 语义与 vendored Kotlin `LaunchArgs.readModuleName(bytes)` 一致：
+/// 校验魔数、逐项跳常量池、跳字段/方法表，在类级属性里找 Module
+/// 属性；魔数不对、截断、未知常量池标签、无 Module 属性一律返回
+/// `None`（调用方回退原 vendored 逻辑），畸形输入不 panic。
+pub fn module_name_from_class(bytes: &[u8]) -> Option<String> {
+    struct Cursor<'a> {
+        bytes: &'a [u8],
+        pos: usize,
+    }
+    impl Cursor<'_> {
+        fn u8(&mut self) -> Option<u8> {
+            let v = *self.bytes.get(self.pos)?;
+            self.pos += 1;
+            Some(v)
+        }
+        fn u16(&mut self) -> Option<u16> {
+            let hi = self.u8()? as u16;
+            let lo = self.u8()? as u16;
+            Some((hi << 8) | lo)
+        }
+        fn u32(&mut self) -> Option<u32> {
+            let hi = self.u16()? as u32;
+            let lo = self.u16()? as u32;
+            Some((hi << 16) | lo)
+        }
+        fn skip(&mut self, len: usize) -> Option<()> {
+            self.pos = self.pos.checked_add(len)?;
+            if self.pos > self.bytes.len() {
+                return None;
+            }
+            Some(())
+        }
+        fn take(&mut self, len: usize) -> Option<&[u8]> {
+            let end = self.pos.checked_add(len)?;
+            let slice = self.bytes.get(self.pos..end)?;
+            self.pos = end;
+            Some(slice)
+        }
+        /// 跳过字段或方法结构（与 vendored `skipMember` 一致）。
+        fn skip_member(&mut self) -> Option<()> {
+            self.u16()?;
+            self.u16()?;
+            self.u16()?;
+            for _ in 0..self.u16()? {
+                self.u16()?;
+                let len = self.u32()? as i32;
+                if len < 0 {
+                    return None;
+                }
+                self.skip(len as usize)?;
+            }
+            Some(())
+        }
+    }
+
+    let mut cur = Cursor { bytes, pos: 0 };
+    if cur.u32()? != 0xCAFE_BABE {
+        return None;
+    }
+    cur.u16()?; // minor_version
+    cur.u16()?; // major_version
+
+    let constant_pool_count = cur.u16()? as usize;
+    let mut utf8_pool: std::collections::HashMap<usize, String> = Default::default();
+    let mut module_pool: std::collections::HashMap<usize, usize> = Default::default();
+    let mut index = 1;
+    while index < constant_pool_count {
+        match cur.u8()? {
+            1 => {
+                // CONSTANT_Utf8（Kotlin 按标准 UTF-8 解码，非法序列替换）
+                let len = cur.u16()? as usize;
+                let data = cur.take(len)?;
+                utf8_pool.insert(index, String::from_utf8_lossy(data).into_owned());
+            }
+            19 => {
+                // CONSTANT_Module
+                module_pool.insert(index, cur.u16()? as usize);
+            }
+            7 | 8 | 16 | 20 => {
+                cur.u16()?;
+            }
+            15 => {
+                // CONSTANT_MethodHandle
+                cur.u8()?;
+                cur.u16()?;
+            }
+            9 | 10 | 11 | 12 | 17 | 18 => {
+                cur.u16()?;
+                cur.u16()?;
+            }
+            3 | 4 => {
+                cur.u32()?;
+            }
+            5 | 6 => {
+                // Long / Double 各占两个常量池槽位
+                cur.skip(8)?;
+                index += 1;
+            }
+            _ => return None,
+        }
+        index += 1;
+    }
+
+    // 跳过 access_flags、this_class、super_class 与 interfaces 表
+    cur.u16()?;
+    cur.u16()?;
+    cur.u16()?;
+    for _ in 0..cur.u16()? {
+        cur.u16()?;
+    }
+    // 跳过字段表与方法表
+    for _ in 0..cur.u16()? {
+        cur.skip_member()?;
+    }
+    for _ in 0..cur.u16()? {
+        cur.skip_member()?;
+    }
+
+    // 在类级属性里找 Module 属性：module_name_index 紧跟 attribute_length
+    for _ in 0..cur.u16()? {
+        let name_index = cur.u16()? as usize;
+        let length = cur.u32()? as i32;
+        if utf8_pool.get(&name_index).map(String::as_str) == Some("Module") && length >= 6 {
+            let module_name_index = cur.u16()? as usize;
+            return module_pool
+                .get(&module_name_index)
+                .and_then(|name| utf8_pool.get(name).cloned());
+        }
+        if length < 0 {
+            return None;
+        }
+        cur.skip(length as usize)?;
+    }
+    None
+}
+
+/// 启动参数 `${}` 占位符替换（启动引擎接缝，Rust 自有实现）。
+/// 语义与 vendored Kotlin `insertJSONValueList` 一致：对每个参数按
+/// 键值对的给定顺序逐对做字面替换（顺序会影响值里再含 `${}` 的
+/// 结果，所以桥接传有序键值对列表而不是 Map）；未知占位符原样保留。
+pub fn insert_json_values(args: &[String], pairs: &[(String, String)]) -> Vec<String> {
+    args.iter()
+        .map(|arg| {
+            pairs.iter().fold(arg.clone(), |acc, (k, v)| {
+                acc.replace(&format!("${{{k}}}"), v)
+            })
+        })
+        .collect()
+}
+
+/// Kotlin `Char.isWhitespace` 的字符集（Java `isWhitespace` ∪
+/// `isSpaceChar`）。与 Rust `char::is_whitespace`（Unicode
+/// White_Space）有差异：如 U+001C–U+001F 在 Kotlin 里算空白、
+/// U+0085 不算；这里按 Kotlin 语义钉住，避免拆分结果漂移。
+fn is_kotlin_whitespace(c: char) -> bool {
+    matches!(
+        c,
+        '\t' | '\n'
+            | '\u{000B}'
+            | '\u{000C}'
+            | '\r'
+            | '\u{001C}'..='\u{001F}'
+            | ' '
+            | '\u{00A0}'
+            | '\u{1680}'
+            | '\u{2000}'..='\u{200A}'
+            | '\u{2028}'
+            | '\u{2029}'
+            | '\u{202F}'
+            | '\u{205F}'
+            | '\u{3000}'
+    )
+}
+
+/// 带引号参数拆分（启动引擎接缝，Rust 自有实现）。
+/// 语义与 vendored Kotlin `splitPreservingQuotes` 一致：引号内分隔符
+/// 不拆、引号本身不进结果、转义引号（前一字符为 `\`）不切换状态；
+/// 分隔符为 `' '` 时按任意 Kotlin 空白拆分，否则只认该字符；
+/// 连续分隔符与未闭合引号都不产生空段。
+pub fn split_preserving_quotes(text: &str, delimiter: char) -> Vec<String> {
+    let mut result = Vec::new();
+    let mut current = String::new();
+    let mut in_quotes = false;
+    let mut prev: Option<char> = None;
+    for c in text.chars() {
+        if c == '"' && prev != Some('\\') {
+            in_quotes = !in_quotes;
+        } else if (if delimiter == ' ' {
+            is_kotlin_whitespace(c)
+        } else {
+            c == delimiter
+        }) && !in_quotes
+        {
+            if !current.is_empty() {
+                result.push(std::mem::take(&mut current));
+            }
+        } else {
+            current.push(c);
+        }
+        prev = Some(c);
+    }
+    if !current.is_empty() {
+        result.push(current);
+    }
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -892,6 +1100,164 @@ mod tests {
             ]
         );
         assert_eq!(parse_mc_options(""), Vec::<(String, String)>::new());
+    }
+
+    /// 构造最小 module-info.class：常量池含 Long 双槽位，字段/方法表
+    /// 各一项（带属性），类级属性里 Module 前还有一个无关属性要跳过。
+    fn module_info_bytes(with_module_attr: bool) -> Vec<u8> {
+        fn u16s(v: &mut Vec<u8>, n: u16) {
+            v.extend_from_slice(&n.to_be_bytes());
+        }
+        fn utf8(v: &mut Vec<u8>, s: &str) {
+            v.push(1);
+            u16s(v, s.len() as u16);
+            v.extend_from_slice(s.as_bytes());
+        }
+        let mut b = Vec::new();
+        b.extend_from_slice(&0xCAFE_BABEu32.to_be_bytes());
+        u16s(&mut b, 0); // minor
+        u16s(&mut b, 61); // major (Java 17)
+        u16s(&mut b, 8); // constant_pool_count（槽位 1..=7）
+        utf8(&mut b, "Module"); // #1
+        utf8(&mut b, "com.example.mod"); // #2
+        b.push(19);
+        u16s(&mut b, 2); // #3 CONSTANT_Module -> #2
+        b.push(5);
+        b.extend_from_slice(&42i64.to_be_bytes()); // #4 Long，占 #4/#5
+        utf8(&mut b, "module-info"); // #6
+        b.push(7);
+        u16s(&mut b, 6); // #7 CONSTANT_Class -> #6
+        u16s(&mut b, 0x8000); // access_flags (ACC_MODULE)
+        u16s(&mut b, 7); // this_class
+        u16s(&mut b, 0); // super_class
+        u16s(&mut b, 0); // interfaces
+        u16s(&mut b, 1); // fields
+        u16s(&mut b, 0);
+        u16s(&mut b, 6);
+        u16s(&mut b, 6);
+        u16s(&mut b, 1); // 字段属性
+        u16s(&mut b, 6);
+        b.extend_from_slice(&3u32.to_be_bytes());
+        b.extend_from_slice(&[1, 2, 3]);
+        u16s(&mut b, 1); // methods
+        u16s(&mut b, 0);
+        u16s(&mut b, 6);
+        u16s(&mut b, 6);
+        u16s(&mut b, 0); // 方法属性
+        if with_module_attr {
+            u16s(&mut b, 2); // 类级属性
+            u16s(&mut b, 6); // 无关属性，先跳过
+            b.extend_from_slice(&2u32.to_be_bytes());
+            b.extend_from_slice(&[9, 9]);
+            u16s(&mut b, 1); // "Module"
+            b.extend_from_slice(&6u32.to_be_bytes());
+            u16s(&mut b, 3); // module_name_index -> #3
+            u16s(&mut b, 0); // module_flags
+            u16s(&mut b, 0); // requires_count
+        } else {
+            u16s(&mut b, 0);
+        }
+        b
+    }
+
+    #[test]
+    fn module_name_from_class_matches_vendored_semantics() {
+        let bytes = module_info_bytes(true);
+        assert_eq!(
+            module_name_from_class(&bytes).as_deref(),
+            Some("com.example.mod")
+        );
+        // 无 Module 属性
+        assert_eq!(module_name_from_class(&module_info_bytes(false)), None);
+        // 魔数不对
+        let mut bad_magic = bytes.clone();
+        bad_magic[0] = 0;
+        assert_eq!(module_name_from_class(&bad_magic), None);
+        // 未知常量池标签（第一个常量池项在偏移 10）
+        let mut bad_tag = bytes.clone();
+        bad_tag[10] = 99;
+        assert_eq!(module_name_from_class(&bad_tag), None);
+        // 截断到读出 module_name_index 之前都不 panic 且返回空；
+        // 与 vendored 一致，读到模块名即返回，其后截断不影响结果
+        for end in 0..bytes.len() - 4 {
+            assert_eq!(module_name_from_class(&bytes[..end]), None, "截断到 {end}");
+        }
+        assert_eq!(
+            module_name_from_class(&bytes[..bytes.len() - 4]).as_deref(),
+            Some("com.example.mod")
+        );
+        assert_eq!(module_name_from_class(&[]), None);
+    }
+
+    #[test]
+    fn insert_json_values_matches_vendored_semantics() {
+        let pairs: Vec<(String, String)> = [
+            ("auth_player_name", "Steve"),
+            ("game_directory", "/data/.minecraft"),
+        ]
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+        let args: Vec<String> = [
+            "--username",
+            "${auth_player_name}",
+            "--gameDir=${game_directory}",
+            "${unknown}",
+            "${auth_player_name}/${auth_player_name}",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        assert_eq!(
+            insert_json_values(&args, &pairs),
+            [
+                "--username",
+                "Steve",
+                "--gameDir=/data/.minecraft",
+                "${unknown}",
+                "Steve/Steve",
+            ]
+        );
+        // 值里再含占位符：顺序决定结果（先替换 a 时 ${b} 会被后续 b 展开）
+        let a_first: Vec<(String, String)> =
+            vec![("a".into(), "${b}".into()), ("b".into(), "X".into())];
+        let b_first: Vec<(String, String)> =
+            vec![("b".into(), "X".into()), ("a".into(), "${b}".into())];
+        assert_eq!(insert_json_values(&["${a}".into()], &a_first), ["X"]);
+        assert_eq!(insert_json_values(&["${a}".into()], &b_first), ["${b}"]);
+        // 空参数表 / 空键值对
+        assert_eq!(insert_json_values(&[], &pairs), Vec::<String>::new());
+        assert_eq!(insert_json_values(&args[..1], &[]), ["--username"]);
+    }
+
+    #[test]
+    fn split_preserving_quotes_matches_vendored_semantics() {
+        // 引号内空格不拆，引号本身不进结果
+        assert_eq!(
+            split_preserving_quotes("-Xmx2G \"-Dname=a b\" -Xms512M", ' '),
+            ["-Xmx2G", "-Dname=a b", "-Xms512M"]
+        );
+        // 转义引号不切换状态，反斜杠与引号都留在结果里
+        assert_eq!(split_preserving_quotes("a\\\"b c", ' '), ["a\\\"b", "c"]);
+        // 逗号分隔模式：空格不再是分隔符，引号内逗号不拆
+        assert_eq!(
+            split_preserving_quotes("a b,\"c,d\",e", ','),
+            ["a b", "c,d", "e"]
+        );
+        // 连续空白 / 首尾空白不产生空段；未闭合引号整段保留
+        assert_eq!(
+            split_preserving_quotes("  a\t\tb\n c ", ' '),
+            ["a", "b", "c"]
+        );
+        assert_eq!(split_preserving_quotes("\"abc def", ' '), ["abc def"]);
+        assert_eq!(split_preserving_quotes("", ' '), Vec::<String>::new());
+        assert_eq!(split_preserving_quotes("   ", ' '), Vec::<String>::new());
+        assert_eq!(split_preserving_quotes("\"\"", ' '), Vec::<String>::new());
+        // Kotlin Char.isWhitespace 与 Rust char::is_whitespace 的差异钉住：
+        // U+001C 在 Kotlin 算空白（拆），U+0085 不算（不拆），U+00A0 算（拆）
+        assert_eq!(split_preserving_quotes("a\u{001C}b", ' '), ["a", "b"]);
+        assert_eq!(split_preserving_quotes("a\u{0085}b", ' '), ["a\u{0085}b"]);
+        assert_eq!(split_preserving_quotes("a\u{00A0}b", ' '), ["a", "b"]);
     }
 
     #[test]

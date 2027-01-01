@@ -602,6 +602,76 @@ if "RustGame.parseMcOptions" not in text:
     )
     print("[patch] parseMcOptions 已接入 Rust（启动引擎接缝）")
 
+# 启动引擎接缝第十至十二块：module-info 模块名 / ${} 占位符替换 /
+# 带引号参数拆分优先 Rust，失败回退 vendored
+launch_args = find_src("game/launch/LaunchArgs.kt")
+text = launch_args.read_text(encoding="utf-8")
+if ".moduleName(bytes)" not in text:
+    replace_once(
+        launch_args,
+        """    private fun readModuleName(bytes: ByteArray): String? = runCatching {
+        val buffer = ByteBuffer.wrap(bytes)""",
+        """    private fun readModuleName(bytes: ByteArray): String? {
+        com.movtery.zalithlauncher.bridge.RustGame
+            .moduleName(bytes)
+            ?.let { return it }
+        return runCatching {
+        val buffer = ByteBuffer.wrap(bytes)""",
+    )
+    replace_once(
+        launch_args,
+        """        null
+    }.getOrNull()
+
+    /**
+     * 跳过字段或方法结构""",
+        """        null
+        }.getOrNull()
+    }
+
+    /**
+     * 跳过字段或方法结构""",
+    )
+    print("[patch] moduleName 已接入 Rust（启动引擎接缝）")
+
+string_utils = find_src("utils/string/StringUtils.kt")
+text = string_utils.read_text(encoding="utf-8")
+if ".insertJSONValueList(args, keyValueMap)" not in text:
+    replace_once(
+        string_utils,
+        """fun insertJSONValueList(args: Array<String>, keyValueMap: Map<String, String>) =
+    args.map {""",
+        """fun insertJSONValueList(args: Array<String>, keyValueMap: Map<String, String>): Array<String> {
+    com.movtery.zalithlauncher.bridge.RustGame
+        .insertJSONValueList(args, keyValueMap)
+        ?.let { return it }
+    return args.map {""",
+    )
+    replace_once(
+        string_utils,
+        """    }.toTypedArray()
+
+fun String.splitPreservingQuotes""",
+        """    }.toTypedArray()
+}
+
+fun String.splitPreservingQuotes""",
+    )
+    print("[patch] insertJSONValueList 已接入 Rust（启动引擎接缝）")
+text = string_utils.read_text(encoding="utf-8")
+if ".splitPreservingQuotes(this, delimiter)" not in text:
+    replace_once(
+        string_utils,
+        """fun String.splitPreservingQuotes(delimiter: Char = ' '): List<String> {
+    val result = mutableListOf<String>()""",
+        """fun String.splitPreservingQuotes(delimiter: Char = ' '): List<String> {
+    com.movtery.zalithlauncher.bridge.RustGame
+        .splitPreservingQuotes(this, delimiter)
+        ?.let { return it }
+    val result = mutableListOf<String>()""",
+    )
+    print("[patch] splitPreservingQuotes 已接入 Rust（启动引擎接缝）")
+
 # M5 账号/资源 Rust 化：注入 RustAccount.kt / RustResource.kt；
 # 账号保存时镜像进 Rust 账号仓（离线账号按用户名同步，失败不影响上游流程）
 for bridge_name in ("RustAccount.kt", "RustResource.kt"):

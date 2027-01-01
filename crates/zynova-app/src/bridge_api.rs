@@ -436,6 +436,80 @@ pub fn game_parse_mc_options(request_json: &str) -> String {
     json!({ "options": map }).to_string()
 }
 
+/// module-info.class 模块名解析（启动引擎接缝）。
+/// 入参 `{"bytes":[0..255,...]}`，返回 `{"name":"..."|null}`；
+/// null 表示解析不出，Kotlin 侧回退原 vendored 逻辑。
+pub fn game_module_name(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let bytes: Vec<u8> = req
+        .get("bytes")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_u64)
+                .map(|n| n as u8)
+                .collect()
+        })
+        .unwrap_or_default();
+    json!({ "name": zynova_game::launch::module_name_from_class(&bytes) }).to_string()
+}
+
+/// 启动参数 `${}` 占位符替换（启动引擎接缝）。
+/// 入参 `{"args":[...],"pairs":[[键,值],...]}`（键值对保序），
+/// 返回 `{"args":[...]}`。
+pub fn game_insert_json_values(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let args: Vec<String> = req
+        .get("args")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default();
+    let pairs: Vec<(String, String)> = req
+        .get("pairs")
+        .and_then(Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|p| {
+                    let p = p.as_array()?;
+                    Some((
+                        p.first()?.as_str()?.to_string(),
+                        p.get(1)?.as_str()?.to_string(),
+                    ))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    json!({ "args": zynova_game::launch::insert_json_values(&args, &pairs) }).to_string()
+}
+
+/// 带引号参数拆分（启动引擎接缝）。
+/// 入参 `{"text":"...","delimiter":" "}`（delimiter 缺省为空格，
+/// 空格表示按任意空白拆分），返回 `{"args":[...]}`。
+pub fn game_split_preserving_quotes(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let text = req.get("text").and_then(Value::as_str).unwrap_or("");
+    let delimiter = req
+        .get("delimiter")
+        .and_then(Value::as_str)
+        .and_then(|s| s.chars().next())
+        .unwrap_or(' ');
+    json!({ "args": zynova_game::launch::split_preserving_quotes(text, delimiter) }).to_string()
+}
+
 /// 安装原版版本：清单 → 版本 JSON → 客户端/库/资产任务全部入 Rust 下载引擎。
 /// 入参 JSON：`{"version":"1.20.1","gameDir":"/storage/emulated/0/ZyNovaRust"}`
 /// （gameDir 缺省用 Rust 路径体系的游戏目录）。
