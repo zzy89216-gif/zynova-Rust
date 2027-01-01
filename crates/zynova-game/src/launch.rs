@@ -513,6 +513,17 @@ pub fn java_major_version(version: &str) -> i32 {
     }
 }
 
+/// 启动参数拆分（启动引擎接缝，Rust 自有实现）。
+///
+/// 语义与原 vendored Kotlin `LaunchArgs.splitAndFilterEmpty` 一致：
+/// 按单个空格拆分，丢弃空段（连续空格/首尾空格不产生空参数）。
+pub fn split_launch_args(arg: &str) -> Vec<String> {
+    arg.split(' ')
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -721,6 +732,15 @@ mod tests {
         assert_eq!(java_major_version("1"), 0);
         assert_eq!(java_major_version(""), 0);
         assert_eq!(java_major_version("abc"), 0);
+    }
+
+    #[test]
+    fn split_launch_args_matches_vendored_semantics() {
+        assert_eq!(split_launch_args("-Xmx2G -Xms512M"), ["-Xmx2G", "-Xms512M"]);
+        assert_eq!(split_launch_args("  a  b "), ["a", "b"]);
+        assert_eq!(split_launch_args(""), Vec::<String>::new());
+        assert_eq!(split_launch_args("   "), Vec::<String>::new());
+        assert_eq!(split_launch_args("single"), ["single"]);
     }
 
     #[test]

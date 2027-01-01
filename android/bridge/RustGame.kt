@@ -131,6 +131,16 @@ object RustGame {
         return json.optInt("major", -1).takeIf { it >= 0 }
     }
 
+    fun splitLaunchArgs(arg: String): Array<String>? {
+        val request = JSONObject().apply { put("arg", arg) }
+        val reply = RustCore.bridgeCall("game.splitLaunchArgs", request.toString())
+            ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty()) return null
+        val arr = json.optJSONArray("args") ?: return null
+        return Array(arr.length()) { arr.optString(it) }
+    }
+
     /** 实例列表原始 JSON（instances 数组）；失败返回 null。阻塞调用，IO 线程使用。 */
     fun instanceListJson(gameDir: File? = null): String? =
         callJson("instance.list", gameDirRequest(gameDir))

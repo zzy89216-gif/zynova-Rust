@@ -379,6 +379,17 @@ pub fn game_java_major_version(request_json: &str) -> String {
     json!({ "major": zynova_game::launch::java_major_version(version) }).to_string()
 }
 
+/// 启动参数拆分（启动引擎接缝）。入参 `{"arg":"-Xmx2G  -Xms512M"}`，
+/// 返回 `{"args":[...]}`。纯计算，不依赖服务初始化。
+pub fn game_split_launch_args(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let arg = req.get("arg").and_then(Value::as_str).unwrap_or("");
+    json!({ "args": zynova_game::launch::split_launch_args(arg) }).to_string()
+}
+
 /// 安装原版版本：清单 → 版本 JSON → 客户端/库/资产任务全部入 Rust 下载引擎。
 /// 入参 JSON：`{"version":"1.20.1","gameDir":"/storage/emulated/0/ZyNovaRust"}`
 /// （gameDir 缺省用 Rust 路径体系的游戏目录）。
