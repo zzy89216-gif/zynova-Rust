@@ -1417,3 +1417,171 @@ for abi in ("armeabi-v7a", "x86", "x86_64"):
         shutil.rmtree(d)
 
 print("[patch] 上游已打好补丁：包名 com.zzy89216.zynovarust，NativeActivity 启动入口，arm64 + 桥接 + .so")
+
+
+# ---- 6) Discord 游戏状态（实验性）----
+# 与原版 ZyNova 同一套：官方 Social SDK 安卓免认证 Rich Presence，
+# 显示 Playing ZyNova Launcher + Minecraft 版本 + 时长，按钮跳官网与
+# GitHub；服务器地址默认不显示。SDK 本体不进仓库，CI 注入
+# libs/discord_partner_sdk.aar，未注入时功能自动关闭、构建照常。
+# vendored 同步到含本功能的原版后，本节锚点若已存在则跳过对应注入。
+discord_src = repo / "android" / "discord"
+discord_dst = java_root / "discord"
+discord_dst.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(discord_src / "DiscordPresence.kt", discord_dst / "DiscordPresence.kt")
+shutil.copyfile(discord_src / "discord_bridge.cpp", module / "src" / "main" / "jni" / "discord_bridge.cpp")
+for src_name, res_dir in [
+    ("strings_discord_zh.xml", "values-zh-rCN"),
+    ("strings_discord_en.xml", "values"),
+    ("strings_discord_ja.xml", "values-ja"),
+]:
+    dst = module / "src" / "main" / "res" / res_dir / "strings_discord.xml"
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(discord_src / src_name, dst)
+
+all_settings = find_src("setting/AllSettings.kt")
+if "discordPresenceEnabled" not in all_settings.read_text(encoding="utf-8"):
+    replace_once(
+        all_settings,
+        '    val showFPS = boolSetting("showFPS", true)',
+        "    /** Discord 游戏状态（实验性）：默认开，可关；没装 Discord 自动跳过。 */\n"
+        '    val discordPresenceEnabled = boolSetting("discordPresenceEnabled", true)\n\n'
+        "    /** Discord 状态里是否显示服务器地址。默认关，保护隐私。 */\n"
+        '    val discordPresenceShowServer = boolSetting("discordPresenceShowServer", false)\n\n'
+        '    val showFPS = boolSetting("showFPS", true)',
+    )
+
+settings_screen = find_src("ui/screens/content/settings/LauncherSettingsScreen.kt")
+if "discordPresenceEnabled" not in settings_screen.read_text(encoding="utf-8"):
+    replace_once(
+        settings_screen,
+        "            //启动器背景设置板块",
+        """            //Discord 游戏状态（实验性）
+            AnimatedItem(scope) { yOffset ->
+                SettingsCardColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .offset { IntOffset(x = 0, y = yOffset.roundToPx()) }
+                ) {
+                    SwitchSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Top,
+                        unit = AllSettings.discordPresenceEnabled,
+                        title = stringResource(R.string.settings_discord_presence_title),
+                        summary = stringResource(R.string.settings_discord_presence_summary),
+                    )
+
+                    SwitchSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Bottom,
+                        unit = AllSettings.discordPresenceShowServer,
+                        title = stringResource(R.string.settings_discord_presence_server_title),
+                        summary = stringResource(R.string.settings_discord_presence_server_summary),
+                    )
+                }
+            }
+
+            //启动器背景设置板块""",
+    )
+
+vm_activity = find_src("ui/activities/VMActivity.kt")
+vm_text = vm_activity.read_text(encoding="utf-8")
+if "DiscordPresence" not in vm_text:
+    replace_once(
+        vm_activity,
+        "import com.movtery.zalithlauncher.coroutine.DataBridge",
+        "import com.movtery.zalithlauncher.coroutine.DataBridge\n"
+        "import com.movtery.zalithlauncher.discord.DiscordPresence",
+    )
+    replace_once(
+        vm_activity,
+        """        if (!sessionReady) {
+            finish()
+            return
+        }
+""",
+        """        if (!sessionReady) {
+            finish()
+            return
+        }
+
+        //Discord 游戏状态（实验性）：失败/没装 Discord 都安静跳过，不影响启动
+        if (intent.getBooleanExtra(INTENT_RUN_GAME, false)) {
+            val config = runCatching {
+                intent.extras?.getParcelableSafely(INTENT_GAME_CONFIG, LaunchConfig::class.java)
+            }.getOrNull()
+            DiscordPresence.start(
+                context = this,
+                minecraftVersion = config?.version?.getMinecraftVersionOrNull(),
+                serverIp = config?.version?.getServerIp()
+            )
+        }
+""",
+    )
+    replace_once(
+        vm_activity,
+        """    override fun onDestroy() {
+        //先停心跳再清标记""",
+        """    override fun onDestroy() {
+        DiscordPresence.stop()
+        //先停心跳再清标记""",
+    )
+
+manifest_text = manifest.read_text(encoding="utf-8")
+if "com.discord" not in manifest_text:
+    replace_once(
+        manifest,
+        '<package android:name="net.kdt.pojavlaunch.ffmpeg"/>',
+        '<package android:name="net.kdt.pojavlaunch.ffmpeg"/>\n'
+        "        <!-- Discord 游戏状态：检测 Discord 是否已安装 -->\n"
+        '        <package android:name="com.discord"/>',
+    )
+
+build_text = build.read_text(encoding="utf-8")
+if "DISCORD_SDK_AVAILABLE" not in build_text:
+    replace_once(
+        build,
+        """    externalNativeBuild {
+        ndkBuild {
+            path = file("src/main/jni/Android.mk")
+        }
+    }""",
+        """    //Discord Social SDK（实验性游戏状态）：SDK 本体不进仓库，
+    //官方构建由 CI 注入 libs/discord_partner_sdk.aar；没有时功能自动关闭。
+    val discordSdkAar = file("libs/discord_partner_sdk.aar")
+    val discordSdkAvailable = discordSdkAar.isFile
+    defaultConfig {
+        buildConfigField("boolean", "DISCORD_SDK_AVAILABLE", discordSdkAvailable.toString())
+    }
+
+    externalNativeBuild {
+        ndkBuild {
+            path = file("src/main/jni/Android.mk")
+        }
+    }""",
+    )
+
+android_mk = module / "src" / "main" / "jni" / "Android.mk"
+mk_text = android_mk.read_text(encoding="utf-8")
+if "zynova_discord" not in mk_text:
+    android_mk.write_text(mk_text + """
+# Discord 游戏状态原生桥（实验性）：仅官方构建注入 SDK 时编译。
+ifneq ($(wildcard $(HERE_PATH)/../../../libs/discord_partner_sdk.aar),)
+$(call import-module,prefab/discord_partner_sdk)
+LOCAL_PATH := $(HERE_PATH)
+include $(CLEAR_VARS)
+LOCAL_MODULE := zynova_discord
+LOCAL_SRC_FILES := discord_bridge.cpp
+LOCAL_LDLIBS := -llog
+LOCAL_SHARED_LIBRARIES := discord_partner_sdk
+LOCAL_CPPFLAGS += -std=c++17
+include $(BUILD_SHARED_LIBRARY)
+endif
+""", encoding="utf-8")
+
+proguard = module / "proguard-rules.pro"
+pg_text = proguard.read_text(encoding="utf-8")
+if "zalithlauncher.discord" not in pg_text:
+    proguard.write_text(pg_text + "\n# Discord 游戏状态 JNI 桥\n-keep class com.movtery.zalithlauncher.discord.** { *; }\n", encoding="utf-8")
+
+print("[patch] Discord 游戏状态（实验性）已注入")

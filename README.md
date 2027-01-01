@@ -118,3 +118,5 @@ NDK r30（clang 21，与 skia 预编译库同工具链）编译 Rust 动态库 �
 
 - [ZyNova](https://github.com/zzy89216-gif/zynova) / [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2)：上游启动引擎与 Compose UI，GPL-3.0，源码以 vendored 形式放在 `upstream/zynova/`（原样导入，CI 构建时打补丁）；整包分发遵循 GPL-3.0 + 第7条 a-f 附加条款。
 - 随包内置的第三方组件（Terracotta AGPL-3.0、MobileGlues / sora-editor LGPL-2.1 等）各自适用其原许可证，完整清单与致谢见 [docs/CREDITS.md](docs/CREDITS.md)，应用内「设置 → 关于」逐项可查。
+
+Discord 游戏状态（实验性）：玩游戏时 Discord 显示「Playing ZyNova Launcher」与 Minecraft 版本、时长，按钮跳官网与 GitHub；需手机装 Discord 并登录，服务器地址默认不显示。SDK 不进仓库，官方构建注入，未注入的构建功能自动关闭。未真机验证。
