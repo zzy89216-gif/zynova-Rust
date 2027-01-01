@@ -40,6 +40,7 @@ import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.movtery.zalithlauncher.context.GlobalContext
+import com.movtery.zalithlauncher.game.home.ServerLastPlayedStore
 import com.movtery.zalithlauncher.game.launch.GameLaunchFlow
 import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.installed.VersionsManager
@@ -217,6 +218,9 @@ class LaunchGameViewModel : ViewModel() {
         address: String
     ) {
         if (launchGameOperation.value == LaunchGameOperation.None && _launchFlow.value == null) {
+            //启动被接受才记「最近加入」：全部世界页、主页、版本设置等入口都走这里，
+            //记一处即可；记录失败不挡启动（store 内部已兜底）。
+            ServerLastPlayedStore.recordJoined(version.getVersionName(), address)
             updateOperation(
                 LaunchGameOperation.TryLaunch(
                     version = version,

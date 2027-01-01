@@ -368,6 +368,17 @@ pub fn game_lwjgl_jar_order(request_json: &str) -> String {
     json!({ "order": zynova_game::launch::lwjgl_jar_order(name, version_dir) }).to_string()
 }
 
+/// JRE 主版本解析（启动引擎接缝）。入参 `{"version":"1.8.0_402"}`，
+/// 返回 `{"major":8}`。纯计算，不依赖服务初始化。
+pub fn game_java_major_version(request_json: &str) -> String {
+    let req: Value = match serde_json::from_str(request_json) {
+        Ok(v) => v,
+        Err(e) => return err_json(format!("请求 JSON 非法: {e}")),
+    };
+    let version = req.get("version").and_then(Value::as_str).unwrap_or("");
+    json!({ "major": zynova_game::launch::java_major_version(version) }).to_string()
+}
+
 /// 安装原版版本：清单 → 版本 JSON → 客户端/库/资产任务全部入 Rust 下载引擎。
 /// 入参 JSON：`{"version":"1.20.1","gameDir":"/storage/emulated/0/ZyNovaRust"}`
 /// （gameDir 缺省用 Rust 路径体系的游戏目录）。

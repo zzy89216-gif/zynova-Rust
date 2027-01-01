@@ -36,6 +36,7 @@ import com.movtery.zalithlauncher.game.version.multiplayer.AllServers
 import com.movtery.zalithlauncher.game.version.multiplayer.ServerData
 import com.movtery.zalithlauncher.game.version.saves.SaveData
 import com.movtery.zalithlauncher.game.version.saves.parseLevelDatFile
+import com.movtery.zalithlauncher.setting.launcherMMKV
 import com.movtery.zalithlauncher.utils.logging.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -69,11 +70,110 @@ data class HomeWorld(
 
 /**
  * 主页上的一个已保存服务器
+ *
+ * @param lastPlayedMillis 最近加入时间（毫秒）：优先取 [ServerLastPlayedStore]
+ * 记录的从启动器加入时间；老服务器没有记录时退化为 `servers.dat` 修改时间
+ * （添加/编辑时间），保证已有服务器也能进主页与「全部世界」的最近游玩混排，
+ * 而不是永远排在世界后面被截掉。
  */
 data class HomeServer(
     val instance: Version,
-    val server: ServerData
+    val server: ServerData,
+    val lastPlayedMillis: Long = 0L
 )
+
+/** 主页「最近游玩」一条：本地世界或已保存服务器，混排共用。 */
+sealed interface HomeRecentEntry {
+    val lastPlayedMillis: Long
+    val name: String
+    data class World(val world: HomeWorld) : HomeRecentEntry {
+        override val lastPlayedMillis get() = world.lastPlayedMillis
+        override val name get() = world.name
+    }
+    data class Server(val server: HomeServer) : HomeRecentEntry {
+        override val lastPlayedMillis get() = server.lastPlayedMillis
+        override val name get() = server.server.name
+    }
+}
+
+/** 世界与服务器按最近时间混排取前 [limit] 条；无时间排最后、同时间按名称稳定。 */
+internal fun mergeRecentEntries(
+    worlds: List<HomeWorld>,
+    servers: List<HomeServer>,
+    limit: Int
+): List<HomeRecentEntry> =
+    (worlds.map(HomeRecentEntry::World) + servers.map(HomeRecentEntry::Server))
+        .sortedWith { a, b ->
+            val at = a.lastPlayedMillis > 0L; val bt = b.lastPlayedMillis > 0L
+            when {
+                at != bt -> if (at) -1 else 1
+                at && a.lastPlayedMillis != b.lastPlayedMillis ->
+                    b.lastPlayedMillis.compareTo(a.lastPlayedMillis)
+                else -> a.name.compareTo(b.name, ignoreCase = true)
+            }
+        }
+        .take(limit.coerceAtLeast(0))
+
+/**
+ * 服务器「最近加入时间」的本地记录
+ *
+ * Minecraft 的 `servers.dat` 只有名称 / 地址 / 图标等字段，没有最后加入时间，
+ * 往里加自定义字段又会改动游戏数据格式（原版与其它启动器读写时可能丢弃或报错），
+ * 所以单独存在启动器自己的 MMKV 里：按「实例名 + 服务器地址」记一个毫秒时间戳。
+ * 同一服务器在多个实例下各记各的（选哪条加入，就只有哪条变新）；
+ * 地址改了视为新服务器，旧记录自然失效，不做清理也不会影响排序。
+ *
+ * 只在用户从启动器点「加入」且启动被接受时写入（见 LaunchGameViewModel.quickPlayServer）；
+ * 进游戏后在多人游戏界面手动加入的，启动器无从得知，不记录。
+ * 读写失败一律按「无记录」处理，绝不因为记时间失败挡住加入或列表加载。
+ */
+object ServerLastPlayedStore {
+    private const val PREFIX = "server_last_joined_v1:"
+
+    /** 记录键：地址去空白并转小写，同一地址不同大小写写法算同一个服务器 */
+    internal fun key(instanceName: String, address: String): String =
+        PREFIX + instanceName + "\n" + address.trim().lowercase()
+
+    /** 记下现在加入了这个服务器 */
+    fun recordJoined(instanceName: String, address: String) {
+        if (address.isBlank()) return
+        runCatching {
+            launcherMMKV()
+                .putLong(key(instanceName, address), System.currentTimeMillis())
+                .apply()
+        }
+    }
+
+    /** 最近加入时间（毫秒），无记录或读取失败为 0 */
+    fun lastJoinedMillis(instanceName: String, address: String): Long =
+        runCatching {
+            launcherMMKV().getLong(key(instanceName, address), 0L)
+        }.getOrDefault(0L).coerceAtLeast(0L)
+}
+
+/**
+ * 「最后游玩」排序比较（世界与服务器混排共用）
+ *
+ * 有时间的按时间排（[ascending] 为 false 时最近的在前，即默认顺序）；
+ * 没时间的（0，世界从未玩过 / 服务器从未从启动器加入）无论升序降序都排在最后，
+ * 它们之间按名称稳定排序；时间相同也按名称，避免列表每次打开顺序乱跳。
+ */
+internal fun compareLastPlayed(
+    leftMillis: Long,
+    leftName: String,
+    rightMillis: Long,
+    rightName: String,
+    ascending: Boolean
+): Int {
+    val leftTimed = leftMillis > 0L
+    val rightTimed = rightMillis > 0L
+    if (leftTimed != rightTimed) return if (leftTimed) -1 else 1
+    if (leftTimed && leftMillis != rightMillis) {
+        val value = leftMillis.compareTo(rightMillis)
+        return if (ascending) value else -value
+    }
+    return leftName.compareTo(rightName, ignoreCase = true)
+}
 
 /**
  * 主页上的一个「游戏实例模块」
@@ -125,6 +225,12 @@ object HomeDataProvider {
 
     /** 全部世界列表最多返回多少条，避免极端情况下一次解析几百个存档 */
     private const val MAX_ALL_WORLDS = 300
+
+    /** 「全部世界」列表里单个实例最多读取多少个已保存服务器 */
+    private const val MAX_SERVERS_PER_INSTANCE_FOR_LIST = 200
+
+    /** 跨实例服务器列表最多返回多少条，避免极端情况下列表过长 */
+    private const val MAX_ALL_SERVERS = 500
 
     /** 跨实例世界扫描结果的内存缓存有效期（20 秒）：主页与「更多世界」页不会各扫一遍 */
     private const val WORLDS_CACHE_TTL_MS = 20_000L
@@ -248,6 +354,38 @@ object HomeDataProvider {
     }
 
     /**
+     * 跨实例聚合的全部已保存服务器（议题 #116）
+     *
+     * 使用方：「全部世界」独立列表页与本地世界混排展示，
+     * 服务器和存档都能在同一页快捷进入；同一服务器在多个实例下各保留一条，
+     * 用户选哪条就用哪个实例（版本）加入。
+     *
+     * 实现：`servers.dat` 解析远比存档 `level.dat` 轻，所以不像 [allWorlds]
+     * 那样只扫最近的几个实例，而是扫全部有效实例（按最近使用排序）；
+     * 单个实例与总数仍有限量（[MAX_SERVERS_PER_INSTANCE_FOR_LIST] /
+     * [MAX_ALL_SERVERS]），极端情况下优先保留最近使用实例的服务器。
+     * 地址为空的条目无法加入，直接过滤。
+     */
+    suspend fun allServers(): List<HomeServer> = withContext(Dispatchers.IO) {
+        val versions = VersionsManager.versions.value
+            .filter { it.isValid() }
+            .sortedByDescending { version ->
+                runCatching { version.getVersionPath().lastModified() }.getOrDefault(0L)
+            }
+
+        val servers = mutableListOf<HomeServer>()
+        versions.forEach { instance ->
+            if (servers.size >= MAX_ALL_SERVERS) return@forEach
+            ensureActive()
+            //loadServers 内部已兜底单个实例的读取失败（返回空列表），一个坏文件不拖垮整页
+            loadServers(instance, MAX_SERVERS_PER_INSTANCE_FOR_LIST)
+                .filter { it.server.originIp.isNotBlank() }
+                .let(servers::addAll)
+        }
+        servers.take(MAX_ALL_SERVERS)
+    }
+
+    /**
      * 当前活跃实例：优先当前选中版本，否则取第一个有效版本
      */
     private fun activeInstance(): Version? =
@@ -267,7 +405,14 @@ object HomeDataProvider {
 
             val allServers = AllServers()
             allServers.loadServers(dataFile)
-            allServers.serverList.take(limit).map { HomeServer(instance, it) }
+            allServers.serverList.take(limit).map { server ->
+                HomeServer(
+                    instance, server,
+                    ServerLastPlayedStore.lastJoinedMillis(instance.getVersionName(), server.originIp)
+                        .takeIf { it > 0L }
+                        ?: runCatching { dataFile.lastModified() }.getOrDefault(0L)
+                )
+            }
         }.getOrElse { e ->
             //⚠️ 协程被取消（离开页面 / 切换实例）不是「读取失败」，不能记 WARNING 也不能吞掉取消信号
             if (e is kotlinx.coroutines.CancellationException) throw e

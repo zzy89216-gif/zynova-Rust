@@ -133,7 +133,7 @@ fun RendererSettingsScreen(
             val isPluginRenderer = currentRenderer is RendererV2Data
             //走 Vulkan 的才真正用驱动：Ironized Zink 与插件渲染器。
             //驱动卡与系统驱动开关常显（默认 MobileGlues 时也不能藏，
-            //否则用户找不到入口）；非 Vulkan 时 summary 明示不生效。
+            //否则用户找不到入口）；不生效时灰色不可点，只短话说明原因。
             val usesVulkan = isIronizedZink || isPluginRenderer
 
             AnimatedItem(scope) { yOffset ->
@@ -158,7 +158,11 @@ fun RendererSettingsScreen(
                         items = Renderers.getRenderersForSelection(),
                         title = stringResource(R.string.settings_renderer_global_renderer_title),
                         summary = stringResource(R.string.hint_renderer_global_renderer),
-                        getItemText = { it.getRendererName() },
+                        getItemText = {
+                            if (it.getUniqueIdentifier() == AllSettings.renderer.defaultValue)
+                                it.getRendererName() + stringResource(R.string.settings_element_default_suffix)
+                            else it.getRendererName()
+                        },
                         getItemId = { it.getUniqueIdentifier() },
                         getItemSummary = {
                             RendererSummaryLayout(it)
@@ -203,9 +207,8 @@ fun RendererSettingsScreen(
                         )
                     }
 
-                    //Vulkan 驱动卡紧跟渲染器卡常显：Turnip / PanVK / PurpleVK
-                    //与驱动插件都在这里选；当前渲染器不走 Vulkan 时也能先选好，
-                    //summary 明示切到 Ironized Zink / 插件渲染器后才生效。
+                    //Vulkan 驱动卡紧跟渲染器卡常显；当前渲染器不走 Vulkan 时
+                    //灰色不可点（UI 统一规则：不生效的选项不可点击）。
                     ListSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
@@ -216,7 +219,12 @@ fun RendererSettingsScreen(
                             if (usesVulkan) R.string.hint_renderer_vulkan_driver
                             else R.string.hint_renderer_vulkan_driver_inactive
                         ),
-                        getItemText = { it.name },
+                        enabled = usesVulkan,
+                        getItemText = {
+                            if (it.id == AllSettings.vulkanDriver.defaultValue)
+                                it.name + stringResource(R.string.settings_element_default_suffix)
+                            else it.name
+                        },
                         getItemId = { it.id },
                         getItemSummary = {
                             DriverSummaryLayout(it)
@@ -244,7 +252,7 @@ fun RendererSettingsScreen(
                     )
 
                     //系统 Vulkan 驱动开关与驱动卡同常显；仅 Ironized Zink
-                    //真正读取，非 Zink 时 summary 明示不生效。
+                    //真正读取，非 Zink 时灰色不可点。
                     var adrenoGPUAlert by remember { mutableStateOf(false) }
                     SwitchSettingsCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -255,6 +263,7 @@ fun RendererSettingsScreen(
                             if (isIronizedZink) R.string.hint_renderer_system_vulkan_driver
                             else R.string.hint_renderer_system_vulkan_driver_inactive
                         ),
+                        enabled = isIronizedZink,
                         onCheckedChange = { checked ->
                             if (checked && isAdrenoGPU()) adrenoGPUAlert = true
                         }
@@ -298,7 +307,7 @@ fun RendererSettingsScreen(
                         summary = stringResource(R.string.hint_renderer_resolution_scale),
                         valueRange = AllSettings.resolutionRatio.floatRange,
                         suffix = "%",
-                        fineTuningControl = true
+                        fineTuningControl = true,
                     )
 
                     SwitchSettingsCard(
@@ -306,7 +315,6 @@ fun RendererSettingsScreen(
                         position = CardPosition.Middle,
                         unit = AllSettings.gameFullScreen,
                         title = stringResource(R.string.settings_renderer_full_screen_title),
-                        summary = stringResource(R.string.settings_renderer_full_screen_summary)
                     )
 
                     SwitchSettingsCard(
@@ -314,7 +322,7 @@ fun RendererSettingsScreen(
                         position = CardPosition.Middle,
                         unit = AllSettings.useSurfaceView,
                         title = stringResource(R.string.settings_renderer_surface_title),
-                        summary = stringResource(R.string.hint_renderer_surface)
+                        summary = stringResource(R.string.hint_renderer_surface),
                     )
 
                     SwitchSettingsCard(
@@ -322,7 +330,7 @@ fun RendererSettingsScreen(
                         position = CardPosition.Middle,
                         unit = AllSettings.sustainedPerformance,
                         title = stringResource(R.string.settings_renderer_sustained_performance_title),
-                        summary = stringResource(R.string.hint_renderer_sustained_performance)
+                        summary = stringResource(R.string.hint_renderer_sustained_performance),
                     )
 
                     //垂直同步只对 Ironized Zink 有意义，非 Zink 时不显示
@@ -332,7 +340,7 @@ fun RendererSettingsScreen(
                             position = CardPosition.Middle,
                             unit = AllSettings.vsyncInZink,
                             title = stringResource(R.string.settings_renderer_vsync_in_zink_title),
-                            summary = stringResource(R.string.hint_renderer_vsync_zink)
+                            summary = stringResource(R.string.hint_renderer_vsync_zink),
                         )
                     }
 
@@ -342,7 +350,7 @@ fun RendererSettingsScreen(
                         position = CardPosition.Bottom,
                         unit = AllSettings.dumpShaders,
                         title = stringResource(R.string.settings_renderer_shader_dump_title),
-                        summary = stringResource(R.string.hint_renderer_shader_dump)
+                        summary = stringResource(R.string.hint_renderer_shader_dump),
                     )
                 }
             }

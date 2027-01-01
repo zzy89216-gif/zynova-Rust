@@ -4,6 +4,11 @@
 格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
 
+## [未发布] — 2027-01-01 — 同步上游 28.9.5，JRE 主版本解析迁 Rust
+
+- vendored 同步上游 ZyNova 28.9.5（正式版，只读拷贝构建所需文件，只留 arm64-v8a，keystore 密文不覆盖，公告通道仍指本仓库）。
+- 启动引擎接缝第五块：JRE 主版本解析迁到 Rust 自有实现（带回归测试，语义与原 vendored Kotlin 一致），经 JNI 桥 `game.javaMajorVersion` 供 RuntimesManager 优先调用，Rust 不可用时回退原 vendored 逻辑。Compose UI、启动引擎主体、渲染器与 JRE 仍为 vendored 原版，未真机验证。
+
 ## [未发布] — 2026-12-30 — 同步上游 28.9.0，许可证改 GPL-3.0 第7条 a-f
 
 - vendored 同步上游 ZyNova f9fe31a（28.9.0），补丁脚本适配三棵树源码分离，onboardingIsMinor 默认改 false 防中国区误拦，公告/插件工坊改指本仓库。

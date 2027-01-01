@@ -63,7 +63,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
@@ -90,7 +89,7 @@ fun PlatformIdentifier(
     color: Color = MaterialTheme.colorScheme.tertiary,
     contentColor: Color = MaterialTheme.colorScheme.onTertiary,
     shape: Shape = MaterialTheme.shapes.large,
-    textStyle: TextStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+    textStyle: TextStyle = MaterialTheme.typography.labelSmall
 ) {
     BasicIdentifier(
         painter = painterResource(platform.getDrawable()),
@@ -110,6 +109,8 @@ fun PlatformIdentifier(
 fun Platform.getDrawable() = when (this) {
     Platform.CURSEFORGE -> R.drawable.img_platform_curseforge
     Platform.MODRINTH -> R.drawable.img_platform_modrinth
+    //不擅用 BBSMC 品牌图，用通用包裹图标
+    Platform.BBSMC -> R.drawable.ic_package_2_outlined
 }
 
 /**
@@ -123,7 +124,7 @@ fun ClassesIdentifier(
     color: Color = MaterialTheme.colorScheme.tertiary,
     contentColor: Color = MaterialTheme.colorScheme.onTertiary,
     shape: Shape = MaterialTheme.shapes.large,
-    textStyle: TextStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+    textStyle: TextStyle = MaterialTheme.typography.labelSmall
 ) {
     BasicIdentifier(
         painter = painterResource(classes.getDrawable()),
@@ -162,7 +163,7 @@ private fun BasicIdentifier(
     color: Color = MaterialTheme.colorScheme.tertiary,
     contentColor: Color = MaterialTheme.colorScheme.onTertiary,
     shape: Shape = MaterialTheme.shapes.large,
-    textStyle: TextStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+    textStyle: TextStyle = MaterialTheme.typography.labelSmall,
 ) {
     Surface(
         modifier = modifier,
@@ -266,7 +267,7 @@ fun PackIdentifier(
     color: Color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.1f),
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
     shape: Shape = MaterialTheme.shapes.large,
-    textStyle: TextStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
+    textStyle: TextStyle = MaterialTheme.typography.labelSmall
 ) {
     Surface(
         modifier = modifier,

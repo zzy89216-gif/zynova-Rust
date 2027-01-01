@@ -76,13 +76,15 @@ fun <E: Enum<E>> EnumSettingsCard(
     maxItemsInEachRow: Int = Int.MAX_VALUE,
     titleStyle: TextStyle = MaterialTheme.typography.titleSmall,
     summaryStyle: TextStyle = MaterialTheme.typography.labelSmall,
+    influencedByBackground: Boolean = true,
     onRadioClick: (E) -> Unit = {},
 ) {
     SettingsCard(
         modifier = modifier,
         position = position,
         outerShape = outerShape,
-        innerShape = innerShape
+        innerShape = innerShape,
+        influencedByBackground = influencedByBackground
     ) {
         Column(
             modifier = Modifier
@@ -143,6 +145,7 @@ fun <E: Enum<E>> EnumSettingsCard(
     maxItemsInEachRow: Int = Int.MAX_VALUE,
     titleStyle: TextStyle = MaterialTheme.typography.titleSmall,
     summaryStyle: TextStyle = MaterialTheme.typography.labelSmall,
+    influencedByBackground: Boolean = true,
     onRadioClick: (E) -> Unit = {},
     onValueChange: (E) -> Unit = {},
 ) = EnumSettingsCard(

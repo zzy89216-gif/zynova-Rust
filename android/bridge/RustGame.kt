@@ -117,6 +117,20 @@ object RustGame {
         return json.optInt("order", -1).takeIf { it in 0..3 }
     }
 
+    /**
+     * 启动引擎接缝：JRE 主版本解析（Rust 自有实现）。
+     * Rust 不可用/失败返回 null，调用方回退 vendored Kotlin 实现。
+     * 纯计算，可在任意线程调用。
+     */
+    fun javaMajorVersion(version: String): Int? {
+        val request = JSONObject().apply { put("version", version) }
+        val reply = RustCore.bridgeCall("game.javaMajorVersion", request.toString())
+            ?: return null
+        val json = runCatching { JSONObject(reply) }.getOrNull() ?: return null
+        if (json.optString("error").isNotEmpty()) return null
+        return json.optInt("major", -1).takeIf { it >= 0 }
+    }
+
     /** 实例列表原始 JSON（instances 数组）；失败返回 null。阻塞调用，IO 线程使用。 */
     fun instanceListJson(gameDir: File? = null): String? =
         callJson("instance.list", gameDirRequest(gameDir))

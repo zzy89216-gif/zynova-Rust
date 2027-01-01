@@ -37,6 +37,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -54,6 +55,7 @@ import com.movtery.zalithlauncher.ui.screens.NestedNavKey
 import com.movtery.zalithlauncher.ui.screens.NormalNavKey
 import com.movtery.zalithlauncher.ui.screens.TitledNavKey
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.CardPosition
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import com.movtery.zalithlauncher.ui.screens.content.settings.layouts.SwitchSettingsCard
@@ -113,42 +115,78 @@ fun AdvancedSettingsScreen(
                         position = CardPosition.Top,
                         title = stringResource(R.string.settings_advanced_renderer_mg),
                         summary = stringResource(R.string.hint_advanced_renderer_mobileglues_entry),
-                        onClick = { toSettingsScreen(NormalNavKey.Settings.RendererAdvancedMobileGlues) }
+                        onClick = { toSettingsScreen(NormalNavKey.Settings.RendererAdvancedMobileGlues) },
+                        trailingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_keyboard_arrow_right),
+                                contentDescription = null
+                            )
+                        },
                     )
                     SettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
                         title = stringResource(R.string.settings_advanced_renderer_zink),
                         summary = stringResource(R.string.settings_renderer_ironized_entry_summary),
-                        onClick = { toSettingsScreen(NormalNavKey.Settings.RendererAdvancedZink) }
+                        onClick = { toSettingsScreen(NormalNavKey.Settings.RendererAdvancedZink) },
+                        trailingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_keyboard_arrow_right),
+                                contentDescription = null
+                            )
+                        },
                     )
                     SettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
                         title = stringResource(R.string.settings_advanced_renderer_ltw),
                         summary = stringResource(R.string.settings_renderer_ltw_summary),
-                        onClick = { toSettingsScreen(NormalNavKey.Settings.RendererAdvancedLtw) }
+                        onClick = { toSettingsScreen(NormalNavKey.Settings.RendererAdvancedLtw) },
+                        trailingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_keyboard_arrow_right),
+                                contentDescription = null
+                            )
+                        },
                     )
                     SettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
                         title = stringResource(R.string.settings_advanced_renderer_gl4es),
                         summary = stringResource(R.string.hint_advanced_renderer_gl4es_entry),
-                        onClick = { toSettingsScreen(NormalNavKey.Settings.RendererAdvancedGl4es) }
+                        onClick = { toSettingsScreen(NormalNavKey.Settings.RendererAdvancedGl4es) },
+                        trailingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_keyboard_arrow_right),
+                                contentDescription = null
+                            )
+                        },
                     )
                     SettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
                         title = stringResource(R.string.settings_advanced_renderer_krypton),
                         summary = stringResource(R.string.settings_renderer_krypton_summary),
-                        onClick = { toSettingsScreen(NormalNavKey.Settings.RendererAdvancedKrypton) }
+                        onClick = { toSettingsScreen(NormalNavKey.Settings.RendererAdvancedKrypton) },
+                        trailingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_keyboard_arrow_right),
+                                contentDescription = null
+                            )
+                        },
                     )
                     SettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Bottom,
                         title = stringResource(R.string.settings_advanced_renderer_mobilegl),
                         summary = stringResource(R.string.settings_renderer_mobilegl_summary),
-                        onClick = { toSettingsScreen(NormalNavKey.Settings.RendererAdvancedMobileGl) }
+                        onClick = { toSettingsScreen(NormalNavKey.Settings.RendererAdvancedMobileGl) },
+                        trailingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_keyboard_arrow_right),
+                                contentDescription = null
+                            )
+                        },
                     )
                 }
             }
@@ -164,7 +202,13 @@ fun AdvancedSettingsScreen(
                         position = CardPosition.Top,
                         title = stringResource(R.string.settings_tab_java_manage),
                         summary = stringResource(R.string.settings_advanced_java_entry_summary),
-                        onClick = { toSettingsScreen(NormalNavKey.Settings.JavaManager) }
+                        onClick = { toSettingsScreen(NormalNavKey.Settings.JavaManager) },
+                        trailingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_keyboard_arrow_right),
+                                contentDescription = null
+                            )
+                        },
                     )
 
                     SettingsCard(
@@ -172,7 +216,13 @@ fun AdvancedSettingsScreen(
                         position = CardPosition.Middle,
                         title = stringResource(R.string.settings_tab_control),
                         summary = stringResource(R.string.settings_advanced_control_entry_summary),
-                        onClick = { toSettingsScreen(NormalNavKey.Settings.Control) }
+                        onClick = { toSettingsScreen(NormalNavKey.Settings.Control) },
+                        trailingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_keyboard_arrow_right),
+                                contentDescription = null
+                            )
+                        },
                     )
 
                     SettingsCard(
@@ -180,7 +230,13 @@ fun AdvancedSettingsScreen(
                         position = CardPosition.Middle,
                         title = stringResource(R.string.settings_tab_gamepad),
                         summary = stringResource(R.string.settings_advanced_gamepad_entry_summary),
-                        onClick = { toSettingsScreen(NormalNavKey.Settings.Gamepad) }
+                        onClick = { toSettingsScreen(NormalNavKey.Settings.Gamepad) },
+                        trailingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_keyboard_arrow_right),
+                                contentDescription = null
+                            )
+                        },
                     )
 
                     //「按键布局（控制管理）」已按维护者要求独立成左侧栏入口（见 SettingsScreen 的 TabMenu），
@@ -192,7 +248,13 @@ fun AdvancedSettingsScreen(
                         position = CardPosition.Bottom,
                         title = stringResource(R.string.favorites_title),
                         summary = stringResource(R.string.hint_advanced_favorites_entry),
-                        onClick = toFavorites
+                        onClick = toFavorites,
+                        trailingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_keyboard_arrow_right),
+                                contentDescription = null
+                            )
+                        },
                     )
                 }
             }
@@ -210,7 +272,7 @@ fun AdvancedSettingsScreen(
                         title = stringResource(R.string.settings_launcher_log_retention_days_title),
                         summary = stringResource(R.string.settings_launcher_log_retention_days_summary),
                         valueRange = AllSettings.launcherLogRetentionDays.floatRange,
-                        suffix = stringResource(R.string.unit_day)
+                        suffix = stringResource(R.string.unit_day),
                     )
 
                     SettingsCard(
@@ -239,7 +301,7 @@ fun AdvancedSettingsScreen(
                                     }
                                 )
                             )
-                        }
+                        },
                     )
                 }
             }
@@ -258,7 +320,7 @@ fun AdvancedSettingsScreen(
                         position = CardPosition.Single,
                         unit = AllSettings.modApiLockEnabled,
                         title = stringResource(R.string.settings_mod_api_lock_title),
-                        summary = stringResource(R.string.settings_mod_api_lock_summary)
+                        summary = stringResource(R.string.settings_mod_api_lock_summary),
                     )
                 }
             }

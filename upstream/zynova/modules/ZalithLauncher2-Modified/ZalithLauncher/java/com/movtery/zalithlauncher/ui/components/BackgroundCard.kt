@@ -283,7 +283,7 @@ fun CardTitleLayout(
             contentColor = contentColor,
         ) {
             Column(
-                modifier = Modifier.backgroundGlass(blur, color, influencedByBackground),
+                modifier = Modifier.backgroundGlass(blur, color, true),
                 content = content
             )
         }
